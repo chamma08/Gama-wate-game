@@ -28,7 +28,7 @@ export const LOOKS = {
   cook: { skin: 1, top: '#c79a2e', bottom: '#5b2a68', hair: '#151210', skirt: true, female: true, sash: '#5b2a68', fine: true }, sandun: { skin: 1, top: '#2f7d4a', bottom: '#23303f', hair: '#120f0d', fine: true },
   achchi: { skin: 2, top: '#e6e1d6', bottom: '#4f6f8f', hair: '#b9b4aa', skirt: true, female: true, sash: '#4f6f8f', fine: true }, mahout: { skin: 0, top: '#7a5a3a', bottom: '#8a3a2a', hair: '#151210', skirt: true, fine: true },
   chaminda: { skin: 1, top: '#2f7f86', bottom: '#4a3a2c', hair: '#151210', fine: true }, ranga: { skin: 2, top: '#31343b', bottom: '#4a5563', hair: '#120f0d', moustache: true, fine: true }, silva: { skin: 1, top: '#f4f2ec', bottom: '#5a1f24', hair: '#2a2522', moustache: true, sleeves: true, fine: true },
-  dilini: { skin: 1, top: '#f1ece0', bottom: '#f1ece0', skirt: true, hair: '#151210', female: true, prop: 'bride', fine: true }, nurse: { skin: 0, top: '#f6f7f8', bottom: '#f6f7f8', skirt: true, hair: '#17130f', female: true, fine: true }, emma: { skin: '#d9a585', top: '#d58a2c', bottom: '#c4b48a', hair: '#a8643a', female: true, prop: 'tourist', fine: true }, teacher: { skin: 1, top: '#2f7f6a', bottom: '#2f7f6a', skirt: true, hair: '#17130f', female: true, sash: '#d9b13a', fine: true },
+  dilini: { skin: 1, top: '#f1ece0', bottom: '#f1ece0', skirt: true, hair: '#151210', female: true, prop: 'bride', fine: true }, nurse: { skin: 0, top: '#f6f7f8', bottom: '#f6f7f8', skirt: true, hair: '#17130f', female: true, prop: 'nurse', fine: true }, doctor: { skin: 1, top: '#f2f4f3', bottom: '#2b3542', hair: '#4a4540', glasses: 'clear', moustache: true, sleeves: true, prop: 'doctor', fine: true }, emma: { skin: '#d9a585', top: '#d58a2c', bottom: '#c4b48a', hair: '#a8643a', female: true, prop: 'tourist', fine: true }, teacher: { skin: 1, top: '#2f7f6a', bottom: '#2f7f6a', skirt: true, hair: '#17130f', female: true, sash: '#d9b13a', fine: true },
   nethmi: { skin: 1, top: '#8fae4a', bottom: '#35617c', skirt: true, hair: '#151210', female: true, style: 'plait', fine: true }, tharushi: { skin: 0, top: '#a84a63', bottom: '#23303f', hair: '#1d1310', female: true, style: 'loose', fine: true }, ruwan: { skin: 2, top: '#2f7f86', stripe: '#efe9da', bottom: '#6f7f93', hair: '#120f0d', style: 'curly', beard: 'stubble', fine: true }, kavindu: { skin: 0, top: '#e9e2d0', bottom: '#2b3542', hair: '#17110e', style: 'long', beard: 'goatee', moustache: true, fine: true },
   gardener: { skin: 2, top: '#8a7a4a', bottom: '#3f5a3a', hair: '#7a756c', skirt: true, moustache: true, fine: true }, kasun: { skin: 0, top: '#f1eee4', bottom: '#2b3542', hair: '#151210', cap: '#1f4585', fine: true }, baas: { skin: 2, top: '#d9d2bf', bottom: '#4a5563', hair: '#4f4a44', cap: '#d9a422', moustache: true, fine: true },
   seeya: { skin: 2, top: '#efe9da', bottom: '#e6dfcc', hair: '#e9e6df', moustache: true, skirt: true, fine: true }, amma: { skin: 1, top: '#b5533a', bottom: '#8a3a52', skirt: true, hair: '#151210', female: true, sash: '#8a3a52', fine: true }, little: { skin: 1, top: '#6b9bc9', bottom: '#2b3550', hair: '#151210', cap: '#c8372b' },
@@ -159,6 +159,11 @@ export class Story {
       const end = this.t + time; await this.wait(() => this.t >= end || this.quick || this.skipLine); a.rest = 'idle'; a.until = 0; if (this.quick || this.skipLine) hush(); this.skipLine = false;
     }
     this.speaker = null; this.clearSay();
+  }
+  // One line, while the picture stays as it is.
+  async line(a, k, t) {
+    if (this.quick) return; const time = Math.max(lasts(t) + .4, 1.1 + t.length * .055), end = this.t + time; $('filmSay').hidden = false; $('filmSay').children[0].textContent = NAMES[k]; $('filmSay').children[1].textContent = shown(t); this.speaker = a; a.until = this.t + (lasts(t) || time - .4); say(t, voiceOf(k), 1); this.skipLine = false;
+    await this.wait(() => this.t >= end || this.quick || this.skipLine); a.until = 0; if (this.quick || this.skipLine) hush(); this.skipLine = false; this.speaker = null; this.clearSay();
   }
   clearSay() { $('filmSay').hidden = true; }
   // Over the shoulder and close, or both people from the side.
@@ -331,8 +336,8 @@ export class Story {
     await this.open('tukEnd', ...at); this.unride(); setDown(t, this.fleet, S[0], 107.4, -E); this.dismiss('baas'); this.place('siri', S[0] - 3.4, 109.6, 1.2); this.place('hero', S[0] - 2, 110.2, -1.9); this.fade(false); await this.talk('tukEnd', { to: 1 }); this.dressed = true; this.badges(); sfx.pay(); this.shot([S[0] - 5.4, 1.5, 105.4], [S[0] - .5, .95, 107.5], { to: [S[0] - 4, 1.3, 105.9], fov: 40, time: 5 }); await this.talk('tukEnd', { from: 1, wide: 'keep' }); await this.hold(1.4); this.clearSay();
   }
   async pills(again) {
-    const at = POST.achchi, N = [87.4, -71.9, .1]; if (!again) await this.chat_('pills', 'achchi', at); this.place('nurse', ...N).greets = true; await this.reach(SAY.nurse, N[0], N[1], { r: 3, foot: true }); await this.chat_('pillsGet', 'nurse', N); this.place('achchi', ...at).greets = true;
-    this.timer = 75; const r = await this.before(this.reach(SAY.pills, at[0], at[1], { r: 3.4, foot: true })); if (r === 'late') return this.fail(); await this.chat_('pillsEnd', 'achchi', at, { go: false });
+    const at = POST.achchi, N = [88, -93.75, 0]; if (!again) await this.chat_('pills', 'achchi', at); this.place('nurse', ...N).greets = true; await this.reach(SAY.nurse, N[0], N[1], { r: 3, foot: true }); await this.chat_('pillsGet', 'nurse', N); this.place('achchi', ...at).greets = true;
+    this.timer = 85; const r = await this.before(this.reach(SAY.pills, at[0], at[1], { r: 3.4, foot: true })); if (r === 'late') return this.fail(); await this.chat_('pillsEnd', 'achchi', at, { go: false });
   }
   async photos() {
     const at = this.post('photos'); await this.chat_('photos', 'emma', at, { go: false }); await this.fade(true); const t = this.lend(6, null, [at[0] - 1, 107.5, Math.PI / 2]); this.dismiss('emma'); this.quick = false; this.toPlay(at[0] - 1.6, at[1] + .7, 1); this.load('emma', t); await this.fade(false); await this.mount(SAY.tuk, t); this.preload('snap');

@@ -13,18 +13,17 @@ import { SEASON } from './calendar.js';
 import { PLACES_ } from './fishing.js';
 import { FRIENDS, bond, hearts } from './pals.js';
 
-const $ = id => document.getElementById(id), HOUSE = [5000, 3000, 6000, 8000, 10000], EXTRA = { garden: 2500, garage: 4000, solar: 6000 }, FEE = 300, FREE = [2, 6], RENT = { cycle: 60, bike: 150, tuk: 200, tractor: 250, car: 350, van: 350, lorry: 450, bus: 600 }, STEPS = [0, 4, 12, 24, 38, 54];
+const $ = id => document.getElementById(id), HOUSE = [5000, 3000, 6000, 8000, 10000], EXTRA = { garden: 2500, garage: 4000, solar: 6000 }, FREE = [2, 6], RENT = { cycle: 60, bike: 150, tuk: 200, tractor: 250, car: 350, van: 350, lorry: 450, bus: 600 }, STEPS = [0, 4, 12, 24, 38, 54];
 export const PRICE = v => ({ tuk: 12000, bike: 8000, cycle: 1200, van: 35000, tractor: 20000, lorry: 45000, bus: 80000 })[v.kind] ?? (v.style === 'hatch' ? 22000 : 30000);
-export const CLINIC = { x: 85.5, z: -72.4 };
 const sum = l => l.reduce((a, b) => a + b, 0), make = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids.filter(k => k != null)); return e; };
 
 export class Life {
   // o: town, fleet, estate, story, me, walker and what the game can do: popup, deal, openPanel, closePanel, goTo, setHour, hour, free, alight.
   constructor(o) {
-    Object.assign(this, o); this.calm = 0; this.sore = 0; this.told = 0; this.tab = 'jobs'; const S = this.town.spots; for (const w of WORKS) S.push({ kind: 'work', id: w.id, x: w.x, z: w.z, r: 2 }); S.push({ kind: 'house', x: DOOR.x, z: DOOR.z - 1.6, r: 2.2 }, { kind: 'clinic', x: CLINIC.x, z: CLINIC.z, r: 2 });
+    Object.assign(this, o); this.calm = 0; this.sore = 0; this.told = 0; this.tab = 'jobs'; const S = this.town.spots; for (const w of WORKS) S.push({ kind: 'work', id: w.id, x: w.x, z: w.z, r: 2 }); S.push({ kind: 'house', x: DOOR.x, z: DOOR.z - 1.6, r: 2.2 });
     this.estate.show(save.house, save.extra); $('lifeTabs').onclick = e => { const k = e.target.closest('button')?.dataset.k; if (k) { this.tab = k; this.draw(); $('lifeBody').scrollTop = 0; } }; onLang(() => { if (document.body.dataset.screen === 'life') this.draw(); });
   }
-  label(s) { return s.kind === 'work' ? LIFE.workNear(LIFE.works[s.id]) : s.kind === 'house' ? save.house === 5 ? LIFE.house[5] : LIFE.house[save.house] : LIFE.clinic; }
+  label(s) { return s.kind === 'work' ? LIFE.workNear(LIFE.works[s.id]) : save.house === 5 ? LIFE.house[5] : LIFE.house[save.house]; }
   pay(n) { if (save.bank < n) { this.popup(T.poor); return false; } save.bank -= n; sfx.pay(); return true; }
 
   // ---- health
@@ -67,7 +66,6 @@ export class Life {
   morning() { save.day++; save.rent = []; const n = Math.round(this.income()); if (n) { save.bank += n; this.owed = (this.owed ?? 0) + n; } if (save.wed && save.house === 5) { save.energy = 100; save.health = Math.min(100, save.health + 30); setTimeout(() => this.popup(PALS.breakfast(NAMES[save.partner])), 5200); } store(); }
 
   use(s) {
-    if (s.kind === 'clinic') return this.deal({ title: LIFE.clinic, tag: '', text: save.health > 97 ? LIFE.well : LIFE.clinicText, note: LIFE.cash(rupees(save.bank)), buttons: [...(save.health > 97 ? [] : [[LIFE.clinicAsk(rupees(FEE)), () => { if (this.pay(FEE)) { save.health = 100; store(); this.popup(LIFE.treated); } }, save.bank < FEE]]), [SAY.notNow, null]] });
     this.at = s; this.show(s.kind === 'work' ? 'work' : 'home');
   }
   show(tab = this.tab) { this.tab = tab; this.openPanel(); this.draw(); $('lifeTabs').querySelector('.on')?.focus({ preventScroll: true }); }

@@ -130,6 +130,6 @@ export const sfx = {
   door() { noise(.09, .3, 800); tone('sine', 130, 70, .1, .2); },
   open() { noise(.05, .2, 1800); tone('sine', 240, 160, .06, .12); }, sit() { noise(.14, .14, 500); }, snap() { noise(.03, .3, 4200); setTimeout(() => noise(.05, .22, 2600), 70); }, bell() { for (let i = 0; i < 6; i++) { tone('sine', 1320, 1310, .3, .09, i * .17); tone('sine', 2650, 2630, .18, .04, i * .17); } },
   drum(v = 1) { tone('sine', 190, 74, .2, .3 * v); noise(.04, .13 * v, 900); }, thunder() { noise(2.6, .8, 170); setTimeout(() => noise(1.8, .5, 110), 500); }, hurt() { noise(.12, .3, 600); tone('triangle', 220, 120, .2, .16); },
-  tick() { tone('sine', 1050, 1050, .05, .16); },
+  tick() { tone('sine', 1050, 1050, .05, .16); }, slide() { noise(.5, .07, 1500); }, heart() { tone('sine', 74, 48, .1, .34); tone('sine', 88, 60, .09, .22, .2); }, beep() { tone('sine', 940, 940, .07, .035); },
   over() { [523, 440, 349, 262].forEach((f, i) => tone('triangle', f, f, .28, .2, i * .17)); },
 };

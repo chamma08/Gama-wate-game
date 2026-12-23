@@ -9,6 +9,7 @@ import { Board } from './board.js';
 import { CardTable } from './cards.js';
 import { MENU } from './text.js';
 import { hills, pond, Turf } from './land.js';
+import { raise, PAVED } from './clinic.js';
 import { paintLots, lotAt } from './parking.js';
 import { onPlot, SOLIDS } from './estate.js';
 import { Guests } from './guests.js';
@@ -112,7 +113,7 @@ function courtside(b) {
 
 export function buildTown(scene) {
   const rnd = random(77), R = (a, b) => a + rnd() * (b - a);
-  const spots = [], lamps = [], still2 = [], boards = {};
+  const spots = [], lamps = [], still2 = [], boards = {}; let clinic;
   const boxes = [], shades = [], posts = [], palms = [], rice = [], trees = [], signs = [], flags = new Builder();
   const solid = (x, z, w, d, h = 6) => boxes.push({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, h });
   const post = (x, z, r) => posts.push({ x, z, r });
@@ -220,9 +221,9 @@ export function buildTown(scene) {
 
   // Hospital
   { const x = mid(4), z = mid(0), b = new Builder(); plate(b, x, z, 34, 34, '#bcc98f');
-    b.box(x, .16, z - 3, 24, 9, 11, '#f7f7f0').box(x, 9.16, z - 3, 24.6, .4, 11.6, '#7fb7c9').box(x, .16, z + 4.4, 7, 3.2, 4, '#7fb7c9').box(x, 3.36, z + 4.6, 8, .3, 5, '#fffaf0');
-    for (let f = 0; f < 3; f++) for (let k = -10; k <= 10; k += 2.5) if (f || Math.abs(k) > 4) window3(b, x + k, 1.1 + f * 2.9, z + 2.5, 1.2, 1.2);
-    b.box(x, 9.6, z + 1, .7, 2.4, .4, '#2f9d62').box(x, 10.45, z + 1, 2.4, .7, .4, '#2f9d62'); sign(1, x, 3.9, z + 7, 6.4); solid(x, z - 3, 24, 11, 9); solid(x, z + 4.4, 7, 4, 4);
+    b.box(x, 3.16, z - 3, 24, 6, 11, '#f7f7f0').box(x, 9.16, z - 3, 24.6, .4, 11.6, '#7fb7c9'); clinic = raise(b, solid, post, shades, still2); scene.add(clinic.inside, clinic.panes);
+    for (let f = 1; f < 3; f++) for (let k = -10; k <= 10; k += 2.5) window3(b, x + k, 1.1 + f * 2.9, z + 2.5, 1.2, 1.2);
+    b.box(x, 9.6, z + 1, .7, 2.4, .4, '#2f9d62').box(x, 10.45, z + 1, 2.4, .7, .4, '#2f9d62'); sign(1, x, 4.38, z + 7.5, 6.4);
     palm(x - 13, z + 11); palm(x + 13, z + 11); tree(x - 12, z - 12); tree(x + 12, z - 12); add(b); }
 
   // Cricket ground (two blocks)
@@ -426,12 +427,12 @@ export function buildTown(scene) {
   const lawn = (x, z) => {
     let y = -.04, tall = .19 + .17 * Math.sin(x * .21 + Math.sin(z * .13) * 2) ** 2; if (Math.abs(x) < 110 && Math.abs(z) < 110) { if (!lawns.some(l => x > l.x0 && x < l.x1 && z > l.z0 && z < l.z1)) return null; y = .16; tall *= .75; const dx = (x - PITCH.x) / PITCH.rx, dz = (z - PITCH.z) / PITCH.rz; if (dx * dx + dz * dz < 1.1) { if (Math.abs(x - PITCH.x) < 12 && Math.abs(z - PITCH.z) < 2.1) return null; tall = .085; } }
     else if (z > 115.6 || Math.hypot(x - LAKE.x, z - LAKE.z) < 36 || x > -218.5 && x < -133.5 && z > -57.5 && z < 3 || x > 133.5 && x < 218.5 && z > -77.5 && z < -36.5 || Math.abs(z + 129) < 3 || Math.abs(x) < 41 && z < -122 && z > -129 || EDGES.some(e => toEdge(e, x, z).d < e.half + .5)) return null;
-    if (lotAt(x, z, .3)) return null; for (const b of near(x, z).boxes) if (x > b.x0 - .9 && x < b.x1 + .9 && z > b.z0 - 1.4 && z < b.z1 + 1.4) return null; return [y, tall];
+    if (lotAt(x, z, .3) || PAVED.some(p => x > p.x0 && x < p.x1 && z > p.z0 && z < p.z1)) return null; for (const b of near(x, z).boxes) if (x > b.x0 - .9 && x < b.x1 + .9 && z > b.z0 - 1.4 && z < b.z1 + 1.4) return null; return [y, tall];
   };
   const small = matchMedia('(pointer: coarse)').matches, turf = new Turf(scene, lawn, small ? { count: 1700, reach: 14 } : {});
 
   return {
-    turf, boxes, plot, shades, posts, holes, crowd: [], water, lake, spots, boards, fronts, near, bounds: { x0: -248, x1: 248, z0: -117.6, z1: 137.5, jetty: JETTY },
+    turf, clinic, boxes, plot, shades, posts, holes, crowd: [], water, lake, spots, boards, fronts, near, bounds: { x0: -248, x1: 248, z0: -117.6, z1: 137.5, jetty: JETTY },
     // Road surface under a point: 0 road, 1 pavement, 2 off-road
     surface(x, z) { let kind = lotAt(x, z) ? 1 : 2; for (const e of EDGES) { const d = toEdge(e, x, z).d; if (d < e.half) return 0; if (d < ROAD + WALK && e.half === ROAD) kind = 1; } return kind; },
     height(x, z, s) { if (z > JETTY.z0 && z < JETTY.z1 + .4 && Math.abs(x - JETTY.x) < JETTY.w + .15) return deck(z); const u = s ?? this.surface(x, z); return u === 0 ? 0 : u === 1 ? lotAt(x, z)?.y ?? .14 : Math.abs(x) < 104 && Math.abs(z) < 104 ? .17 : Math.abs(x - WADIYA.x) < 6.5 && Math.abs(z - WADIYA.z) < 4.3 ? .1 : z > 131 ? -.04 - (z - 131) * .05 : -.04; },

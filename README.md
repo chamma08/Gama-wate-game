@@ -14,7 +14,7 @@ Look after Grandpa's old garden by the paddy field and grow okra, chillies, toma
 
 Get to know the people of the village. Talk to them, bring them presents they like and take them out for tea, a walk on the beach or the sunset. With four of them it can grow into love, and one day a wedding by the sea.
 
-Save up to build a house by the sea in five stages, buy or rent vehicles, and put money into village businesses that pay you every morning. Look after your health, too.
+Save up to build a house by the sea in five stages, buy or rent vehicles, and put money into village businesses that pay you every morning. Look after your health, too. The village hospital has a reception, a doctor's room and a ward: the doctor listens to your chest, the nurse dresses the wound or puts you on a drip, and if you faint you wake up in bed there.
 
 The weather changes by itself: sun, clouds, morning mist, showers and storms. The streets get wet, people open umbrellas, fish bite faster, and sometimes a rainbow follows. A full day and night takes 12 minutes.
 

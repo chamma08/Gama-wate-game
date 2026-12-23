@@ -2,11 +2,11 @@
 // A line is [who, what they say]. Money for the wadiya adds up to 25,000 by the last night.
 export const FUND = 25000;
 import { save } from './save.js';
-export const NAMES = { santa: 'නත්තල් සීයා', hero: 'ඔයා', siri: 'සිරි මාමා', mudalali: 'මුදලාලි', wickrama: 'වික්‍රම මහත්තයා', bandu: 'බන්දු', cook: 'කුස්සි අම්මා', sandun: 'සඳුන්', achchi: 'ආච්චි', mahout: 'ඇත්ගොව්වා', chaminda: 'චමින්ද', ranga: 'රංගා', silva: 'සිල්වා', dilini: 'දිලිනි', nurse: 'නර්ස් නංගී', emma: 'එමා', teacher: 'ටීචර්', gardener: 'වත්තේ මාමා', kasun: 'කසුන්', baas: 'බාස් උන්නැහේ', seeya: 'සීයා', nethmi: 'නෙත්මි', tharushi: 'තරුෂි', ruwan: 'රුවන්', kavindu: 'කවිඳු' };
+export const NAMES = { santa: 'නත්තල් සීයා', hero: 'ඔයා', siri: 'සිරි මාමා', mudalali: 'මුදලාලි', wickrama: 'වික්‍රම මහත්තයා', bandu: 'බන්දු', cook: 'කුස්සි අම්මා', sandun: 'සඳුන්', achchi: 'ආච්චි', mahout: 'ඇත්ගොව්වා', chaminda: 'චමින්ද', ranga: 'රංගා', silva: 'සිල්වා', dilini: 'දිලිනි', nurse: 'නර්ස් නංගී', doctor: 'දොස්තර මහත්තයා', emma: 'එමා', teacher: 'ටීචර්', gardener: 'වත්තේ මාමා', kasun: 'කසුන්', baas: 'බාස් උන්නැහේ', seeya: 'සීයා', nethmi: 'නෙත්මි', tharushi: 'තරුෂි', ruwan: 'රුවන්', kavindu: 'කවිඳු' };
 // Whose recorded voice each one speaks with.
 // The player's own lines were recorded twice.
 export const voiceOf = k => k === 'hero' && save.look?.f ? 'heroine' : VOICE[k];
-export const VOICE = { santa: 'santa', hero: 'street2', siri: 'siri', mudalali: 'mudalali', wickrama: 'office', bandu: 'bandu', cook: 'aunty', sandun: 'cricket', achchi: 'aunty', mahout: 'fish', chaminda: 'chaminda', ranga: 'ranga', silva: 'silva', dilini: 'bride', nurse: 'nurse', emma: 'tourist', teacher: 'nurse', gardener: 'baas', kasun: 'cricket', baas: 'baas', nethmi: 'nethmi', tharushi: 'tharushi', ruwan: 'ruwan', kavindu: 'kavindu' };
+export const VOICE = { santa: 'santa', hero: 'street2', siri: 'siri', mudalali: 'mudalali', wickrama: 'office', bandu: 'bandu', cook: 'aunty', sandun: 'cricket', achchi: 'aunty', mahout: 'fish', chaminda: 'chaminda', ranga: 'ranga', silva: 'silva', dilini: 'bride', nurse: 'nurse', doctor: 'doctor', emma: 'tourist', teacher: 'nurse', gardener: 'baas', kasun: 'cricket', baas: 'baas', nethmi: 'nethmi', tharushi: 'tharushi', ruwan: 'ruwan', kavindu: 'kavindu' };
 // Every main chapter: Sinhala and English.
 export const TITLES = ['ආපහු ගමට', 'අයිස් දියවෙන්න කලින්', 'කළුවා කෝ?', 'ලොකු මැච් එක', 'කණ්ඩුලගේ බඩගින්න', 'වැල්ලේ ඔට්ටුව', 'පෝය දවසේ බස් එක', 'රෑ ආපු හොරු', 'නිල් වෑන් එක', 'පන්නගෙන යමු', 'සීයගේ ඔප්පුව', 'කුණාටුව', 'අන්තිම ඔට්ටුව', 'පෙරහැර'];
 // A line: who speaks, the Sinhala that is spoken, and the English shown to people who chose English. {n} is the player's name.
@@ -86,6 +86,13 @@ export const CREDITS = [['සිරි මාමා', 'ත්‍රීවීල�
 
 // What friends say when one simply talks to them, and what the player says to somebody dear: Sinhala and English.
 export const BONDS = {
+  // At the hospital
+  ward: {
+    hello: ['ආයුබෝවන්. මොකද අමාරුව?', 'Hello. What is the trouble?'], come: ['එන්න, දොස්තර මහත්තයා ඇතුළේ ඉන්නවා.', 'Come, the doctor is inside.'], sit: ['එන්න, ඉඳගන්න. මොකද වුණේ?', 'Come, sit down. What happened?'], hurt: ['පාරේදී පොඩි අනතුරක් වුණා දොස්තර.', 'I had a small accident on the road, doctor.'], check: ['නිකන් පරීක්ෂා කරගන්න ආවේ දොස්තර.', 'I only came for a check-up, doctor.'],
+    breathe: ['හොඳට හුස්ම ගන්න. ආයෙත් එක පාරක්.', 'Take a deep breath. And once more.'], fine: ['ඔක්කොම හොඳයි. ඔයා හොඳ සනීපෙන් ඉන්නවා.', 'Everything is fine. You are in good health.'], small: ['බය වෙන්න දෙයක් නෑ. තුවාලේ පිරිසිදු කරලා බෙහෙත් දාමු.', 'Nothing to worry about. We will clean the wound and dress it.'], big: ['ඔයාට විවේකයක් ඕන. සේලයින් එකක් දෙන්නම්.', 'You need rest. I will put you on a drip.'],
+    sting: ['ටිකක් දනියි, ඒත් ඉක්මනට ඉවරයි.', 'It stings a little, but it is soon over.'], loose: ['අත බුරුලට තියාගන්න.', 'Keep your arm loose.'], done: ['හරි, ඉවරයි! දැන් පරිස්සමෙන් ඉන්න.', 'There, all done! Take care of yourself now.'], pills: ['මේ බෙහෙත් දවසට තුන් පාරක් කෑමෙන් පස්සේ බොන්න.', 'Take this medicine three times a day, after meals.'], thanks: ['ස්තූතියි දොස්තර. දැන් මට හොඳයි.', 'Thank you, doctor. I feel better now.'],
+    wake: ['ඇහැරුණාද? ඔයා පාරේ සිහිය නැතුව වැටිලා හිටියා.', 'Are you awake? You were found lying on the road.'], calm: ['බය වෙන්න එපා, දැන් හොඳයි.', 'Do not be afraid, you are all right now.'],
+  },
   // Shopkeepers, and what customers ask for: the words, the English and whose voice it is.
   shop_grocery: { hello: ['එන්න එන්න! මොනවද ඕන?', 'Come in, come in! What do you need?'], sold: ['මෙන්න. ආයෙත් එන්න!', 'Here you are. Come again!'], right: ['හරි! ඔයා හොඳට වැඩ කරනවා.', 'Right! You are good at this.'], wrong: ['නෑ නෑ, ඒක නෙවෙයි ඉල්ලුවේ!', 'No no, that is not what they asked for!'], paid: ['ස්තූතියි! මේ ඔයාගේ පඩිය.', 'Thank you! Here is your pay.'] },
   ask_grocery: { sugar: ['සීනි කිලෝ එකක් දෙන්න.', 'A kilo of sugar, please.', 'street1'], cookies: ['බිස්කට් පැකට් එකක් දෙන්න.', 'A packet of biscuits, please.', 'lady2'], dhal: ['පරිප්පු ග්‍රෑම් පන්සීයක් දෙන්න.', 'Five hundred grams of dhal, please.', 'lady1'], soap: ['සබන් කැටයක් දෙන්න.', 'A bar of soap, please.', 'street1'] },
@@ -128,4 +135,5 @@ for (const k of ['nethmi', 'tharushi', 'ruwan', 'kavindu']) {
   LINES[`${k}_tea`] = [by(k, B.tea), by('hero', H.sweet1)]; LINES[`${k}_beach`] = [by(k, B.beach), by('hero', H.sweet1)]; LINES[`${k}_sunset`] = [by(k, B.sunset), by('hero', H.sweet2)];
   LINES[`${k}_love`] = [by('hero', H.love), by(k, B.loveyes)]; LINES[`${k}_ask`] = [by('hero', H.wed), by(k, B.wed)]; LINES[`${k}_vow`] = [by('hero', H.vow), by(k, B.vow)];
 }
+export const WARD = BONDS.ward;
 LINES.wedding = [['siri', 'දෙන්නටම සුබ පැතුම්! සීයත් උඩ ඉඳන් බලාගෙන ඇති.', 'Congratulations to you both! Grandpa must be watching from above.'], ['mudalali', 'අද තේ, කැවිලි ඔක්කොම නොමිලේ!', 'Today the tea and the sweets are free for everyone!']];

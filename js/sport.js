@@ -27,6 +27,7 @@ const MOVES = {
   out: [[0, 0, 0, 0, .05, 0, .05, -2.95, -.05, -.08, .04, .1, -.2, .05, 0]],
   sad: [[0, .12, 0, -.1, .2, -.1, .2, -.35, .45, -1.9, -.35, -.45, -1.9, .06, .38]],
   joy: [[0, -.05, 0, -.3, .7, -.3, .7, -2.7, -.25, -.7, -2.7, .25, -.7, .1, -.1], [.17, -.08, .1, -.05, .1, -.05, .1, -3.0, -.3, -.1, -3.0, .3, -.1, .1, -.15], [.34, -.05, 0, -.3, .7, -.3, .7, -2.7, -.25, -.7, -2.7, .25, -.7, .1, -.1]],
+  lie: [[0, 0, 0, 0, .04, 0, .03, .04, -.1, -.12, .04, .1, -.12, .05, 0]], tend: [[0, .16, 0, -.3, .3, -.1, .2, -.9, -.05, -.7, -.9, .05, -.7, .07, .14]], aid: [[0, .03, 0, -.05, .08, 0, .06, -.9, -.05, -.7, -.9, .05, -.7, .01, .2]],
   fold: [[0, -.03, 0, -.02, .06, .04, .06, -.62, .42, -1.72, -.5, -.42, -1.62, .1, -.03]], hips: [[0, -.02, 0, -.02, .05, .06, .1, .52, -.62, -1.5, .52, .62, -1.5, .13, -.03]], head: [[0, .04, 0, -.05, .12, -.05, .12, -2.35, -.62, -2.1, -2.35, .62, -2.1, .1, .1]],
   wide: [[0, 0, 0, 0, .05, 0, .05, -.1, -1.5, -.08, -.1, 1.5, -.08, .07, 0]],
   fist: [[0, .02, .1, -.18, .4, -.1, .3, -1.2, -.2, -2.0, -.3, .3, -1.2, .14, 0], [.22, -.08, -.12, -.05, .12, .05, .1, -2.75, -.22, -.55, -.4, .35, -1.4, .14, -.14], [.42, .02, .1, -.2, .42, -.12, .32, -1.5, -.2, -1.9, -.3, .3, -1.2, .14, 0], [.62, -.08, -.12, -.05, .12, .05, .1, -2.75, -.22, -.55, -.4, .35, -1.4, .14, -.14], [1.1, 0, .05, -.1, .25, -.05, .2, -2.3, -.25, -.9, -.35, .35, -1.3, .14, -.06], [1.4, .02, .1, -.18, .4, -.1, .3, -1.2, -.2, -2.0, -.3, .3, -1.2, .14, 0]],
@@ -69,7 +70,7 @@ const hA = new THREE.Vector3(), hD = new THREE.Vector3(), hF = new THREE.Vector3
 export class Athlete {
   // look: what they wear. Or give a figure that exists already.
   constructor(look, scene, figure) { this.p = figure ?? person(look); if (!figure) scene.add(this.p); this.owned = !figure; Object.assign(this, { x: 0, z: 0, y: 0, h: 0, vx: 0, vz: 0, vy: 0, speed: 0, phase: Math.random() * 6, t: Math.random() * 9, rest: 'idle', act: null, to: null, face: null, floor: 0, top: 5.4, blend: 1, last: '' }); }
-  put(x, z, h) { this.x = x; this.z = z; this.h = h ?? this.h; this.vx = this.vz = this.speed = 0; this.y = this.floor; this.vy = 0; this.to = null; this.act = null; return this; }
+  put(x, z, h) { this.x = x; this.z = z; this.h = h ?? this.h; this.vx = this.vz = this.speed = 0; this.y = this.floor; this.vy = 0; this.to = null; this.act = null; this.lie = 0; this.tweak = null; return this; }
   go(x, z, top = 5.4) { this.to = { x, z }; this.top = top; return this; }
   stop() { this.to = null; return this; }
   // hold: stay in the last position until something else happens.
@@ -85,7 +86,7 @@ export class Athlete {
     if (id !== this.last) { this.last = id; this.blend = 0; } this.blend = Math.min(1, this.blend + dt * 5); settle(this.p, this.blend < 1 ? ease(id === 'walk' ? 14 : 20, dt) + this.blend * .3 : 1);
     const held = HELD[id]; if (held) for (const i of [0, 1]) if (!(this.bat && i === 0 && this.grip)) reach(this.p, i, hX.set(...held[i]), .3, held[2] ? [i ? 1 : -1, .1, -.3] : undefined);
     if (this.bat) { const S = run ? 'run' : this.grip ?? 'tap', b = between(SWINGS[S], TIMED[S] ? a?.t ?? 9 : 0), q = this.keep ??= b.slice(0, 10), m = TIMED[S] ? 1 : ease(13, dt); for (let i = 1; i < 10; i++) q[i] = mix(q[i], b[i], m); hA.set(q[1], q[2], q[3]); hD.set(q[4], q[5], q[6]).normalize(); hF.set(q[7], q[8], q[9]).addScaledVector(hD, -hF.dot(hD)).normalize(); hX.crossVectors(hF, hD); hM.makeBasis(hX, hD.clone().negate(), hF); this.bat.quaternion.setFromRotationMatrix(hM); this.bat.position.copy(hA); if (ONE[S]) reach(this.p, 0, hX.copy(hA).addScaledVector(hD, ONE[S]), .3); else { reach(this.p, 1, hX.copy(hA).addScaledVector(hD, .06), .3); reach(this.p, 0, hX.copy(hA).addScaledVector(hD, .17), .3); } }
-    this.p.position.set(this.x, this.y, this.z); this.p.rotation.set(0, this.h, 0, 'YXZ');
+    this.p.position.set(this.x, this.y, this.z); this.p.rotation.set(this.lie ? -Math.PI / 2 : 0, this.h, 0, 'YXZ'); this.tweak?.(this.p); // flat on the back, and hands that are busy with something
   }
   // Where the hand is, in the world.
   hand(i, out = new THREE.Vector3()) { this.p.updateMatrixWorld(true); return this.p.userData.arms[i].k.localToWorld(out.set(0, -.33, .03)); }
