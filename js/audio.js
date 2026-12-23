@@ -1,0 +1,122 @@
+// Effects are synthesised. Only speech comes from recordings, fetched as they are needed.
+let ctx, out, engine, surf, muted = false;
+
+export function startAudio() {
+  if (ctx) { ctx.resume(); return; }
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  ctx = new AC(); out = ctx.createGain(); out.gain.value = muted ? 0 : .5; out.connect(ctx.destination);
+  const osc = ctx.createOscillator(), sub = ctx.createOscillator(), low = ctx.createBiquadFilter(), gain = ctx.createGain(), putt = ctx.createOscillator(), depth = ctx.createGain();
+  osc.type = 'sawtooth'; sub.type = 'square'; putt.type = 'square'; low.type = 'lowpass'; low.frequency.value = 420; gain.gain.value = 0; depth.gain.value = 0;
+  osc.connect(low); sub.connect(low); low.connect(gain); gain.connect(out); putt.connect(depth); depth.connect(gain.gain);
+  for (const o of [osc, sub, putt]) o.start();
+  engine = { osc, sub, putt, low, gain, depth };
+  // Surf: looping noise that swells slowly.
+  const n = ctx.sampleRate * 4, buf = ctx.createBuffer(1, n, ctx.sampleRate), d = buf.getChannelData(0), s = ctx.createBufferSource(), sl = ctx.createBiquadFilter(), sg = ctx.createGain(), swell = ctx.createOscillator(), sd = ctx.createGain();
+  for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; s.buffer = buf; s.loop = true; sl.type = 'lowpass'; sl.frequency.value = 380; sg.gain.value = 0; swell.frequency.value = .13; sd.gain.value = 0;
+  s.connect(sl); sl.connect(sg); sg.connect(out); swell.connect(sd); sd.connect(sg.gain); s.start(); swell.start(); surf = { sg, sd };
+}
+export const isMuted = () => muted, sharedAudio = () => ctx && { ctx, out };
+export function setMuted(m) { muted = m; if (ctx) out.gain.setTargetAtTime(m ? 0 : .5, ctx.currentTime, .03); }
+export function pauseAudio(on) { if (ctx) on ? ctx.suspend() : ctx.resume(); }
+
+// base: the vehicle's idle pitch, 0 for none.
+export function engineSound(speed, throttle, base) {
+  if (!engine) return;
+  const t = ctx.currentTime, f = Math.max(20, base) * (1 + speed * .085), vol = base ? .022 + .034 * Math.abs(throttle) : 0;
+  engine.osc.frequency.setTargetAtTime(f, t, .1); engine.sub.frequency.setTargetAtTime(f / 2, t, .1); engine.putt.frequency.setTargetAtTime(base * .26 + speed * 1.1, t, .1); engine.low.frequency.setTargetAtTime(260 + speed * 40, t, .12);
+  engine.gain.gain.setTargetAtTime(vol, t, .12); engine.depth.gain.setTargetAtTime(vol * .6, t, .12);
+}
+// near: 0 inland to 1 at the water. Only the sea, kept low under the music.
+export function ambience(near, night) {
+  if (!surf) return; const t = ctx.currentTime; surf.sg.gain.setTargetAtTime(near * .085, t, .8); surf.sd.gain.setTargetAtTime(near * .06, t, .8);
+}
+
+function tone(type, from, to, length, vol, delay = 0, cutoff = 6000) {
+  if (!ctx) return;
+  const t = ctx.currentTime + delay, o = ctx.createOscillator(), g = ctx.createGain(), l = ctx.createBiquadFilter();
+  o.type = type; l.type = 'lowpass'; l.frequency.value = cutoff;
+  o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + length);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .012); g.gain.setValueAtTime(vol, t + length * .6); g.gain.linearRampToValueAtTime(0, t + length);
+  o.connect(l); l.connect(g); g.connect(out); o.start(t); o.stop(t + length + .02);
+}
+function noise(length, vol, cutoff) {
+  if (!ctx) return;
+  const n = Math.floor(ctx.sampleRate * length), buf = ctx.createBuffer(1, n, ctx.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 2;
+  const s = ctx.createBufferSource(), l = ctx.createBiquadFilter(), g = ctx.createGain();
+  s.buffer = buf; l.type = 'lowpass'; l.frequency.value = cutoff; g.gain.value = vol; s.connect(l); l.connect(g); g.connect(out); s.start();
+}
+
+// An animal's call: a rough tone that bends through [seconds, pitch] points, shaped by a mouth at [first, second] hertz.
+function call(points, type, vol, mouth, { q = 2.5, growl = 0, rate = 40, delay = 0, fade = .08 } = {}) {
+  if (!ctx || vol < .004) return; const t = ctx.currentTime + delay, o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain(), end = points.at(-1)[0]; o.type = type; o.frequency.setValueAtTime(points[0][1], t); for (const [s, p] of points.slice(1)) o.frequency.linearRampToValueAtTime(p, t + s);
+  if (growl) { const r = ctx.createOscillator(), rg = ctx.createGain(); r.frequency.value = rate; rg.gain.value = growl; r.connect(rg); rg.connect(o.frequency); r.start(t); r.stop(t + end + .05); } f.type = 'bandpass'; f.Q.value = q; f.frequency.setValueAtTime(mouth[0], t); f.frequency.linearRampToValueAtTime(mouth[1], t + end * .45); f.frequency.linearRampToValueAtTime(mouth[0], t + end);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + Math.min(.05, end * .25)); g.gain.setValueAtTime(vol, t + end - fade * .9); g.gain.linearRampToValueAtTime(0, t + end); o.connect(f); f.connect(g); g.connect(out); o.start(t); o.stop(t + end + .05);
+}
+// Speech. A speaker who starts a new line stops their old one, and no more than three people talk at once.
+const packs = new Map(), clips = new Map(), talking = new Map();
+// One file holds everything a voice says, end to end. A clip is [voice, first byte, bytes, seconds].
+const pack = name => { if (!packs.has(name)) packs.set(name, fetch(`voice/${name}.mp3`).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)).catch(e => { packs.delete(name); throw e; })); return packs.get(name); };
+export function loadClip([name, at, size]) { if (!ctx) return Promise.resolve(null); const key = `${name} ${at}`; if (!clips.has(key)) clips.set(key, pack(name).then(b => ctx.decodeAudioData(b.slice(at, at + size))).catch(() => { clips.delete(key); return null; })); return clips.get(key); }
+export async function playClip(clip, vol, rate, who, instead) {
+  if (!ctx || muted || vol < .02) return; const asked = ctx.currentTime, buf = await loadClip(clip); if (!buf) return instead?.(); if (ctx.currentTime - asked > 1.5) return; hush(who); if (talking.size >= 3) return;
+  const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf; s.playbackRate.value = rate; g.gain.value = vol; s.connect(g); g.connect(out); talking.set(who, { s, g }); s.onended = () => { if (talking.get(who)?.s === s) talking.delete(who); }; s.start();
+}
+export function hush(who) { for (const [k, { s, g }] of who === undefined ? [...talking] : [[who, talking.get(who)]].filter(e => e[1])) { g.gain.setTargetAtTime(0, ctx.currentTime, .03); s.stop(ctx.currentTime + .15); talking.delete(k); } }
+export const speaking = () => talking.size;
+
+export const sfx = {
+  horn() { for (const d of [0, .15]) { tone('square', 523, 519, .12, .09, d, 2600); tone('square', 659, 655, .12, .07, d, 2600); } },
+  // near: 1 beside you, 0 far away. Angry drivers lean on it.
+  traffic(big, near = 1, angry = false) { const v = .035 + .065 * near, type = big ? 'sawtooth' : 'square', [a, b] = big ? [233, 294] : [392, 494], beats = angry ? [[0, .13], [.18, .13], [.36, .55]] : Math.random() < .5 ? [[0, .1], [.16, .16]] : [[0, .3]]; for (const [d, l] of beats) { tone(type, a, a * .99, l, v, d, 900 + near * 1500); tone(type, b, b * .99, l, v * .7, d, 900 + near * 1500); } },
+  // A wordless shout: a buzzing voice through moving mouth shapes.
+  shout(near = 1, high = false, parts = 3) {
+    if (!ctx) return; const VOWEL = [[760, 1250], [480, 950], [420, 1950], [340, 2250], [560, 1750]], t0 = ctx.currentTime, base = (high ? 235 : 135) * (.92 + Math.random() * .2), o = ctx.createOscillator(), g = ctx.createGain(), f = [0, 1].map(() => ctx.createBiquadFilter()), vol = .1 + .34 * near, len = .17; let v = Math.random() * 5 | 0;
+    o.type = 'sawtooth'; g.gain.setValueAtTime(0, t0); f.forEach((k, i) => { k.type = 'bandpass'; k.Q.value = i ? 9 : 6; o.connect(k); k.connect(g); }); g.connect(out); noise(.05, .1 * near, 2400);
+    for (let i = 0; i < parts; i++) { const t = t0 + .02 + i * len, last = i === parts - 1, l = last ? len * 1.9 : len; v = (v + 1 + Math.random() * 3 | 0) % 5; o.frequency.setValueAtTime(base * (1.1 + .22 * Math.random()), t); o.frequency.linearRampToValueAtTime(base * (last ? .86 : 1.12), t + l); f.forEach((k, q) => k.frequency.setTargetAtTime(VOWEL[v][q] * (high ? 1.15 : 1), t, .025)); g.gain.setTargetAtTime(vol, t, .018); g.gain.setTargetAtTime(last ? 0 : vol * .25, t + l * .72, .03); }
+    o.start(t0); o.stop(t0 + parts * len + .45);
+  },
+  moo() { tone('sawtooth', 165, 98, .9, .16, 0, 520); },
+  goat() { for (let i = 0; i < 5; i++) tone('sawtooth', 470 - i * 12, 420, .07, .08, i * .085, 1500); },
+  // v: 1 beside you, 0 far away. idle: only minding its own business.
+  animal(kind, v = 1, idle = false) {
+    const r = .94 + Math.random() * .12, p = l => l.map(([t, f]) => [t, f * r]);
+    if (kind === 'cat') call(p([[0, 560], [.12, 780], [.4, 700], [.62, 470]]), 'sawtooth', .24 * v, [900, 1900], { q: 3 });
+    else if (kind === 'purr') for (let i = 0; i < 3; i++) call([[0, 46], [.55, 52]], 'sawtooth', .3 * v, [240, 300], { q: 1.2, delay: i * .62, fade: .2 });
+    else if (kind === 'buffalo') call(p([[0, 118], [.3, 142], [1.1, 88]]), 'sawtooth', .5 * v, [260, 420], { q: 1.4, growl: 9, rate: 31, fade: .4 });
+    else if (kind === 'elephant') { if (idle) call(p([[0, 58], [.7, 66], [1.6, 52]]), 'sawtooth', .6 * v, [150, 210], { q: 1, growl: 8, rate: 19, fade: .5 }); else { call(p([[0, 330], [.14, 690], [.6, 820], [1.0, 640], [1.35, 380]]), 'sawtooth', .32 * v, [900, 1700], { q: 1.1, growl: 46, rate: 58, fade: .3 }); call(p([[0, 170], [.14, 345], [.6, 410], [1.0, 320], [1.35, 190]]), 'square', .1 * v, [700, 1200], { q: .8, growl: 30, rate: 58, fade: .3 }); } }
+    else if (kind === 'monkey') for (let i = 0; i < (idle ? 2 : 5); i++) call(p([[0, 620], [.05, 900], [.1, 540]]), 'sawtooth', .2 * v, [1100, 2100], { delay: i * .13, growl: 60, rate: 90, fade: .04 });
+    else if (kind === 'rooster' && idle) { let t = 0; for (const [l, a, b] of [[.13, 480, 620], [.12, 700, 740], [.2, 820, 900], [.7, 980, 520]]) { call(p([[0, a], [l * .4, b], [l, l > .5 ? 430 : b * .92]]), 'sawtooth', .22 * v, [1200, 2000], { q: 1.6, delay: t, growl: 26, rate: 64, fade: .06 }); t += l + .05; } }
+    else if (kind === 'hen' || kind === 'rooster') for (let i = 0; i < (idle ? 3 : 7); i++) call(p([[0, 390 + (i % 3) * 40], [.04, 560], [.08, 360]]), 'sawtooth', (idle ? .1 : .2) * v, [900, 1500], { delay: i * (idle ? .24 : .1) + Math.random() * .03, growl: 40, rate: 70, fade: .03 });
+    else if (kind === 'crow') for (let i = 0; i < (idle ? 2 : 3); i++) call(p([[0, 430], [.07, 520], [.27, 390]]), 'sawtooth', .22 * v, [1150, 1650], { q: 1.6, delay: i * .36, growl: 85, rate: 82, fade: .07 });
+    else if (kind === 'peacock') for (let i = 0; i < 2; i++) call(p([[0, 560], [.16, 1020], [.42, 960], [.62, 560]]), 'sawtooth', .2 * v, [1100, 2300], { q: 2.4, delay: i * .75, fade: .12 });
+    else if (kind === 'egret') call(p([[0, 240], [.2, 200]]), 'sawtooth', .14 * v, [700, 900], { growl: 60, rate: 48 });
+    if (!idle && (kind === 'crow' || kind === 'egret' || kind === 'hen' || kind === 'rooster')) for (let i = 0; i < 5; i++) setTimeout(() => noise(.06, .07 * v, 900), i * 75);
+  },
+  // A bark is a short, rough yelp through a moving mouth. calm: a soft woof.
+  bark(calm) {
+    if (!ctx) return; const t0 = ctx.currentTime; for (const d of calm ? [0] : [0, .24]) { const t = t0 + d, o = ctx.createOscillator(), r = ctx.createOscillator(), rg = ctx.createGain(), f = ctx.createBiquadFilter(), g = ctx.createGain(), p = calm ? 210 : 330; o.type = 'sawtooth'; o.frequency.setValueAtTime(p * .8, t); o.frequency.linearRampToValueAtTime(p * 1.5, t + .035); o.frequency.exponentialRampToValueAtTime(p * .7, t + .15); r.frequency.value = 74; rg.gain.value = p * .3; r.connect(rg); rg.connect(o.frequency); f.type = 'bandpass'; f.Q.value = 1.6; f.frequency.setValueAtTime(620, t); f.frequency.linearRampToValueAtTime(1250, t + .04); f.frequency.exponentialRampToValueAtTime(520, t + .16); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(calm ? .2 : .34, t + .012); g.gain.exponentialRampToValueAtTime(.001, t + .19); o.connect(f); f.connect(g); g.connect(out); o.start(t); r.start(t); o.stop(t + .22); r.stop(t + .22); } noise(.05, .08, 2200);
+  },
+  munch() { for (const d of [0, 230, 470, 720]) setTimeout(() => noise(.07, .11, 1300), d); },
+  crash() { noise(.32, .6, 1100); tone('square', 120, 45, .18, .16, 0, 600); },
+  bump() { noise(.12, .35, 500); tone('sine', 110, 55, .14, .3); },
+  board() { [440, 554, 659].forEach((f, i) => tone('triangle', f, f, .11, .2, i * .07)); },
+  pay() { [659, 784, 988, 1319].forEach((f, i) => tone('triangle', f, f, .16, .2, i * .075)); },
+  near() { tone('sine', 700, 1300, .16, .12); },
+  sad() { tone('triangle', 330, 208, .5, .2); },
+  skid(v) { noise(.24, .11 * v, 2600); tone('sawtooth', 620 + Math.random() * 90, 540, .2, .018 * v, 0, 1500); },
+  step() { noise(.05, .1, 700); },
+  bat(q) { noise(.05, .25 + .35 * q, 2600); tone('triangle', 520 + 260 * q, 240, .07, .18 + .25 * q, 0, 3800); }, swish() { noise(.12, .07, 1500); }, throw() { noise(.1, .05, 1200); }, bounce(v) { noise(.05, .22 * v, 700); tone('sine', 190, 90, .07, .25 * v); },
+  stumps() { noise(.09, .4, 3000); [620, 840, 510].forEach((f, i) => tone('triangle', f, f * .7, .09, .2, i * .045)); }, pop(v) { noise(.045, .18 + .22 * v, 1500); tone('sine', 250 + 90 * v, 120, .09, .22 + .25 * v); }, net() { noise(.16, .16, 1400); }, sand() { noise(.18, .3, 800); },
+  // A small crowd: clapping, with a few whistles when it is a big moment.
+  cheer(v = 1) { for (let i = 0; i < 26 * v + 8; i++) setTimeout(() => noise(.035, (.05 + Math.random() * .07) * v, 2300 + Math.random() * 1500), 60 + Math.random() * 1500 + i * 12); if (v > .7) for (const d of [.1, .7]) tone('sine', 1900, 2600, .28, .035, d); },
+  clack(v) { noise(.03, Math.min(.5, v / 2600), 3200); tone('sine', 1500, 900, .025, Math.min(.2, v / 6000)); },
+  drop() { noise(.12, .3, 900); tone('sine', 260, 120, .12, .2); },
+  card() { noise(.06, .22, 4200); },
+  sip() { noise(.34, .1, 2900); tone('sine', 300, 180, .09, .05, .4); },
+  bite() { noise(.07, .22, 1700); setTimeout(() => noise(.06, .1, 900), 260); setTimeout(() => noise(.06, .09, 900), 520); },
+  door() { noise(.09, .3, 800); tone('sine', 130, 70, .1, .2); },
+  tick() { tone('sine', 1050, 1050, .05, .16); },
+  over() { [523, 440, 349, 262].forEach((f, i) => tone('triangle', f, f, .28, .2, i * .17)); },
+};

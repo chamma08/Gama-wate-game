@@ -1,0 +1,12 @@
+The spoken lines in this folder were made by computer. No real person said these words.
+
+They were made with OmniVoice by the k2-fsa project (Apache License 2.0)
+https://github.com/k2-fsa/OmniVoice
+
+The sound of the voices is based on recordings of anonymous Sri Lankan volunteers, collected and released by Google:
+  Sinhala TTS (SLR30), Copyright 2015, 2016 Google, Inc.     https://www.openslr.org/30/
+  Large Sinhala ASR data set (SLR52), Copyright Google, Inc. https://www.openslr.org/52/
+Both are licensed under Creative Commons Attribution-ShareAlike 4.0 (CC BY-SA 4.0).
+https://creativecommons.org/licenses/by-sa/4.0/
+The recordings were changed: new sentences were made in the voices of the speakers.
+The sound files in this folder are shared under the same licence.

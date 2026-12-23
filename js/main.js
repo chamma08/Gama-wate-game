@@ -1,0 +1,366 @@
+// Sets up the scene, the day and the camera, and runs the open world, the challenge and the wadiya.
+import * as THREE from 'three';
+import { buildTown, route, PLACES, WADIYA } from './town.js';
+import { Vehicle, Walker, PARKED, resolve } from './vehicles.js';
+import { savour, mouthfuls, tinted, clear, pose, settle, reach } from './models.js';
+import { Traffic } from './traffic.js';
+import { Rides } from './rides.js';
+import { shared, gloss, paint, paintTwoSided } from './builder.js';
+import { setupInput, readInput, releaseAll, input } from './input.js';
+import { Film, UNFILM, unfilm, onFilm } from './film.js';
+import { save, store, COSTS } from './save.js';
+import { startAudio, setMuted, pauseAudio, engineSound, ambience, sfx, hush } from './audio.js';
+import { say, ready, lasts } from './voice.js';
+import { music, setMusic } from './music.js';
+import { Pets } from './animals.js';
+import { Flocks } from './birds.js';
+import { HOMES, FLOCKS, RIDER, BULK } from './homes.js';
+import { ask, tell, hushed } from './talk.js';
+import { openCarrom } from './carrom.js';
+import { openOmi } from './omi.js';
+import { openCricket, CricketGround } from './cricket.js';
+import { openVolley, VolleyCourt } from './volley.js';
+import { Story } from './story.js';
+import { SAY, TITLES } from './script.js';
+import { CROWD } from './models.js';
+import { T, STREET, SHOUTS, WADIYA_TALK, CARROM_TALK, OMI_TALK, CRICKET_TALK, VOLLEY_TALK, FOLK, WHEEL, REPLY, PETS, SERVED, FOODS, rupees } from './text.js';
+import { $, show, popup, speech, bubble, placeBubbles, chat, meal, hud, clearHud, navigator as drawNav, bigMap, titleNumbers, garage, teaMenu, results } from './ui.js';
+
+const SHIFT = 180, OVERTIME = 20, DAY = 720; // seconds; DAY is a full 24 hours
+const coarse = matchMedia('(pointer: coarse)').matches, calm = matchMedia('(prefers-reduced-motion: reduce)').matches, touch = coarse ? 'touch' : 'keys';
+const ease = (k, dt) => 1 - Math.exp(-k * dt), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), turnTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: coarse, powerPreference: 'high-performance' }); } catch (e) { $('start').textContent = T.no3d; throw e; }
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.08; const film = new Film(renderer, { rich: !coarse });
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(56, 1, .25, 1100); scene.fog = new THREE.Fog('#bcd3da', 130, 470);
+
+// The day, as colours at given hours. Everything between is blended.
+const HOURS = [
+  [0, '#081026', '#1b2743', '#a9bde6', 1.05, '#50659a', '#2a2c36', 1.7, 1], [5, '#0b1430', '#2b3350', '#a9bde6', .1, '#5a6a9c', '#2d2d36', 1.7, 1], [6.3, '#5f86bb', '#f0c4a0', '#ffbe86', 1.9, '#b9b6cc', '#7a6650', 1.05, .25], [8, '#3f86c4', '#c3d9df', '#ffeccf', 3.2, '#bcd6ea', '#8f8260', 1.25, 0],
+  [15.5, '#3f86c4', '#c3d9df', '#ffedd2', 3.3, '#bcd6ea', '#8f8260', 1.25, 0], [17.3, '#4667b4', '#ffb984', '#ffa65e', 3.1, '#d3bcd8', '#94705c', 1.5, 0], [18.5, '#4a3590', '#ff8468', '#ff7d4e', 1.5, '#b58fcb', '#6e4f5c', 1.75, .5], [19.4, '#1a1c52', '#7a4a80', '#b7a6e6', .6, '#7a72b4', '#3a3446', 1.75, .95], [20.3, '#0b1434', '#2c3258', '#a9bde6', .8, '#5a6a9c', '#2d2d36', 1.7, 1], [24, '#081026', '#1b2743', '#a9bde6', 1.05, '#50659a', '#2a2c36', 1.7, 1],
+].map(([h, ...v]) => ({ h, v: v.map(x => typeof x === 'string' ? new THREE.Color(x) : x) }));
+const hemi = new THREE.HemisphereLight(), sun = new THREE.DirectionalLight(), lamp = new THREE.SpotLight('#fff0cf', 0, 52, .5, .75, 1.05), hut = new THREE.PointLight('#ffb35c', 0, 17, 1.6), R = coarse ? 34 : 44, MAPSIZE = coarse ? 1024 : 2048;
+sun.castShadow = true; sun.shadow.mapSize.setScalar(MAPSIZE); sun.shadow.bias = -.0005; sun.shadow.normalBias = .04; Object.assign(sun.shadow.camera, { left: -R, right: R, top: R, bottom: -R, near: 10, far: 240 }); hut.position.set(WADIYA.x, 2.5, WADIYA.z); scene.add(hemi, sun, sun.target, lamp, lamp.target, hut);
+const skyMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false, uniforms: { top: { value: new THREE.Color() }, low: { value: new THREE.Color() }, glow: { value: new THREE.Color() }, dir: { value: new THREE.Vector3(0, 1, 0) }, t: shared.time, night: shared.night, onFilm },
+  vertexShader: 'varying vec3 d; void main(){ d=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+  fragmentShader: `varying vec3 d; uniform vec3 top, low, glow, dir; uniform float t, night; ${UNFILM}
+    float h(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
+    float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
+    float f5(vec2 p){ float s=0.,a=.5; for(int i=0;i<5;i++){ s+=a*n(p); p=p*2.03+7.1; a*=.5; } return s; }
+    void main(){ vec3 v=normalize(d); float s=max(0.,dot(v,dir)); vec3 k=mix(low,top,pow(smoothstep(-.02,.62,v.y),.7));
+      k+=glow*(pow(s,8.)*.13*(1.-night)+pow(s,90.)*.35*(1.-night*.7)+smoothstep(mix(.9993,.9996,night),mix(.9997,.9998,night),s)*2.);
+      if(v.y>.015){ vec2 p=v.xz/(v.y+.12); float c=f5(p*.9+t*.004), c2=f5(p*.9+dir.xz*.13+t*.004); float a=smoothstep(.5,.78,c)*smoothstep(.015,.2,v.y); vec3 cc=mix(low*1.02+.05,glow*.35+low*.55+.12,clamp(.5+(c-c2)*2.6,0.,1.)); k=mix(k,mix(cc,cc*.16,night),a*.8);
+        vec2 q=v.xz/(v.y+.35)*70.; k+=vec3(step(.9965,h(floor(q))))*night*(1.-a)*smoothstep(.05,.3,v.y)*.7*step(length(fract(q)-.5),.22); }
+      gl_FragColor=vec4(unfilm(k),1.);
+      #include <colorspace_fragment>
+    }`,
+});
+const sky = new THREE.Mesh(new THREE.SphereGeometry(900, 32, 20), skyMat); sky.frustumCulled = false; scene.add(sky);
+const sunDir = new THREE.Vector3(), tmp = new THREE.Color(); let glows = [], dusk = 0;
+function daylight(h) {
+  const i = Math.max(1, HOURS.findIndex(k => k.h > h)), a = HOURS[i - 1], b = HOURS[i], f = (h - a.h) / (b.h - a.h), v = k => a.v[k].isColor ? tmp.copy(a.v[k]).lerp(b.v[k], f) : a.v[k] + (b.v[k] - a.v[k]) * f;
+  const night = v(7), up = Math.sin((h - 6) / 12 * Math.PI), day = h > 5.3 && h < 18.9; if (day) sunDir.set(Math.cos((h - 6) / 12 * Math.PI) * .9, Math.max(.16, up * .95), .42).normalize(); else sunDir.set(-.45, .72, .5).normalize();
+  const U = skyMat.uniforms; U.top.value.copy(v(0)); U.low.value.copy(v(1)); scene.fog.color.copy(v(1)); U.glow.value.copy(v(2)); sun.color.copy(v(2)); sun.intensity = v(3); hemi.color.copy(v(4)); hemi.groundColor.copy(v(5)); hemi.intensity = v(6); U.dir.value.copy(sunDir); shared.night.value = night;
+  if (!town) return; const W = town.water.material.uniforms; W.fog.value.copy(scene.fog.color); shared.sky.value.copy(U.low.value); shared.sun.value.copy(sun.color).multiplyScalar(day ? Math.min(1, sun.intensity / 3) : .12); shared.sunDir.value.copy(sunDir); if (film.on) unfilm(scene.fog.color); W.sky.value.copy(U.low.value).lerp(U.top.value, .45); W.sun.value.copy(sun.color); W.dir.value.copy(sunDir); W.lit.value = 1 - night * .86; town.setNight(night); hut.intensity = 7 + night * 19; dusk = Math.max(0, 1 - Math.abs(h - 18.1) / 1.5); lamp.intensity = night > .2 && me.vehicle && me.vehicle.kind !== 'cycle' ? night * 62 : 0;
+  // Reflections come from the nearest of a few skies made while loading.
+  let near = glows[0]; for (const g of glows) if (Math.abs(g.h - h) < Math.abs(near.h - h)) near = g; if (near && gloss.envMap !== near.map) { gloss.envMap = tinted.envMap = clear.envMap = near.map; town.lake.material.envMap = near.map; }
+}
+function makeReflections() { onFilm.value = 0; const p = new THREE.PMREMGenerator(renderer), s = new THREE.Scene(), ground = new THREE.Mesh(new THREE.CircleGeometry(800, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial()); ground.position.y = -6; s.add(new THREE.Mesh(sky.geometry, skyMat), ground); for (const h of [1, 6.5, 12, 17.6, 18.8, 22]) { daylight(h); ground.material.color.copy(hemi.groundColor).multiplyScalar(.5 * Math.min(1, sun.intensity / 3 + .15)); glows.push({ h, map: p.fromScene(s, 0, .1, 1000).texture }); } p.dispose(); onFilm.value = film.on ? 1 : 0; }
+
+let ground, court, town, traffic, pets, flocks, rides, arrow, puffs, fleet = [], walker;
+const me = { vehicle: null, get body() { return this.vehicle ?? walker; }, get taxi() { return !!this.vehicle?.taxi && !story?.busy; } };
+let story = null;
+let state = 'loading', mode = 'open', now = 0, hour = 7.5, left = null, overtime = null, shake = 0, moved = 0, rode = false, ticked = 99, option = null, wantJump = false, goalKey = null, path = null, pathWait = 0, seat = null, table = null, tiredSaid = 0, saveWait = 5, skids = null, squeal = 0;
+const hullList = [], world = { town: null, hulls(x, z, self) { hullList.length = 0; traffic.hulls(x, z, hullList); for (const v of fleet) if (v !== self && Math.abs(v.x - x) < 6 && Math.abs(v.z - z) < 6) { const s = Math.sin(v.h), c = Math.cos(v.h); for (const k of v.circles) hullList.push({ x: v.x + s * k, z: v.z + c * k, r: v.r, vx: 0, vz: 0, owner: 'parked' }); } for (const b of pets?.list ?? []) if (BULK[b.kind] && b !== self && Math.abs(b.x - x) < 6 && Math.abs(b.z - z) < 6) for (const [k, r] of BULK[b.kind]) hullList.push({ x: b.x + Math.sin(b.h) * k, z: b.z + Math.cos(b.h) * k, r, vx: 0, vz: 0, owner: 'parked' }); return hullList; } };
+
+function makeArrow() {
+  const s = new THREE.Shape([[0, 1], [.7, .1], [.26, .24], [.2, -.75], [-.2, -.75], [-.26, .24], [-.7, .1]].map(p => new THREE.Vector2(...p))), m = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: .14, bevelEnabled: true, bevelSize: .04, bevelThickness: .04, bevelSegments: 2 }).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#f7b925', depthTest: false, transparent: true, opacity: .92, fog: false, toneMapped: false }));
+  m.renderOrder = 9; m.visible = false; m.scale.setScalar(.5); scene.add(m); return m;
+}
+class Puffs { // dust and smoke
+  constructor() {
+    const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), f = g.createRadialGradient(32, 32, 2, 32, 32, 31); f.addColorStop(0, 'rgba(255,255,255,.55)'); f.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = f; g.fillRect(0, 0, 64, 64);
+    const map = new THREE.CanvasTexture(c); this.list = Array.from({ length: 40 }, () => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false })); s.visible = false; scene.add(s); return { s, life: 0 }; }); this.next = 0;
+  }
+  burst(x, y, z, n, color, size = .7, life = .9) { for (let i = 0; i < n; i++) { const p = this.list[this.next = (this.next + 1) % 40], a = Math.random() * 6.283, v = .5 + Math.random(); Object.assign(p, { vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: .5 + Math.random() * .6, life, all: life, size: size * (.7 + Math.random() * .6) }); p.s.position.set(x, y, z); p.s.material.color.set(color); p.s.visible = true; } }
+  update(dt) { for (const p of this.list) { if (p.life <= 0) continue; p.life -= dt; p.s.visible = p.life > 0; p.s.position.x += p.vx * dt; p.s.position.y += p.vy * dt; p.s.position.z += p.vz * dt; const k = Math.max(0, p.life / p.all); p.s.scale.setScalar(p.size * (2 - k)); p.s.material.opacity = k * .7 * (1 - shared.night.value * .7); } }
+}
+
+class Skids { // black marks the tyres leave, the oldest replaced first
+  constructor() {
+    const n = this.n = 420, g = new THREE.BufferGeometry(); this.p = new Float32Array(n * 12); this.a = new Float32Array(n * 4); const ix = []; for (let i = 0; i < n; i++) ix.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3);
+    g.setAttribute('position', new THREE.BufferAttribute(this.p, 3)); g.setAttribute('a', new THREE.BufferAttribute(this.a, 1)); g.setIndex(ix);
+    const m = new THREE.MeshBasicMaterial({ color: '#0b0a0a', transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float a; varying float vA;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvA = a;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vA;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a *= vA;'); };
+    this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 1; scene.add(this.mesh); this.next = 0; this.last = [];
+  }
+  clear() { this.a.fill(0); this.mesh.geometry.attributes.a.needsUpdate = true; this.last = []; }
+  track(v) {
+    const s = Math.sin(v.h), c = Math.cos(v.h), back = Math.min(...v.circles), w = v.kind === 'bus' ? .14 : .085, wheels = v.kind === 'bike' ? [0] : [v.r * .78, -v.r * .78]; if (v.skid < .2) { this.last = []; return; }
+    wheels.forEach((o, k) => {
+      const x = v.x + s * back + c * o, z = v.z + c * back - s * o, l = this.last[k]; if (!l) { this.last[k] = { x, z, a: 0 }; return; } const dx = x - l.x, dz = z - l.z, d = Math.hypot(dx, dz); if (d < .22) return; if (d > 2.5) { this.last[k] = null; return; }
+      const nx = dz / d * w, nz = -dx / d * w, y = v.y + .012, i = this.next, a = v.skid * .62, L = l.e ?? [l.x - nx, l.z - nz, l.x + nx, l.z + nz], E = [x - nx, z - nz, x + nx, z + nz]; this.next = (i + 1) % this.n;
+      this.p.set([L[0], y, L[1], L[2], y, L[3], E[2], y, E[3], E[0], y, E[1]], i * 12); this.a.set([l.a, l.a, a, a], i * 4); this.last[k] = { x, z, a, e: E }; const G = this.mesh.geometry.attributes; G.position.needsUpdate = G.a.needsUpdate = true;
+    });
+  }
+}
+
+const cushion = () => 1 - .2 * save.up.seats, wallet = n => { save.bank += n; };
+const hooks = {
+  hit(power, what) { sfx.crash(); shake = Math.min(.22, power * .016); const v = me.vehicle; puffs.burst(v.x + Math.sin(v.h) * 1.2, .5, v.z + Math.cos(v.h) * 1.2, 5, '#cfc4ae'); rides.crash(power, cushion()); if (what?.lane) { what.hush = 0; traffic.shout(what, 'crash', street); } if (what?.head) { sfx.moo(); traffic.scare(v.x, v.z, 5); } else if (what?.lane) { what.stun = 1.2; sfx.traffic(what.kind === 'bus', 1, true); } },
+  bump() { sfx.bump(); shake = .07; puffs.burst(me.vehicle.x, .15, me.vehicle.z, 3, '#b7a180'); rides.pothole(cushion()); },
+};
+
+// People in the street speak in bubbles over their heads, and only when close enough to hear.
+const line = {}, anyOf = why => { const l = SHOUTS[why]; line[why] = ((line[why] ?? Math.floor(Math.random() * l.length)) + 1) % l.length; return l[line[why]]; }, calm3 = ['greet', 'wave', 'driver', 'horn', 'hail'];
+function voice(who, why, at, high) { const p = at(), d = Math.hypot(p.x - me.body.x, p.z - me.body.z); if (d > 38) return; const text = anyOf(why); bubble(who, text, at, now, !calm3.includes(why)); say(text, speaker(who, high), Math.max(0, 1 - d / 40), !calm3.includes(why)); }
+const speaker = (who, female) => { who.pitch ??= .97 + Math.random() * .06; return { key: who, female: !!female, pitch: who.pitch }; };
+const overCar = v => { const p = new THREE.Vector3(); return () => p.set(v.x, ({ bus: 3.1, lorry: 3.05, car: 1.75, van: 2.25 })[v.kind] ?? 2.05, v.z); }, overHead = c => { const p = new THREE.Vector3(); return () => p.set(c.p.position.x, c.p.position.y + 1.95, c.p.position.z); };
+const street = { traffic: (...a) => sfx.traffic(...a), shout: (v, why) => voice(v, why, overCar(v)) }, folk = (c, why) => voice(c, why, overHead(c), !!c.p.userData.look.female);
+const seen = new THREE.Vector3(), project = p => { const d = seen.copy(p).distanceTo(camera.position); if (d > 48) return null; seen.project(camera); if (seen.z > 1 || Math.abs(seen.x) > 1.05 || seen.y > 1.3 || seen.y < -1) return null; const k = Math.max(.72, Math.min(1, 1.12 - d / 60)); return [(seen.x + 1) / 2 * innerWidth, Math.max(innerWidth < 700 && $('hint').textContent ? 340 : 150, (1 - seen.y) / 2 * innerHeight), k]; };
+
+// What the action button would do right now.
+function findOption() {
+  if (hop) return null; { const o = story?.offer, p = o?.live ?? o; if (o && !me.vehicle && !rides.current && Math.hypot(p.x - walker.x, p.z - walker.z) < o.r) return { text: o.text, run: o.run }; }
+  if (me.vehicle) return mode === 'open' && Math.abs(me.vehicle.speed) < 2.5 ? { text: T.exit, run: getOut } : null;
+  const w = walker, d = (o, r) => Math.hypot(o.x - w.x, o.z - w.z) - r; let best = null, score = 0;
+  for (const s of town.spots) { const k = d(s, s.r); if (k < score) { score = k; best = { text: T[s.kind], run: () => useSpot(s) }; } } if (best) return best; score = 1.9;
+  for (const v of fleet) for (const c of v.circles) { const k = Math.hypot(v.x + Math.sin(v.h) * c - w.x, v.z + Math.cos(v.h) * c - w.z) - v.r; if (k < score) { score = k; best = { text: T.enter[v.kind], run: () => getIn(v) }; } } if (best) return best; score = 2.3;
+  for (const c of town.crowd) { const k = Math.hypot(c.p.position.x - w.x, c.p.position.z - w.z); if (k < score) { score = k; best = { text: T.talk, run: () => meet('folk', c) }; } }
+  { const pet = pets.nearest(w, Math.min(2.3, score)); if (pet) { score = 0; best = { text: PETS[pet.kind].near(pet.name ?? PETS[pet.kind].names[0]), run: () => meet(pet.kind, pet) }; } else for (const c of traffic.cows) { const k = Math.hypot(c.x - w.x, c.z - w.z) - .5; if (k < score && !(c.scared > 0)) { score = k; best = { text: PETS.cow.near(PETS.cow.names[0]), run: () => meet('cow', c) }; } } } if (best) return best;
+  const v = traffic.stopped(w); return v ? { text: T.driver, run: () => meet('wheel', v) } : null;
+}
+// Face to face with a person or an animal: a list of things to say or do, and what comes of it.
+let chatting = null; const lap = new THREE.Vector3(), cab = new THREE.Vector3(), GAP = { folk: 1.35, dog: .82, goat: .92, cow: 1.45, cat: .7, monkey: .85, buffalo: 1.62, elephant: 2.8 }, PRICE = { biscuit: 20, fish: 30, fruit: 20, cane: 60 }, FEED = ['biscuit', 'fish', 'fruit', 'cane', 'grass', 'leaves'], SMALL = ['dog', 'goat', 'cat', 'monkey'], cry = (k, idle) => k === 'dog' ? sfx.bark(true) : k === 'goat' ? sfx.goat() : k === 'cow' ? sfx.moo() : sfx.animal(k, 1, idle);
+const spotOf = o => o.p ? o.p.position : o, menuOf = c => { const R = REPLY, { kind, o, done } = c, off = k => done.has(k); return kind === 'folk' ? ['how', 'tea', 'see', 'joke', 'gift', 'bye'].map(k => [k, R[k], off(k)]) : kind === 'wheel' ? [['where', R.where, off('where')], ['lift', R.lift, off('lift')], ['bye', R.go]] : [['pet', R.pet], ...{ dog: [['biscuit', R.biscuit], o.mode === 'follow' ? ['stay', R.stay] : ['call', R.call]], goat: [['leaves', R.leaves]], cow: [['grass', R.grass], ['shoo', R.shoo]], cat: [['fish', R.fish], o.mode === 'follow' ? ['stay', R.stay] : ['call', R.call]], buffalo: [['grass', R.grass]], monkey: [['fruit', R.fruit]], elephant: [['cane', R.cane], ['bow', R.bow]] }[kind], ['bye', R.bye]]; };
+function meet(kind, o) {
+  state = 'talk'; releaseAll(); show('talk'); $('talk').scrollTop = 0; engineSound(0, 0, 0); walker.vx = walker.vz = walker.speed = 0; const c = chatting = { kind, o, done: new Set(), t: 0, act: '', until: 0, side: 0, set: 0 };
+  if (kind === 'folk') { o.id ??= town.crowd.indexOf(o); c.set = FOLK[o.id % 2]; const again = o.met2; o.met2 = true; o.talk = 0; ready(Object.values(c.set), o.p.userData.look.female ? 'f' : 'm'); ask(REPLY.man, menuOf(c), answer); voiceOf(again ? 'again' : 'hello'); }
+  else if (kind === 'wheel') { c.set = WHEEL; o.rage = 0; ready(Object.values(WHEEL)); ask(REPLY.driver, menuOf(c), answer); voiceOf('hello');
+    // Stand beside the driver's seat, unless in front of the vehicle or behind it.
+    o.man.getWorldPosition(cab); const sn = o.fx, cs = o.fz, out = (walker.x - o.x) * cs - (walker.z - o.z) * sn, on = (cab.x - o.x) * sn + (cab.z - o.z) * cs, r = Math.sign(out) * clamp(Math.abs(out), o.r + .45, o.r + .9); c.goal = Math.abs(out) > o.r * .8 ? { x: o.x + sn * on + cs * r, z: o.z + cs * on - sn * r } : { x: walker.x, z: walker.z }; }
+  else { const P = PETS[kind]; o.name ??= P.names[0]; ask(o.name, menuOf(c), answer); tell(P.hello(o.name)); if (kind !== 'cow') cry(kind, true); }
+}
+function voiceOf(k) { const { kind, o, set } = chatting, t = set[k], long = Math.max(1.6, lasts(t)); tell(t); if (kind === 'folk') { o.says = now + long; say(t, speaker(o, o.p.userData.look.female), 1); } else { o.chat = long + .6; say(t, speaker(o), 1); } }
+function answer(k) {
+  const c = chatting; if (!c || c.leaving) return; const { kind, o } = c;
+  if (kind === 'folk' || kind === 'wheel') {
+    if (k === 'gift') { if (save.bank < 50) return popup(T.poor); save.bank -= 50; store(); sfx.pay(); c.act = 'give'; c.until = c.t + 1.4; } if (k !== 'bye') c.done.add(k); voiceOf(k); if (k === 'tea' || k === 'see') { goalKey = k === 'tea' ? 'wadiya' : c.set.place; path = null; pathWait = 0; popup(REPLY.marked); }
+  } else {
+    const P = PETS[kind], p = spotOf(o), B = o.b ?? o; if (PRICE[k]) { if (save.bank < PRICE[k]) return popup(T.poor); save.bank -= PRICE[k]; store(); } tell(P[k](o.name));
+    if (k === 'pet') { c.act = 'pet'; c.until = c.t + 3.4; B.glad = kind === 'elephant' ? 0 : 5; if (kind === 'dog') setTimeout(() => sfx.bark(true), 700); else kind === 'cat' ? sfx.animal('purr') : cry(kind, true); B.crown(lap); puffs.burst(lap.x, lap.y + .12, lap.z, 4, '#ff9db0', .16, 1.1); }
+    if (k === 'bow') { B.glad = 3.4; sfx.animal('elephant'); } if (FEED.includes(k)) { c.act = 'feed'; c.until = c.t + 2.6; B.eat = 3; B.glad = kind === 'elephant' ? 0 : 7; sfx.munch(); } if (k === 'call') { o.mode = 'follow'; B.glad = 4; cry(kind); } if (k === 'stay') o.mode = 'stay'; if (k === 'shoo') { o.hold = 0; o.away = 60; o.scared = 0; sfx.moo(); }
+  }
+  if (k === 'bye' || k === 'shoo') { c.leaving = true; c.end = c.t + (kind === 'folk' || kind === 'wheel' ? Math.max(1.1, lasts(c.set.bye) * .8) : k === 'shoo' ? 1.2 : .5); for (const b of $('answers').children) b.disabled = true; } else ask($('askName').textContent, menuOf(c), answer);
+}
+function part() { const c = chatting; if (!c) return; if ((c.kind === 'dog' || c.kind === 'cat') && c.o.mode === 'home') c.o.busy = 0; chatting = null; hushed(); glide.t = 0; glide.p.copy(camera.position); glide.q.copy(camera.quaternion); document.activeElement?.blur(); state = 'play'; show('play'); walker.kind = ''; walker.mix = 0; }
+function conversing(dt) {
+  const c = chatting, { kind, o } = c, w = walker, p = kind === 'wheel' ? o.man.getWorldPosition(cab) : spotOf(o); c.t += dt; if (c.leaving && c.t > c.end) return part(); if (PETS[kind] && kind !== 'cow') o.busy = .5; if (kind === 'cow' && !c.leaving) { o.hold = .5; o.meet = true; } if (kind === 'wheel') { o.stun = Math.max(o.stun, .6); o.hush = 2; o.honk = 3; } if (kind === 'folk') o.said = now + 4;
+  // Step to a natural distance and turn to them.
+  const to = c.goal, dx = (to ?? p).x - w.x, dz = (to ?? p).z - w.z, d = Math.hypot(dx, dz) || 1, off = d - (to ? 0 : GAP[kind]), pace = to ? 2.4 : 1.5, move = Math.sign(off) * Math.min(Math.abs(off), dt * pace), going = Math.abs(off) > .06 && c.t < (to ? 3.6 : 1.6) && !c.leaving; if (going) { w.x += dx / d * move; w.z += dz / d * move; w.vx = w.vz = 0; resolve(w, w.circles, w.r, world, w); w.phase += dt * pace * 3.3; } w.h += turnTo(w.h, going && to ? Math.atan2(dx, dz) : Math.atan2(p.x - w.x, p.z - w.z)) * ease(8, dt); w.idle += dt; w.y += (town.height(w.x, w.z) - w.y) * ease(16, dt); w.up.position.set(w.x, w.y, w.z); w.up.rotation.set(0, w.h, 0, 'YXZ'); w.up.visible = true;
+  const act = c.until > c.t ? c.act : '', low = SMALL.includes(kind), pose1 = going ? 'walk' : low && c.t > .5 && !c.leaving ? 'crouch' : act === 'give' ? 'idle' : 'idle'; pose(w.up, pose1, going ? w.phase : w.idle, -.3);
+  if (act) { w.up.updateMatrixWorld(true); const B = o.b ?? o, k = Math.min(1, (c.until - c.t) * 3, 1.2), hips = w.up.userData.hips; if (kind === 'folk') lap.set(-.05, .22, .42); else { const fed = act === 'feed', s = fed ? -.07 : Math.sin(c.t * 5) * .06 - .02; if (fed) B.mouth(lap); else B.crown(lap); lap.y += fed ? -.07 : .035; lap.x += Math.sin(w.h) * s; lap.z += Math.cos(w.h) * s; hips.worldToLocal(lap); } if (k > .2) reach(w.up, 0, lap, .33); }
+  settle(w.up, ease(pose1 === 'crouch' ? 7 : 9, dt));
+}
+// After a conversation the camera glides back to where it was.
+const glide = { t: 9, p: new THREE.Vector3(), q: new THREE.Quaternion() };
+function easeBack(dt) { if (glide.t > .7) return; glide.t += dt; const k = Math.min(1, glide.t / .7), e = k * k * (3 - 2 * k); camera.position.lerpVectors(glide.p, camera.position.clone(), e); camera.quaternion.slerpQuaternions(glide.q, camera.quaternion.clone(), e); }
+
+// Getting in: walk to the nearer door, then climb onto the seat. Getting out is the same climb the other way.
+let hop = null; const seatAt = new THREE.Vector3();
+const seatOf = v => { v.group.updateWorldMatrix(true, true); if (v.hidden) seatAt.set(v.x, v.y + .75, v.z); else { v.driver.getWorldPosition(seatAt); } return seatAt; };
+function getIn(v) {
+  v.stopped = true; const p = seatOf(v), c = Math.cos(v.h), s = Math.sin(v.h), side = (walker.x - v.x) * c - (walker.z - v.z) * s > 0 ? 1 : -1, r = v.r + .42, on = (p.x - v.x) * s + (p.z - v.z) * c;
+  hop = { v, t: 0, out: false, x: v.x + s * on + c * r * side, z: v.z + c * on - s * r * side };
+}
+function takeSeat(v) { slideCamera(() => { me.vehicle = v; }); rode = true; walker.board(v); sfx.door(); cam.off = turnTo(v.h, cam.yaw); cam.head = v.h; pathWait = 0; hop = null; }
+function climb(dt) {
+  const h = hop, v = h.v, w = walker; h.t += dt;
+  if (!h.at) { // still walking there
+    const dx = h.x - w.x, dz = h.z - w.z, d = Math.hypot(dx, dz); if (!h.out && d > .3 && h.t < 1.5) { const run = d > 1.6; if (w.update(dt, dx / d * Math.min(1, d * 1.6), dz / d * Math.min(1, d * 1.6), run, false, world)) sfx.step(); return; }
+    h.at = w.up.position.clone(); h.turn = w.h; h.t = 0; w.vx = w.vz = w.speed = 0; if (!h.out) sfx.door();
+  }
+  const all = h.out ? .42 : .46, k = Math.min(1, h.t / all), e = h.out ? 1 - k : k, q = e * e * (3 - 2 * e), p = seatOf(v), up = w.up; up.visible = true;
+  up.position.set(h.at.x + (p.x - h.at.x) * q, h.at.y + (p.y - (v.hidden ? .75 : 0) - h.at.y) * q + Math.sin(q * Math.PI) * .16, h.at.z + (p.z - h.at.z) * q); up.rotation.set(0, h.turn + turnTo(h.turn, v.h) * Math.min(1, q * 1.5), 0, 'YXZ');
+  pose(up, q > .3 ? v.hidden ? 'car' : v.pose : 'idle', w.idle); settle(up, ease(15, dt)); if (v.hidden && q > .72) up.visible = false; w.kind = 'climb';
+  if (k >= 1) { if (h.out) { hop = null; up.visible = true; up.position.set(w.x, w.y, w.z); } else takeSeat(v); }
+}
+// The camera glides from what it was following to what it follows next.
+function slideCamera(change) { const a = me.body, x = a.x, y = a.y, z = a.z; change(); const b = me.body; cam.sx += x - b.x; cam.sy += y - b.y; cam.sz += z - b.z; }
+function getOut() { const v = me.vehicle; if (rides.current) return popup(T.busy); if (!walker.leave(v, world)) return popup(T.noRoom); v.vx = v.vz = v.speed = 0; v.steer = v.yaw = v.skid = 0; slideCamera(() => { me.vehicle = null; }); sfx.door(); pathWait = 0; hop = { v, t: 0, out: true, x: walker.x, z: walker.z }; climb(0); }
+function action() { if (state === 'sport') return table.press('a'); if (state === 'play') findOption()?.run(); }
+function second() { if (state === 'sport') return table.press('b'); if (state !== 'play') return; if (hop) return; if (!me.vehicle) { wantJump = true; return; } sfx.horn(); if (traffic.horn(me.body, 13 + 5 * save.up.horn)) setTimeout(sfx.moo, 260); const c = town.crowd.find(c => !(c.said > now) && Math.hypot(c.p.position.x - me.body.x, c.p.position.z - me.body.z) < 14); if (c) { c.said = now + 12; c.talk = 2.4; folk(c, 'wave'); } }
+
+const petStep = dt => { const fast = !!me.vehicle && Math.abs(me.vehicle.speed) > 2; pets.update(dt, me.body, fast, b => resolve(b, [0], BULK[b.kind] ? .9 : .22, world, b), (x, z) => town.height(x, z)); if (state !== 'title') flocks.update(dt, me.body, fast); if (sport !== 'cricket') ground.idle(dt, state === 'title' ? WADIYA : me.body); if (sport !== 'volley') court.idle(dt, state === 'title' ? WADIYA : me.body); };
+const walled = (x, z) => { if (town.surface(x, z) === 0 || z > 130.5) return true; const n = town.near(x, z); return n.boxes.some(b => x > b.x0 - .3 && x < b.x1 + .3 && z > b.z0 - .3 && z < b.z1 + .3) || n.posts.some(p => Math.hypot(x - p.x, z - p.z) < p.r + .25); };
+function step(dt) {
+  if (state !== 'play') return; now += dt; const v = me.vehicle, b = me.body; if (left == null) hour = (hour + dt * 24 / DAY) % 24;
+  if (v) {
+    v.update(dt, input, rides.load, save.up, world, hooks); skids.track(v); if (v.skid > .3) { if (now > squeal) { squeal = now + .16; sfx.skid(v.skid); } if (Math.random() < dt * 26 * v.skid) puffs.burst(v.x + Math.sin(v.h) * Math.min(...v.circles), .1, v.z + Math.cos(v.h) * Math.min(...v.circles), 1, '#dcdad6', .75, 1.1); } moved += Math.abs(v.speed) * dt; if (v.pose === 'cycle') { walker.phase += v.speed * dt * 1.6; pose(walker.down, 'cycle', walker.phase); }
+    if (traffic.nearMiss(v)) { const tip = rides.nearMiss(); if (tip) { sfx.near(); popup(T.near(rupees(tip))); } } if ((v.slip > 3 || v.surface === 2 && Math.abs(v.speed) > 4) && Math.random() < dt * 16) puffs.burst(v.x - Math.sin(v.h) * 1.1, .12, v.z - Math.cos(v.h) * 1.1, 1, v.surface === 2 ? '#c0a678' : '#d9d6cf', .6);
+  } else if (hop) climb(dt); else {
+    const fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw), l = Math.max(1, Math.hypot(input.x, input.y)), dx = (fx * input.y - fz * input.x) / l, dz = (fz * input.y + fx * input.x) / l; if (walker.update(dt, dx, dz, input.run && save.energy > 8, wantJump, world)) sfx.step(); wantJump = false; moved += walker.speed * dt;
+  }
+  save.energy = Math.max(0, save.energy - dt * (v ? .06 : walker.speed > 4 ? .32 : .09)); if (save.energy < 15 && now > tiredSaid) { tiredSaid = now + 60; popup(T.tired); }
+  traffic.update(dt, b, street, v ? fleet : [walker, ...fleet]); town.update(dt, now, b, !!v && Math.abs(v.speed) > 1.5 || !v && walker.speed > 5, folk); puffs.update(dt); petStep(dt);
+  const e = rides.update(dt, now, overtime == null && !story.busy); story.tick(dt); if (state !== 'play') return;
+  if (e?.type === 'board') { sfx.board(); ready(Object.values(rides.current.type.say).flat(), rides.current.type.look.female ? 'f' : 'm'); goalKey = null; pathWait = 0; } if (e?.type === 'goat') { sfx.goat(); popup(T.goat); } if (e?.type === 'quit') { sfx.sad(); popup(T.left(e.ride.type.name)); pathWait = 0; }
+  if (e?.type === 'paid') { sfx.pay(); popup(`+${rupees(e.pay)}\n${'★'.repeat(e.stars)}${e.streak > 1 ? `\n${T.streak(e.streak)}` : ''}`); pathWait = 0; if (left == null) { wallet(e.pay); store(); } }
+  if (left != null) {
+    if (overtime == null) { left -= dt; const s = Math.ceil(left); if (s <= 5 && s > 0 && s !== ticked) { ticked = s; sfx.tick(); } if (left <= 0) { if (rides.current) { overtime = OVERTIME; popup(T.last); } else finish(); } } else { overtime -= dt; if (overtime <= 0 || !rides.current) finish(); }
+  } else if ((saveWait -= dt) <= 0) { saveWait = 8; store(); }
+}
+const goal = () => rides.current?.to ?? (goalKey ? PLACES.find(p => p.key === goalKey) : story.goal ? story.goal.live ?? story.goal : rides.target), onTask = () => !!story.goal && !rides.current && !goalKey;
+function navigate(dt) {
+  const g = goal(), b = me.body; if (!g) { path = null; return; } if ((pathWait -= dt) <= 0 || path?.goal !== g) { pathWait = .4; path = route(b, g); path.goal = g; }
+  if (goalKey && !rides.current && Math.hypot(g.x - b.x, g.z - b.z) < 9) { popup(T.arrived(g.name)); goalKey = null; path = null; }
+}
+function hintText() {
+  const r = rides.current, b = me.body; if (r) return Math.hypot(r.to.x - b.x, r.to.z - b.z) < 14 ? T.hintDrop : rides.done.length ? '' : T.hintGo(r.to.name);
+  if (story.hintSay) return story.hintSay; if (story.goal && !rides.offer) return moved < 3 && !rode ? T.hintWalk[touch] : ''; if (rides.offer) return T.hintPick; if (rides.done.length || rides.lost) return ''; if (me.vehicle) return me.taxi && !goalKey && moved < 700 ? T.hintFind : ''; return rode ? '' : moved < 3 ? T.hintWalk[touch] : moved < 90 ? T.hintRide[touch] : '';
+}
+
+// The camera is placed from the player's exact position each frame, so only its angle is smoothed and nothing judders.
+const cam = { yaw: 2.6, head: 0, off: 0, pitch: 0, idle: 9, dist: 5, high: 1.6, lift: 1.4, k: 1, fov: 56, sx: 0, sy: 0, sz: 0, tip: 0 }, look = new THREE.Vector3();
+function cameraStep(dt, snap) {
+  const portrait = camera.aspect < 1; let fov = portrait ? 70 : 54; const lx = input.lookX, ly = input.lookY; input.lookX = input.lookY = 0; if (camera.view?.enabled) camera.clearViewOffset();
+  if (state === 'title' || state === 'loading' || state === 'shop' && shopFrom === 'title') {
+    const a = calm ? 0 : Math.sin(now * .07) * .22, d = portrait ? 15 : 12.5; camera.position.set(WADIYA.x + 1.5 + Math.sin(.62 + a) * d, 2.5, WADIYA.z - Math.cos(.62 + a) * d); camera.lookAt(WADIYA.x, portrait ? .2 : 1.9, WADIYA.z); if (!portrait) camera.setViewOffset(innerWidth, innerHeight, -innerWidth * .2, 0, innerWidth, innerHeight);
+  } else if (state === 'carrom') {
+    const wide = camera.aspect > 1.2 && innerHeight < 520; fov = portrait ? 64 : 58; cam.fov = fov; if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); } if (table.seat.above < .5 && wide) camera.setViewOffset(innerWidth, innerHeight, -innerWidth * .11, 0, innerWidth, innerHeight); table.seat.place(camera, dt, fov, wide ? [.62, .6] : [.93, portrait ? .56 : .5], calm); return;
+  } else if (state === 'talk' && chatting) {
+    // Beside the two of them, on whichever side is nearer and clear of walls.
+    const c = chatting, p = c.kind === 'wheel' ? c.o.man.getWorldPosition(cab) : spotOf(c.o), w = c.goal ?? walker, high = c.kind === 'wheel' ? clamp(p.y - .35, 0, .9) : 0, small = SMALL.includes(c.kind), huge = c.kind === 'elephant', X = (p.x + w.x) / 2, Z = (p.z + w.z) / 2, dx = p.x - w.x, dz = p.z - w.z, l = Math.hypot(dx, dz) || 1, D = (small ? 2.2 : huge ? 6.4 : c.kind === 'cow' || c.kind === 'buffalo' ? 3.4 : 2.7 + high) * (portrait ? c.kind === 'wheel' ? 1.95 : huge ? 1.25 : 1.5 : 1), free = s => { let n = 0; for (let k = .25; k <= 1; k += .125) { const x = X + (dz / l * s * .86 - dx / l * .5) * D * k, z = Z + (-dx / l * s * .86 - dz / l * .5) * D * k; if (town.near(x, z).boxes.some(o => o.h > 1 && x > o.x0 - .3 && x < o.x1 + .3 && z > o.z0 - .3 && z < o.z1 + .3)) n++; } return n; };
+    if (!c.side) { const s = Math.sign(c.goal ? c.o.fx * dz - c.o.fz * dx : (camera.position.x - X) * dz - (camera.position.z - Z) * dx) || 1; c.side = free(s) <= free(-s) ? s : -s; c.fromP = camera.position.clone(); c.fromQ = camera.quaternion.clone(); c.spin = 0; }
+    c.spin = clamp(c.spin + lx * .004, -.7, .7); const a = Math.atan2(dz / l * c.side * .86 - dx / l * .5, -dx / l * c.side * .86 - dz / l * .5) - c.spin, floor = walker.y || 0, y = floor + (small ? 1.25 : huge ? 1.9 : 1.62 + high * .3); camera.position.set(X + Math.sin(a) * D, y, Z + Math.cos(a) * D); camera.lookAt(X, floor + (small ? portrait ? .3 : .42 : huge ? 1.25 : (portrait ? .95 : 1.12) + high * .3), Z); const k = clamp(c.t / .75, 0, 1), e = calm ? 1 : k * k * (3 - 2 * k); camera.position.lerpVectors(c.fromP, camera.position.clone(), e); camera.quaternion.slerpQuaternions(c.fromQ, camera.quaternion.clone(), e); fov = portrait ? 60 : 50;
+  } else if (state === 'film') { story.view(camera, dt, portrait); cam.fov = camera.fov; return;
+  } else if (state === 'sport') {
+    table.place(camera, dt, portrait); cam.fov = camera.fov; shake = Math.max(0, shake - dt * .25); if (shake && !calm) { camera.rotation.z += Math.sin(now * 60) * shake * .1; camera.rotation.x += Math.sin(now * 47) * shake * .08; } return;
+  } else if (state === 'omi') {
+    fov = portrait ? 66 : 62; cam.fov = fov; if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); } table.seat.place(camera, dt, fov, portrait, calm); return;
+  } else if (state === 'sit' || state === 'menu' && seat) {
+    if (!seat) return; seat.a -= lx * .004; const a = seat.a + (calm ? 0 : Math.sin(now * .12) * .12), g = walker.glass.position, d = portrait ? 2.9 : 2.35; seat.p = clamp(seat.p + ly * .003, -.12, .75); camera.position.set(g.x + Math.sin(a) * d * Math.cos(seat.p), g.y + .5 + Math.sin(seat.p) * d, g.z + Math.cos(a) * d * Math.cos(seat.p)); camera.lookAt(g.x, g.y + (portrait ? .22 : .34), g.z); fov = portrait ? 58 : 42;
+  } else {
+    const o = me.body, v = me.vehicle, moving = Math.abs(o.speed); { const k = snap ? 0 : Math.exp(-6.5 * dt); cam.sx *= k; cam.sy *= k; cam.sz *= k; } const b = { x: o.x + cam.sx, y: o.y + cam.sy, z: o.z + cam.sz }; if (lx || ly) cam.idle = 0; else cam.idle += dt; cam.pitch = clamp(cam.pitch + ly * .0035, -.22, .8);
+    if (v) { cam.head += turnTo(cam.head, v.h) * (snap ? 1 : ease(4.6, dt)); cam.off -= lx * .0052; if (cam.idle > 1 && moving > 1) { cam.off = turnTo(0, cam.off) * Math.exp(-2.4 * dt); cam.pitch *= Math.exp(-1.2 * dt); } cam.yaw = cam.head + cam.off; fov += clamp(moving * .5, 0, 11); }
+    else { cam.yaw -= lx * .0052; if (cam.idle > .7 && moving > 1) { const t = turnTo(cam.yaw, walker.h); if (Math.abs(t) < 2.4) cam.yaw += t * ease(.95 * Math.min(1, moving / 3), dt); } }
+    const [d0, h0] = v ? v.cam : [4.1, 1.05], e = snap ? 1 : ease(4, dt); cam.dist += ((d0 + (v ? moving * .055 : 0)) * (portrait ? 1.22 : 1) - cam.dist) * e; cam.high += (h0 * (portrait ? 1.25 : 1) - cam.high) * e; cam.lift += ((v ? v.kind === 'bus' ? 1.7 : 1.15 : 1.42) - cam.lift) * e;
+    const p = Math.atan2(cam.high, cam.dist) + cam.pitch, flat = Math.cos(p) * Math.hypot(cam.dist, cam.high), rise = Math.sin(p) * Math.hypot(cam.dist, cam.high), sx = Math.sin(cam.yaw), sz = Math.cos(cam.yaw), ty = b.y + cam.lift;
+    // Pull in when a wall is between the camera and the player: quick in, slow out.
+    let k = 1; for (let q = .15; q <= 1; q += .085) { const x = b.x - sx * flat * q, z = b.z - sz * flat * q, y = ty + rise * q; if (town.near(x, z).boxes.some(o => o.h > y - .2 && x > o.x0 - .35 && x < o.x1 + .35 && z > o.z0 - .35 && z < o.z1 + .35) || town.shades.some(o => y > o.lo && y < o.hi && Math.hypot(x - o.x, z - o.z) < o.r)) { k = Math.max(.14, q - .1); break; } } cam.k += (k - cam.k) * (snap ? 1 : ease(k < cam.k ? 16 : 2.6, dt));
+    camera.position.set(b.x - sx * flat * cam.k, Math.max(.35, ty + rise * cam.k), b.z - sz * flat * cam.k); const f = v ? 2.4 : .2; look.set(b.x + sx * f, ty + (v ? .1 : .12), b.z + sz * f); camera.lookAt(look); cam.tip += ((v && !calm ? clamp(-v.yaw * v.speed * .0016, -.035, .035) : 0) - cam.tip) * ease(3.5, dt); camera.rotateZ(cam.tip);
+    shake = Math.max(0, shake - dt * .5); if (shake && !calm) { camera.rotation.z += Math.sin(now * 60) * shake * .12; camera.rotation.x += Math.sin(now * 47) * shake * .1; }
+  }
+  cam.fov += (fov - cam.fov) * (snap ? 1 : ease(3, dt)); if (Math.abs(camera.fov - cam.fov) > .01) { camera.fov = cam.fov; camera.updateProjectionMatrix(); }
+}
+const UP = new THREE.Vector3(0, 1, 0), side = new THREE.Vector3(), turn = new THREE.Quaternion(), sm = new THREE.Matrix4(), si = new THREE.Matrix4(), sp = new THREE.Vector3(), zero = new THREE.Vector3();
+function shadowAt(x, z) { // move the shadow in whole texels, or its edges crawl
+  sm.lookAt(sunDir, zero, UP); si.copy(sm).invert(); const t = R * 2 / MAPSIZE; sp.set(x, 0, z).applyMatrix4(si); sp.x = Math.round(sp.x / t) * t; sp.y = Math.round(sp.y / t) * t; sp.applyMatrix4(sm); sun.target.position.copy(sp); sun.position.copy(sp).addScaledVector(sunDir, 120);
+}
+let navTick = 0;
+function draw(dt) {
+  const b = me.body, play = state === 'play'; arrow.visible = false;
+  if (play) {
+    navigate(dt); option = findOption(); const g = goal();
+    if (path) { let i = 1; while (i < path.length - 1 && Math.hypot(path[i].x - b.x, path[i].z - b.z) < 9) i++; const p = path[i], d = Math.hypot(g.x - b.x, g.z - b.z); arrow.visible = d > 7 && !onTask() && (!!me.vehicle || !!goalKey); arrow.position.set(b.x, b.y + (me.vehicle ? me.vehicle.kind === 'bus' ? 3.9 : 2.6 : 2.25), b.z); const a = Math.atan2(p.x - b.x, p.z - b.z); arrow.head = (arrow.head ?? a) + turnTo(arrow.head ?? a, a) * ease(9, dt); arrow.quaternion.setFromAxisAngle(side.set(1, 0, 0).applyQuaternion(camera.quaternion), .8).multiply(turn.setFromAxisAngle(UP, arrow.head)); arrow.material.color.set(rides.current || goalKey ? '#ff4d7a' : '#f7b925'); }
+    let dist = 0; if (path) { let q = b; for (const p of path.slice(1)) { dist += Math.hypot(p.x - q.x, p.z - q.z); q = p; } }
+    hud({ now, hour, left, overtime, rides, hint: hintText(), dist, prompt: option?.text ?? '', second: me.vehicle ? T.horn : T.jump, vehicle: me.vehicle, coarse }); if (navTick++ % 2 === 0) drawNav(b, cam.yaw, rides, fleet, path, rides.current || goalKey || onTask() ? g : null, me.taxi, town.spots); story.measure(dist); }
+  story.guide(path, now, play && onTask());
+  camera.updateMatrixWorld(); if (play || state === 'carrom' || state === 'omi' || state === 'talk' || state === 'sport') placeBubbles(now, project); if (state === 'omi') table.tags(spot);
+  const c = state === 'title' || seat ? WADIYA : b; if (seat) shadowAt(walker.glass.position.x, walker.glass.position.z); else if (state === 'sport') shadowAt(table.focus.x, table.focus.z); else if (state === 'film' && story.focus) shadowAt(story.focus.x, story.focus.z); else shadowAt(c.x, c.z); if (me.vehicle) { const v = me.vehicle, s = Math.sin(v.h), k = Math.cos(v.h), n = Math.max(...v.circles) + .5; lamp.position.set(v.x + s * n, 1, v.z + k * n); lamp.target.position.set(v.x + s * 18, 0, v.z + k * 18); }
+  for (const v of fleet) v.group.visible = Math.hypot(v.x - camera.position.x, v.z - camera.position.z) < 210; if (chunks) for (const [m, s] of chunks) m.visible = Math.hypot(s.center.x - camera.position.x, s.center.z - camera.position.z) - s.radius < 215; sky.position.copy(camera.position); shared.time.value = now; film.render(scene, camera, { sunDir, dusk, night: shared.night.value, now });
+}
+
+// Smooth out timer jitter, and drop the resolution a little if the device cannot keep up.
+let previous = 0, smooth = 1 / 60, scale = 1, slow = 0, frames = 0, chunks = null;
+// Last resort for weak devices: a hazier, shorter view, with everything behind the haze left out.
+function shortenView() { scene.fog.near = 60; scene.fog.far = 210; const W = town.water.material.uniforms; W.near.value = 60; W.far.value = 210; chunks = []; scene.traverse(o => { if (o.isMesh && (o.material === paint || o.material === paintTwoSided || o.isInstancedMesh && o.material.fog && !o.material.transparent)) { if (o.isInstancedMesh) { o.computeBoundingSphere(); chunks.push([o, o.boundingSphere.clone().applyMatrix4(o.matrixWorld)]); } else { o.geometry.computeBoundingSphere(); chunks.push([o, o.geometry.boundingSphere.clone().applyMatrix4(o.matrixWorld)]); } } }); }
+function frame(ms) {
+  requestAnimationFrame(frame); let dt = Math.min(.1, (ms - previous) / 1000 || 0); previous = ms;
+  smooth += (dt - smooth) * (Math.abs(dt - smooth) > .012 ? 1 : .15); dt = Math.min(.1, smooth); readInput();
+  if (state === 'play') { const n = Math.max(1, Math.ceil(dt * 60 - .1)); for (let i = 0; i < n; i++) step(dt / n); if (++frames > 90) { slow = dt > .0225 ? slow + 1 : Math.max(0, slow - 2); if (slow > 45 && (film.on || scale > .55 || !chunks)) { if (film.ease()) { /* the extras go first */ } else if (scale < .75 && !chunks) shortenView(); else { scale *= .85; resize(); } slow = 0; frames = 30; } } }
+  else if (state !== 'paused' && state !== 'map' && state !== 'loading') { now += dt; traffic.update(dt, me.body, { traffic() {} }, state === 'talk' ? [walker, ...fleet] : fleet); if (state === 'talk') { conversing(dt); puffs.update(dt); } petStep(dt); town.update(dt, now, seat ? walker.glass.position : state === 'title' ? WADIYA : me.body, false); if (state === 'sit') sitting(dt); if (state === 'carrom' || state === 'omi') table.tick(dt, shared.night.value); if (state === 'sport') { const n = Math.max(1, Math.ceil(dt * 60 - .1)); for (let i = 0; i < n && state === 'sport'; i++) table.tick(dt / n); } if (state === 'film' || state === 'sport') story.tick(dt); }
+  daylight(state === 'title' || shopFrom === 'title' && state === 'shop' ? 17.2 : left != null ? 15.6 + 2.6 * (1 - Math.max(0, left) / SHIFT) : hour);
+  const b = me.body; engineSound(Math.abs(b.speed), input.throttle, state === 'play' && me.vehicle ? me.vehicle.eng : 0); ambience(clamp(1 - (126 - b.z) / 60, 0, 1), shared.night.value); music(tune()); cameraStep(dt); if (state === 'play') easeBack(dt); draw(dt);
+}
+// The music that suits what is going on.
+const tune = () => state === 'film' ? shared.night.value > .4 ? 'title' : 'wadiya' : state === 'sport' ? 'drive' : state === 'title' || state === 'shop' && shopFrom === 'title' ? 'title' : seat || state === 'menu' ? 'wadiya' : left != null ? 'rush' : me.vehicle && Math.abs(me.vehicle.speed) > 1 ? (drove = now, 'drive') : me.vehicle && now - drove < 12 ? 'drive' : shared.night.value > .55 ? 'night' : 'walk'; let drove = -99;
+function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(Math.min(devicePixelRatio, coarse ? 1.6 : 2) * scale); renderer.setSize(w, h, false); { const s = renderer.getDrawingBufferSize(new THREE.Vector2()); film.size(s.x, s.y); } camera.aspect = w / h; camera.updateProjectionMatrix(); }
+
+function enter(kind) {
+  story.reset();   chatting = null; hushed(); pets.home();   startAudio(); pauseAudio(false); setMuted(save.muted); document.activeElement?.blur(); releaseAll(); clearHud(); mode = kind; stand(); hop = null; skids.clear(); cam.sx = cam.sy = cam.sz = 0; if (me.vehicle) { walker.down.removeFromParent(); me.vehicle = null; }
+  fleet.forEach(v => v.reset(...v.home)); traffic.reset(); rides.reset(); goalKey = null; path = null; overtime = null; shake = 0; moved = 0; rode = false; ticked = 99; now = Math.max(now, 1); tiredSaid = now + 5;
+  if (kind === 'shift') { left = SHIFT; fleet[0].reset(-9, 107.4, Math.PI / 2); takeSeat(fleet[0]); cam.sx = cam.sy = cam.sz = 0; } else { left = null; hour = 7.5; walker.reset(-39.5, 116, 2.9); walker.up.visible = true; cam.yaw = 2.75; } cam.pitch = 0; cam.off = 0; state = 'play'; show('play'); cameraStep(0, true);
+}
+function home() { story.reset(); hush(); stand(); hop = null; if (me.vehicle) { walker.down.removeFromParent(); me.vehicle = null; } walker.up.visible = false; fleet.forEach(v => v.reset(...v.home)); rides.reset(); left = null; goalKey = null; shopFrom = 'title'; state = 'title'; engineSound(0, 0, 0); store(); titleNumbers(); storyLabel(); show('title'); $('storyGo').focus({ preventScroll: true }); }
+function finish() { const best = rides.earned > save.best; save.best = Math.max(save.best, rides.earned); wallet(rides.earned); save.shifts++; store(); clearHud(); results(rides, best); sfx.over(); state = 'over'; show('over'); $('again').focus({ preventScroll: true }); }
+function togglePause() {
+  $('storyQuit').hidden = !story.busy;
+  if (state === 'play') { state = 'paused'; releaseAll(); show('paused'); $('resume').focus({ preventScroll: true }); pauseAudio(true); }
+  else if (state === 'paused') { document.activeElement?.blur(); state = 'play'; show('play'); pauseAudio(false); } else if (state === 'map') closeMap(); else if (state === 'menu') closeMenu(); else if (state === 'sit') stand(true); else if (state === 'carrom' || state === 'omi') closeTable(); else if (state === 'sport') leaveSport(); else if (state === 'talk') part(); else if (state === 'film') story.skip();
+}
+function openMap() { if (state === 'map') return closeMap(); if (state !== 'play' && state !== 'paused') return; pauseAudio(true); releaseAll(); state = 'map'; show('map'); const redraw = () => bigMap(me.body, rides, fleet, path, goalKey, k => { goalKey = goalKey === k ? null : k; path = goal() ? route(me.body, goal()) : null; pathWait = 0; redraw(); }, onTask() ? goal() : null); redraw(); }
+function closeMap() { document.activeElement?.blur(); state = 'play'; show('play'); pauseAudio(false); }
+
+// Tea and tables
+const placeName = s => s.sea ? 'මුහුදු වාඩිය' : 'තේ කඩේ';
+function useSpot(s) { if (s.kind === 'cricket' || s.kind === 'volley') return playSport(s.kind); if (s.kind === 'garage') return openShop(); if (s.kind === 'tea') return openMenu(s); sitAt(s); s.kind === 'carrom' ? playCarrom() : playOmi(); }
+function openMenu(s) { releaseAll(); state = 'menu'; show('menu'); teaMenu(placeName(s), m => { save.bank -= m.cost; save.energy = Math.min(100, save.energy + m.energy); store(); sfx.pay(); sitAt(s); held = { id: m.id, t: 0, gone: 0 }; state = 'sit'; show('sit'); talkAt = now + 4.6; served(m); $('stand').focus({ preventScroll: true }); }); $('items').querySelector('button:not(:disabled)')?.focus({ preventScroll: true }); }
+let held = null, talkAt = 0, talkNo = Math.floor(Math.random() * 8);
+function closeMenu() { if (seat) { state = 'sit'; show('sit'); } else { state = 'play'; show('play'); } }
+function sitAt(s) { if (seat) return; seat = { s, x: walker.x, z: walker.z, a: s.sea ? .6 : -.5, p: .12 }; held = null; const g = walker.glass; s.sea ? g.position.set(WADIYA.x - 1.05, .7, WADIYA.z + 3.02) : g.position.set(-47.02, .76, 55.8); g.rotation.y = s.sea ? .12 : -Math.PI / 2; g.visible = true; walker.up.visible = false; savour(g, null, 0); }
+// The glass or plate empties as it is finished, with a sound for each mouthful.
+function served(m) { const [n, t] = SERVED(m); chat(n, t); setTimeout(() => { if (state === 'sit') say(t, n); }, 350); }
+function sitting(dt) {
+  if (held) held.t += dt; const n = savour(walker.glass, held?.id, held ? held.t : now), all = held && mouthfuls(held.id); if (held && n !== held.gone) { held.gone = n; if (n <= all) FOODS.has(held.id) ? sfx.bite() : sfx.sip(); } if (held) meal(held.id, 1 - n / all);
+  if (now > talkAt) { const [n, t] = WADIYA_TALK[talkNo++ % WADIYA_TALK.length]; talkAt = now + Math.max(5.2, lasts(t) + 2); chat(n, t); say(t, n, .9); ready([WADIYA_TALK[talkNo % WADIYA_TALK.length][1]]); } }
+function stand(resume) { if (table) { table.close(); town.boards.sea.guest.visible = true; table = null; hush(); hut.position.set(WADIYA.x, 2.5, WADIYA.z); clearHud(); } if (seat) { walker.glass.visible = false; walker.up.visible = true; seat = held = null; hush(); } if (resume) { document.activeElement?.blur(); state = 'play'; show('play'); } }
+// Cricket and volleyball: the game takes over the player's figure, the keys and the camera until they walk off.
+let sport = null;
+function playSport(kind) { releaseAll(); clearHud(); state = 'sport'; show('sport'); engineSound(0, 0, 0); walker.vx = walker.vz = walker.speed = 0; ready(Object.values(kind === 'cricket' ? CRICKET_TALK : VOLLEY_TALK).flat()); const head = new THREE.Vector3(), voices = { cricket: ['cricket'], volley: ['bandu', 'chaminda'] }[kind]; const common = { scene, hero: walker.up, input, touch, shake: k => { shake = Math.max(shake, k); } };
+  table = kind === 'cricket' ? openCricket({ ...common, ground, say: t => say(t, voices[0]), result: won => prize(won, 'cricket', 400) }) : openVolley({ ...common, court, say: (t, who, i) => { bubble(who, t, () => head.set(who.x, who.y + 1.95, who.z), now); say(t, voices[i]); }, result: won => prize(won, 'volley', 300) }); sport = kind; table.onLeave = leaveSport; cameraStep(0, true); }
+function prize(won, key, sum) { sport_done?.(key, won); if (!won) return ''; save[key]++; wallet(sum); store(); return rupees(sum); }
+const sport_done = (key, won) => { if (won) story.won = key; };
+// What the story may do with the game: film a scene, or hand the player back their legs.
+const filming = {
+  state: () => state, hour: () => hour, setHour: h => { hour = h; }, toFilm() { releaseAll(); clearHud(); hop = null; if (me.vehicle) alight(); walker.up.visible = true; engineSound(0, 0, 0); state = 'film'; show('film'); },
+  toPlay(x, z, h) { if (x != null) { walker.reset(x, z, h); walker.y = town.height(x, z); cam.yaw = h; cam.pitch = 0; } cam.sx = cam.sy = cam.sz = 0; walker.up.visible = !me.vehicle; releaseAll(); document.activeElement?.blur(); state = 'play'; show('play'); pathWait = 0; cameraStep(0, true); },
+  unride() { if (me.vehicle) alight(); }, playSport: kind => playSport(kind), caption: (n, t) => speech(n, t, now),
+};
+function alight() { const v = me.vehicle; v.vx = v.vz = v.speed = 0; walker.down.removeFromParent(); me.vehicle = null; walker.reset(v.x + Math.cos(v.h) * 1.6, v.z - Math.sin(v.h) * 1.6, v.h); walker.up.visible = true; }
+function playStory() { enter('open'); if (story.over) { save.story = 0; store(); } story.begin(); }
+function storyLabel() { $('storyGo').textContent = save.story >= TITLES.length ? SAY.replay : save.story ? SAY.goOn(save.story + 1) : SAY.start; }
+function leaveSport() { const at = table.close(); table = null; sport = null; hushed(); clearHud(); walker.reset(at.x, at.z, at.h); walker.y = town.height(at.x, at.z); walker.up.visible = true; cam.yaw = at.h; cam.pitch = 0; releaseAll(); document.activeElement?.blur(); state = 'play'; show('play'); cameraStep(0, true); }
+function treat(won, key) { if (won) { save[key]++; save.energy = Math.min(100, save.energy + 20); } store(); }
+function playCarrom() { table?.close(); state = 'carrom'; show('carrom'); engineSound(0, 0, 0); const board = seat.s.sea ? town.boards.sea : town.boards.shop, head = new THREE.Vector3(); clearHud(); ready(Object.values(CARROM_TALK).flat()); walker.glass.visible = false; if (!seat.s.sea) hut.position.set(board.group.position.x - .8, 2.6, board.group.position.z + 1); table = openCarrom({ board, camera, say: t => { bubble(board, t, () => board.headOf(head), now); say(t, 'chaminda'); }, result: w => treat(w, 'carrom') }); $('board').focus({ preventScroll: true }); cameraStep(1, true); }
+const spot = p => { seen.copy(p).project(camera); return seen.z > 1 || Math.abs(seen.x) > 1.6 ? null : [(seen.x + 1) / 2 * innerWidth, (1 - seen.y) / 2 * innerHeight]; };
+function playOmi() { table?.close(); clearHud(); state = 'omi'; show('omi'); engineSound(0, 0, 0); const at = seat.s.sea ? town.boards.seaCards : town.boards.shopCards, p = at.group.position, who = [1, 2, 3], heads = who.map(() => new THREE.Vector3()); ready(Object.values(OMI_TALK).flatMap(o => Object.values(o).flat())); walker.glass.visible = false; if (seat.s.sea) town.boards.sea.guest.visible = false; hut.position.set(p.x + (seat.s.sea ? -1.5 : 0), 2.05, p.z + (seat.s.sea ? 0 : 1.5)); table = openOmi({ table: at, say: (i, t) => { bubble(who[i - 1], t, () => at.headOf(i, heads[i - 1]), now); say(t, ['bandu', 'siri', 'chaminda'][i - 1]); }, result: w => treat(w, 'omi') }); cameraStep(1, true); }
+// Leaving a game is getting up from the table: straight back on your feet.
+function closeTable() { glide.t = 0; glide.p.copy(camera.position); glide.q.copy(camera.quaternion); cam.fov = 42; stand(true); }
+
+let shopFrom = 'title';
+function openShop() { shopFrom = state; releaseAll(); state = 'shop'; const buy = id => { const cost = COSTS[save.up[id]]; if (cost == null || cost > save.bank) return; save.bank -= cost; save.up[id]++; store(); startAudio(); setMuted(save.muted); sfx.pay(); garage(buy); $('leave').focus(); }; garage(buy); show('shop'); }
+
+$('storyGo').onclick = playStory; $('storyQuit').textContent = SAY.quit; $('storyQuit').onclick = () => { togglePause(); if (rides.current) rides.reset(); if (me.vehicle) alight(); story.abandon(); }; $('start').onclick = () => enter('open'); $('challenge').onclick = $('again').onclick = () => enter('shift'); $('home').onclick = home; $('quit').onclick = () => { pauseAudio(false); home(); };
+$('pause').onclick = $('resume').onclick = togglePause; $('gps').onclick = $('toMap').onclick = openMap; $('mapClose').onclick = closeMap; $('garage').onclick = openShop; $('leave').onclick = () => { document.activeElement?.blur(); titleNumbers(); state = shopFrom; show(shopFrom); };
+$('menuClose').onclick = closeMenu; $('more').onclick = () => openMenu(seat.s); $('toCarrom').onclick = $('carromAgain').onclick = playCarrom; $('toOmi').onclick = $('omiAgain').onclick = playOmi; $('stand').onclick = () => stand(true); $('carromClose').onclick = $('omiClose').onclick = closeTable;
+const soundLabel = () => { $('sound').textContent = T.sound(!save.muted); }; $('sound').onclick = () => { save.muted = !save.muted; setMuted(save.muted); store(); soundLabel(); }; soundLabel(); const tuneLabel = () => { $('tunes').textContent = T.tunes(save.music); setMusic(save.music); }; $('tunes').onclick = () => { save.music = !save.music; store(); tuneLabel(); }; tuneLabel();
+$('spLeave').onclick = leaveSport;
+setupInput({ playing: () => state === 'play' || state === 'sport', action, second, pause: togglePause, map: openMap });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { store(); if (state === 'play') togglePause(); } }); addEventListener('pagehide', store); addEventListener('contextmenu', e => e.preventDefault()); addEventListener('resize', resize);
+
+// Each step is shown before its work starts, because building the village keeps the page busy.
+async function load() {
+  const part = async n => { $('loadBar').style.transform = `scaleX(${[.12, .22, .66, .78, .88, .97][n]})`; $('loadSay').textContent = T.steps[n]; await new Promise(r => requestAnimationFrame(() => setTimeout(r, 40))); };
+  $('loadTip').textContent = T.tips[Math.floor(Math.random() * T.tips.length)]; titleNumbers(); $('start').textContent = T.loading; resize(); await part(0);
+  // Signs are painted with the web font, so give it a moment to arrive.
+  try { await Promise.race([Promise.all([document.fonts.load('700 60px "Gemunu Libre"', 'කa'), document.fonts.load('700 30px "Noto Sans Sinhala"', 'කa')]), new Promise(r => setTimeout(r, 2500))]); } catch { /* fallback font */ }
+  await part(1); daylight(12); makeReflections(); await part(2); world.town = town = buildTown(scene); await part(3); fleet = PARKED.map(p => new Vehicle(scene, ...p)); walker = new Walker(scene); walker.up.visible = false; await part(4); traffic = new Traffic(scene); pets = new Pets(scene, HOMES); flocks = new Flocks(scene, FLOCKS, { ground: (x, z) => town.height(x, z), blocked: walled, say: (k, b, idle) => { if (state === 'play') sfx.animal(k, Math.max(0, 1 - Math.hypot(b.x - me.body.x, b.z - me.body.z) / 26), idle); } }); flocks.list.find(b => b.kind === 'egret' && b.F.x < 0).on = pets.list[RIDER]; rides = new Rides(scene, me, (n, t, who) => { speech(n, t, now); say(t, who.id); }); ground = new CricketGround(scene); court = new VolleyCourt(scene); story = new Story({ scene, camera, me, walker, town, pets, fleet, looks: CROWD, ...filming }); arrow = makeArrow(); puffs = new Puffs(); skids = new Skids(); await part(5);
+  // Draw everything once from above so nothing has to be prepared mid-drive.
+  daylight(12); camera.position.set(0, 260, 200); camera.lookAt(0, 0, 0); arrow.visible = true; renderer.setRenderTarget(film.scene); try { await renderer.compileAsync(scene, camera); } catch { /* the first frame prepares them instead */ } film.render(scene, camera, { sunDir, dusk, night: 0, now }); arrow.visible = false; state = 'title'; daylight(17.2); cameraStep(0, true); $('storyGo').disabled = $('challenge').disabled = $('start').disabled = false; $('start').textContent = SAY.free; storyLabel(); $('loadBar').style.transform = 'scaleX(1)'; requestAnimationFrame(frame); requestAnimationFrame(() => requestAnimationFrame(() => show('title')));
+}
+load();
+
+// For testing from the console.
+window.game = { film, get story() { return story; }, playStory, input, meet, answer, part, get chatting() { return chatting; }, get pets() { return pets; }, get flocks() { return flocks; }, tune, takeSeat, get hop() { return hop; }, get state() { return state; }, get left() { return left; }, set left(v) { left = v; }, get hour() { return hour; }, set hour(v) { hour = v; }, get table() { return table; }, playSport, leaveSport, get option() { return option; }, get scale() { return scale; }, find: findOption, shortenView, me, cam, save, step, get parts() { return { town, traffic, rides, fleet, walker, renderer, scene, camera }; } };

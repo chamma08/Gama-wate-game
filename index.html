@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="si">
+<head>
+<meta charset="utf-8">
+<title>ගම වටේ</title>
+<meta name="claude:search" content="A 3D open-world village game in Sinhala, for phone and keyboard. The player walks around a Sri Lankan coastal town, drives a three-wheeler, motorbike, bicycle, car, bus or tractor, carries passengers for money, and sits in a beach hut for tea, carrom on a real 3D table with free look, and the card game Omi. The dialogue is spoken aloud in Sinhala, in computer-made voices. Day and night, realistic low-poly look. Also called Gama Wate, formerly Tuk-Tuk Hustle. Like a small, gentle GTA or village life simulator.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#17181a">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%23f6a32b'/%3E%3Ccircle cx='32' cy='27' r='17' fill='%23ffe08a'/%3E%3Cpath d='M0 42h64v7q0 15-15 15H15Q0 64 0 49z' fill='%2312616b'/%3E%3Cpath d='M14 24q1-9 10-9h17q8 0 9 9l3 14v11H11V38z' fill='%23c4281e'/%3E%3Cpath d='M18 27q1-6 7-6h14q6 0 7 6l1 8H17z' fill='%2317333a'/%3E%3Ccircle cx='32' cy='43' r='4.5' fill='%23ffe9b0'/%3E%3Cpath d='M27 49h10v6a5 5 0 0 1-10 0z' fill='%2317171a'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Sinhala:wght@400..800&family=Gemunu+Libre:wght@700;800&display=swap">
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/" } }</script>
+</head>
+<body data-screen="loading">
+<canvas id="view" aria-label="කරවලපිටිය ගම"></canvas>
+
+<div id="loading" role="status">
+  <svg viewBox="0 0 200 150" aria-hidden="true"><defs><linearGradient id="lSun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd257"/><stop offset="1" stop-color="#f0742c"/></linearGradient><clipPath id="lDisc"><circle cx="100" cy="70" r="58"/></clipPath></defs><circle cx="100" cy="70" r="58" fill="url(#lSun)"/><g clip-path="url(#lDisc)"><path class="hills" d="M0 96q24-26 50-8t48-6 46 4 56-10v60H0z" fill="#a83a4c"/><path d="M0 108h200v50H0z" fill="#2b2430"/></g><path class="dash" d="M20 121h160" stroke="#f7e3ae" stroke-width="3" stroke-dasharray="16 12" stroke-linecap="round"/><g class="tuk"><path d="M66 76q2-22 20-22h26q18 0 20 18l5 24v14H61V98z" fill="#c4281e"/><path d="M66 76q2-22 20-22h26q18 0 20 18l1 5H65z" fill="#f2b61b"/><path d="M74 82q1-6 8-6h33q7 0 8 6l3 15H71z" fill="#17333a"/><path d="M80 80h12l-8 15H73z" fill="#fff" opacity=".2"/><path d="M61 104h76v6H61z" fill="#8f1a14"/><circle cx="130" cy="100" r="3.6" fill="#ffeeb5"/></g><g class="wheel"><circle cx="76" cy="112" r="9" fill="#17181a"/><path d="M76 105v14M69 112h14" stroke="#9aa3a4" stroke-width="2.4"/></g><g class="wheel two"><circle cx="124" cy="112" r="9" fill="#17181a"/><path d="M124 105v14M117 112h14" stroke="#9aa3a4" stroke-width="2.4"/></g></svg>
+  <p class="word2">ගම වටේ</p><div class="bar" role="progressbar" aria-label="ගම සූදානම් වෙනවා"><i id="loadBar"></i></div><p id="loadSay">ගම සූදානම් වෙනවා…</p><p id="loadTip"></p>
+</div>
+
+<main id="title" class="screen">
+  <div class="intro">
+    <h1><svg viewBox="50 0 510 322" role="img" aria-label="ගම වටේ">
+      <defs><linearGradient id="gSun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd257"/><stop offset="1" stop-color="#f0742c"/></linearGradient><linearGradient id="gInk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6da"/><stop offset=".55" stop-color="#ffd257"/><stop offset="1" stop-color="#f39a27"/></linearGradient><clipPath id="disc"><circle cx="300" cy="128" r="122"/></clipPath></defs>
+      <circle cx="300" cy="128" r="122" fill="url(#gSun)"/>
+      <g clip-path="url(#disc)"><g stroke="#fff0b8" stroke-opacity=".42" stroke-width="9"><path d="M358 112L470 112"/><path d="M355 132L460 170"/><path d="M344 149L430 221"/><path d="M329 162L385 259"/><path d="M310 169L330 279"/><path d="M290 169L270 279"/><path d="M271 162L215 259"/><path d="M256 149L170 221"/><path d="M245 132L140 170"/><path d="M242 112L130 112"/><path d="M245 92L140 54"/><path d="M256 75L170 3"/><path d="M271 62L215 -35"/><path d="M290 55L270 -55"/><path d="M310 55L330 -55"/><path d="M329 62L385 -35"/><path d="M344 75L430 3"/><path d="M355 92L460 54"/></g><circle cx="300" cy="112" r="46" fill="#fff0b8"/><path d="M170 150q32-13 65 0t65 0 65 0 65 0v110H170z" fill="#17818a"/><path d="M170 172q32-11 65 0t65 0 65 0 65 0v100H170z" fill="#0f5f69"/></g>
+      <g fill="none" stroke="#5a3018" stroke-linecap="round" stroke-width="10"><path d="M458 230q-6-84 26-148"/></g>
+      <g fill="#2f7a3e"><path d="M484 84q-38-36-76-12 40-2 76 12z"/><path d="M484 84q-52-10-66 32 26-28 66-32z"/><path d="M484 84q-10-48-52-56 32 22 52 56z"/><path d="M484 84q14-46 58-40-36 8-58 40z"/><path d="M484 84q50-20 72 18-34-20-72-18z"/><path d="M484 84q40 12 36 54-10-32-36-54z"/></g><g fill="#d5792a"><circle cx="476" cy="92" r="8"/><circle cx="490" cy="95" r="8"/></g>
+      <g transform="translate(60 64)"><path d="M22 34Q26 4 58 4h34q32 0 36 30l10 44v44H12V78z" fill="#c4281e"/><path d="M22 34Q26 4 58 4h34q32 0 36 30l1 6H21z" fill="#f2b61b"/><path d="M34 46q2-10 14-10h54q12 0 14 10l6 32H28z" fill="#17333a"/><path d="M44 44h20L50 72H36z" fill="#fff" opacity=".2"/><circle cx="75" cy="95" r="12" fill="#ffeeb5"/><circle cx="26" cy="98" r="6" fill="#ffb03a"/><circle cx="124" cy="98" r="6" fill="#ffb03a"/><path d="M12 114h126v10H12z" fill="#8f1a14"/><path d="M64 118h22v18a11 11 0 0 1-22 0z" fill="#17171a"/><path d="M10 122h20v14a10 10 0 0 1-20 0zM120 122h20v14a10 10 0 0 1-20 0z" fill="#17171a"/></g>
+      <text x="300" y="296" class="word">ගම වටේ</text>
+    </svg></h1>
+    <p class="tag">කරවලපිටියේ දවසක්</p>
+    <p>හයර් දුවන්න, කැමති වාහනයක් එළවන්න, පයින් ඇවිදින්න, වාඩියේ තේ එකක් බොන ගමන් කැරමුයි ඕමියි ගහන්න.</p>
+    <div class="row"><button id="storyGo" class="main" disabled></button><button id="start" class="plain" disabled>ගම සූදානම් වෙනවා…</button><button id="challenge" class="plain" disabled>විනාඩි 3 අභියෝගය</button><button id="garage" class="plain">ගරාජය</button></div>
+    <dl><div><dt>අතේ සල්ලි</dt><dd id="bank"></dd></div><div><dt>අභියෝගයේ හොඳම ගාණ</dt><dd id="best"></dd></div></dl>
+    <p class="how keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> යන්න <kbd>E</kbd> නගින්න, බහින්න, කතා කරන්න <kbd>Space</kbd> හෝන්, පනින්න <kbd>Shift</kbd> දුවන්න <kbd>M</kbd> සිතියම</p>
+    <p class="how touch">වම් ඇඟිල්ලෙන් යන්න. දකුණු පැත්ත ඇදලා වටපිට බලන්න. කහ බොත්තමෙන් නගින්න, බහින්න, කතා කරන්න.</p>
+  </div>
+</main>
+
+<div id="talks" aria-live="polite"><p hidden></p><p hidden></p><p hidden></p></div>
+<section id="hud">
+  <div id="status"><div><b id="money"></b><span id="clock"></span></div><div id="energy" role="meter" aria-label="පණ" aria-valuemin="0" aria-valuemax="100"><i></i></div></div>
+  <b id="timer" hidden></b>
+  <div id="side"><button id="gps" aria-label="සිතියම"><canvas id="mini" width="320" height="320"></canvas></button><button id="pause" aria-label="නවත්තන්න"><i></i><i></i></button></div>
+  <div id="card" hidden><div><strong id="who"></strong><em id="trait"></em></div><p id="where"></p><div id="mood" role="meter" aria-label="මගියාගේ සතුට" aria-valuemin="0" aria-valuemax="100"><i></i></div></div>
+  <div id="task" role="status" hidden><em></em><p></p><div><span></span><b></b></div></div>
+  <p id="hint"></p>
+  <p id="pop" role="status"></p>
+  <p id="speech" hidden><b></b> <span></span></p>
+  <p id="prompt" hidden><kbd>E</kbd><span></span></p>
+  <canvas id="dash" width="400" height="400" hidden></canvas>
+  <div id="pad"><div id="stick"><div id="knob"></div></div></div>
+  <button id="act"></button><button id="second"></button>
+</section>
+
+<section id="talk" class="screen"><div class="nook" role="dialog" aria-labelledby="askName"><p><b id="askName"></b> <span id="askSay" role="status"></span></p><div id="answers"></div></div></section>
+
+<section id="seated" aria-label="තේ බොනවා"><div class="nook"><p id="chat"><b></b> <span></span></p><div id="meal" hidden><b></b><i><s></s></i></div><div class="row"><button id="more" class="plain">තව මොනවා හරි</button><button id="toCarrom" class="plain">කැරම් ගහමු</button><button id="toOmi" class="plain">ඕමි ගහමු</button><button id="stand" class="main">නැගිටිනවා</button></div></div></section>
+
+<div id="paused" class="screen sheet"><div class="panel narrow" role="dialog" aria-label="නැවැත්තුවා"><h2>මදක් නැවැත්තුවා</h2><button id="resume" class="main">දිගටම යමු</button><button id="toMap" class="plain">සිතියම</button><button id="sound" class="plain"></button><button id="tunes" class="plain"></button><button id="storyQuit" class="plain" hidden></button><button id="quit" class="plain">මුල් පිටුවට</button></div></div>
+
+<div id="mapScreen" class="screen sheet"><div class="panel wide" role="dialog" aria-label="සිතියම"><div class="head"><h2>කරවලපිටිය</h2><button id="mapClose" class="plain">වහන්න</button></div><p>යන්න ඕන තැන තෝරන්න. පාර සිතියමේ පෙන්නනවා.</p><canvas id="big"></canvas><div id="places"></div></div></div>
+
+<div id="menu" class="screen sheet"><div class="panel board" role="dialog" aria-label="තේ කඩේ"><h2 id="menuName"></h2><p>අතේ සල්ලි <b id="menuCash"></b></p><ul id="items"></ul><button id="menuClose" class="plain">එපා, පස්සේ</button></div></div>
+
+<div id="over" class="screen sheet"><div class="panel" role="dialog" aria-label="ප්‍රතිඵලය"><h2 id="verdict"></h2><p class="total" id="total"></p><p id="summary"></p><ol id="log"></ol><div class="row"><button id="again" class="main">ආයෙත් යමු</button><button id="home" class="plain">මුල් පිටුවට</button></div></div></div>
+
+<div id="shop" class="screen sheet"><div class="panel" role="dialog" aria-label="ගරාජය"><h2>ගරාජය</h2><p>අතේ සල්ලි <b id="cash"></b></p><ul id="parts"></ul><button id="leave" class="main">හරි</button></div></div>
+
+<div id="carrom" class="screen live"><div id="board" tabindex="0" role="application" aria-label="කැරම් ලෑල්ල. වම් දකුණු ඊතල වලින් එල්ල කරන්න, උඩ පහළ ඊතල වලින් වේගය, Enter වලින් ගහන්න. W A S D වලින් වටපිට බලන්න."></div>
+  <div class="head"><p id="youRow" class="player"><i class="dot white"></i><b>ඔයා</b><span id="mine"></span></p><p id="themRow" class="player"><i class="dot black"></i><b>චමින්ද</b><span id="theirs"></span></p><button id="carromClose" class="plain">නැගිටිනවා</button></div>
+  <div class="views"><button id="faceBoard" class="main" hidden>ලෑල්ල බලන්න</button><button id="topView" class="plain" aria-pressed="false">උඩින් බලන්න</button><p class="look">ලෑල්ලෙන් පිට ඇදලා<br>වටපිට බලන්න</p></div>
+  <div class="strip"><p id="carromSay" class="say" role="status"></p><label for="slide">ඉත්තා තියන තැන</label><input id="slide" type="range" step="2"><div class="force"><i id="power"></i></div></div><button id="carromAgain" class="main" hidden>ආයෙත් ගහමු</button></div>
+
+<div id="omi" class="screen live"><div id="omiView" aria-hidden="true"></div>
+  <div class="head"><div class="score"><p class="cap"><span>ලකුණු</span><span>පට්ටි</span></p><p class="us"><b>අපි</b><span id="usBeads" class="beads"></span><strong id="omiUs">0</strong><em id="usTricks">0</em></p><p class="them"><b>එයාලා</b><span id="themBeads" class="beads"></span><strong id="omiThem">0</strong><em id="themTricks">0</em></p></div><p id="omiTrump" hidden></p><div class="tools"><button id="omiFace" class="main" hidden>මේසය බලන්න</button><button id="omiTop" class="plain" aria-pressed="false">උඩින් බලන්න</button><button id="omiClose" class="plain">නැගිටිනවා</button></div></div>
+  <p id="seat1" class="seat" hidden><b>බන්දු</b><i></i></p><p id="seat2" class="seat" hidden><b>සිරි මාමා</b><i></i></p><p id="seat3" class="seat" hidden><b>චමින්ද</b><i></i></p>
+  <div id="omiNote" role="status" hidden></div><div id="call" hidden></div><button id="omiAgain" class="main" hidden>ආයෙත් ගහමු</button>
+  <p id="omiSay" class="say" role="status"></p><div id="hand"></div></div>
+
+<section id="sport" class="screen live" aria-label="ක්‍රීඩා">
+  <div class="head"><div class="spTally"><p id="spUs"><b></b><strong>0</strong></p><p id="spThem"><b></b><strong>0</strong></p><span id="spNote"></span></div><ol id="spBalls" hidden></ol><button id="spLeave" class="plain"></button></div>
+  <p id="spBig" role="status"></p><div id="spPick" class="panel" role="dialog" hidden><h2></h2><p></p><div class="row"></div></div>
+  <div id="spMeter" hidden><i></i><b></b></div><p id="spSay" class="say" role="status"></p></section>
+
+<section id="film" aria-label="කතාව"><i class="bar1"></i><i class="bar2"></i><p id="filmTitle"><b></b><span></span></p><p id="filmSay" role="status" hidden><b></b><span></span></p>
+  <div id="filmWin" role="status" hidden><h2></h2><p class="sum"></p><p></p><div class="tin"><i></i></div><p class="mine"></p></div>
+  <div id="filmLost" class="panel narrow" role="dialog" hidden><h2></h2><button class="main"></button><button class="plain"></button></div>
+  <div id="credits" hidden></div><button id="filmSkip" class="plain"></button></section>
+<div id="filmFade"></div><p id="filmCard"></p>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

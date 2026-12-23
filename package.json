@@ -1,0 +1,10 @@
+{
+  "name": "gama-wate",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "description": "ගම වටේ (Gama Wate): a 3D open-world browser game set in a Sri Lankan coastal village. Drive, walk, carry passengers, drink tea and play carrom and Omi.",
+  "scripts": {
+    "start": "node server.js"
+  }
+}

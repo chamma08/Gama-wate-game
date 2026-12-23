@@ -1,0 +1,25 @@
+// Who gets in, what they care about and what they say.
+// hurry: how fast lateness upsets them. bump: how much crashes and potholes upset them. thrill: mood change on a near miss.
+export const PASSENGERS = [
+  { id: 'aunty', name: 'කුසුම් නැන්දා', trait: 'ගැස්සෙනවට කැමති නෑ', fare: 1.15, hurry: .7, bump: 1.7, thrill: -7, to: ['temple', 'hospital', 'tea', 'fish', 'wedding'],
+    look: { skin: 1, top: '#a33a5e', bottom: '#a33a5e', skirt: true, hair: '#8c8784', female: true, sash: '#d9a93a', prop: 'aunty' },
+    say: { board: ['හෙමින් යමු පුතේ. මම හාල් ගෝනියක් නෙවෙයි.', 'අම්මා දන්නවද පුතා මෙහෙම එළවනවා කියලා?'], bump: ['අයියෝ! මගේ කොන්ද!', 'මම අම්මට කියනවා හොඳේ!', 'බස් එකත් මීට වඩා හොඳයි!'], late: ['පයින් ගියා නම් මෙලහකට ගිහින්.'], near: ['පිස්සුද පුතේ? පරිස්සමින්!', 'පාර බලාගෙන යන්න පුතේ!'], good: ['හොඳ ළමයා. මොනවා හරි කන්න, කෙට්ටුයි.'], poor: ['හ්ම්. අපේ බෑණා මීට වඩා හොඳට එළවනවා.'], quit: ['මෙතන නවත්තන්න! මම බස් එකේ යනවා!'] } },
+  { id: 'office', name: 'නිමල්', trait: 'හොඳටම පරක්කුයි', fare: 1.25, hurry: 1.7, bump: .7, thrill: 3, to: ['station', 'bus', 'hospital', 'school', 'hotel'],
+    look: { skin: 0, top: '#eeeae0', bottom: '#2e3a4a', hair: '#151210', sleeves: true, prop: 'office' },
+    say: { board: ['යමු යමු! බොස් ඇවිල්ලත් ඉවරයි!', 'තව විනාඩි පහයි කිව්වා. ඒ විනාඩි විස්සකට කලින්.'], bump: ['කමක් නෑ! දිගටම යමු!', 'කෑම එක ෂර්ට් එකේ!'], late: ['ආයෙත් කෝල් කරනවා...', 'මීට වඩා වේගෙන් යන්න බැරිද?'], near: ['ආ! එහෙම තමයි!'], good: ['මගේ රස්සාව බේරුවා!'], poor: ['කමක් නෑ, අලුත් රස්සාවක් හොයන්නයි හිටියේ.'], quit: ['එපා, මම දුවලා යනවා!'] } },
+  { id: 'goat', name: 'සුනිලුයි එළුවයි', trait: 'එළුවා හැඬලය අදිනවා', fare: 1.4, hurry: .8, bump: 1, thrill: 0, goat: true, to: ['fish', 'temple', 'tea', 'cricket', 'school', 'light', 'estate'],
+    look: { skin: 2, top: '#3d7a6d', bottom: '#35617c', skirt: true, hair: '#151210', moustache: true, prop: 'goat' },
+    say: { board: ['එයා හරි අහිංසකයි. ගොඩක් වෙලාවට.', 'එළුවටත් ගාණක් ගන්නවද? නෑ නේ? හොඳයි.'], bump: ['එයාව බය කළා!', 'මෑෑෑ!'], late: ['එයාට බඩගිනියි. සීට් කන්න ආසයි.'], near: ['එළුවා ඇස් දෙක වහගත්තා.'], good: ['එයා ඔයාට කැමතියි! සීට් එකෙන් කෑවේ ටිකයි.'], poor: ['එළුවා දෙන්නේ තරු එකයි.'], quit: ['යමු රාජා. අපි පයින් යමු.'] } },
+  { id: 'tourist', name: 'එමා', trait: 'යන්තම් බේරෙනවට ආසයි', fare: 1.35, hurry: .7, bump: .6, thrill: 12, to: ['hotel', 'light', 'temple', 'station', 'cricket', 'wadiya', 'lake', 'lake'],
+    look: { skin: '#d9a585', top: '#d58a2c', bottom: '#c4b48a', hair: '#a8643a', female: true, prop: 'tourist' },
+    say: { board: ['වාව්! දොරවල් නෑනේ!', 'පොතේ තිබ්බා හොඳට අල්ලගන්න කියලා.'], bump: ['මේකත් ටුවර් එකේ කොටසක්ද?', 'මගේ කැමරාව!'], late: ['අපි ඔය හරකව කලිනුත් දැක්කා නේද?'], near: ['ආයෙත්! ආයෙත් කරන්න!', 'හොඳම නිවාඩුව!'], good: ['දහයට දහයයි! සෙල්ෆි එකක් ගමුද?'], poor: ['හ්ම්... අමුතු අත්දැකීමක්.'], quit: ['මම ටැක්සි එකක් හොයාගන්නම්.'] } },
+  { id: 'bride', name: 'දිලිනි', trait: 'තමන්ගේ මඟුලට පරක්කුයි', fare: 1.8, hurry: 1.45, bump: 1.35, thrill: -3, to: ['wedding'],
+    look: { skin: 1, top: '#f1ece0', bottom: '#f1ece0', skirt: true, hair: '#151210', female: true, prop: 'bride' },
+    say: { board: ['මඟුල් කාර් එක කැඩුණා. ඉක්මනට යමු!', 'නැකතට තව විනාඩියයි!'], bump: ['සාරිය පරිස්සමින්!', 'මගේ මල්!'], late: ['මං නැතුව පටන් ගනියි!', 'මාමා කතාව පටන් අරන්. ඉක්මන් කරන්න!'], near: ['මට පණපිටින් යන්න ඕනේ!'], good: ['ඔයාටත් ආරාධනා! ඇවිත් කන්න!'], poor: ['ෆොටෝවලට ඔයාව ගන්නේ නෑ.'], quit: ['මම වෙන කෙනෙක් එක්ක යනවා!'] } },
+  { id: 'fish', name: 'මාළු මුදලාලි', trait: 'බඩු බරයි', fare: 1.45, hurry: 1.1, bump: 1.15, thrill: 0, pull: .62, speed: .88, to: ['fish', 'hotel', 'tea', 'bus', 'wadiya'],
+    look: { skin: 2, top: '#c79a2e', bottom: '#66406f', skirt: true, hair: '#444', moustache: true, prop: 'fish' },
+    say: { board: ['කිලෝ හතළිහයි. අලුත්ම මාළු!', 'ගඳ දැනෙන්නේ නෑ. සතියකින් විතර.'], bump: ['අන්න බලයෙක් ගියා!', 'මගේ මාළු!'], late: ['අයිස් දියවෙනවා මල්ලි!'], near: ['මාළුත් කෑගැහුවා.'], good: ['මෙන්න, මාළුවෙක් අරන් යන්න!'], poor: ['බඩු බාගයක් පාරේ.'], quit: ['මම මෙතනම විකුණනවා!'] } },
+  { id: 'cricket', name: 'කසුන්', trait: 'ඊළඟට බැට් කරන්නේ එයා', fare: 1.1, hurry: 1.35, bump: .8, thrill: 6, to: ['cricket', 'cricket', 'school', 'light'],
+    look: { skin: 0, top: '#f1eee4', bottom: '#f1eee4', sleeves: true, hair: '#151210', cap: '#1f4585', prop: 'cricket' },
+    say: { board: ['කඩුලු නවයක් ගිහින්! ඉක්මනට!', 'ඊළඟට මම. ඉක්මන් කරන්න අයියේ!'], bump: ['හවුසැට්!', 'ඒක නෝ බෝල්!'], late: ['අන්තිම බෝලෙට හයක් ඕනේ!'], near: ['නියම ෂොට් එකක්!', 'ෆීල්ඩර් ළඟින්ම ගියා!'], good: ['හයේ පහරක්! නියමයි!'], poor: ['බෝල්ඩ් වුණා අයියේ.'], quit: ['මම තුවාල වෙලා අයින් වෙනවා.'] } },
+];
