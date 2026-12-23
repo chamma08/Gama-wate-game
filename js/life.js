@@ -1,6 +1,6 @@
 // The player's own life: health, a house, vehicles, businesses and the page that shows them all.
 import { save, store } from './save.js';
-import { T, LIFE, LOOK, FARM, FISHING, PALS, SAID, rupees } from './text.js';
+import { T, LIFE, LOOK, FARM, FISHING, PALS, SAID, XMAS as X, rupees } from './text.js';
 import { SAY, NAMES } from './script.js';
 import { WORKS, DOOR, CARPORT, PLOT, growth, priceOf, onPlot } from './estate.js';
 import { onLang } from './lang.js';
@@ -8,6 +8,8 @@ import { MISSIONS } from './story.js';
 import { park } from './parking.js';
 import { sfx } from './audio.js';
 import { FIELD, JETTY, worth } from './farm.js';
+import { SANTA } from './season.js';
+import { SEASON } from './calendar.js';
 import { PLACES_ } from './fishing.js';
 import { FRIENDS, bond, hearts } from './pals.js';
 
@@ -79,7 +81,8 @@ export class Life {
   go(x, z, name) { return [LIFE.go, () => { this.closePanel(); this.goTo({ x, z, name }); }, false, true]; }
   tab_jobs() {
     const S = this.story, list = S.open_(), rows = list.map(m => { const on = save.track === m.id; return this.row(S.title_(m), S.about(m), [m.main ? `${SAY.story}, ${SAY.chapter(m.n + 1)}` : SAY.side, NAMES[m.who], SAY.prize(rupees(m.pay)), m.again ? LIFE.again : '', m.night ? LIFE.nightOnly : ''].filter(Boolean).join(' · '), [[on ? SAY.untrack : SAY.track, () => { S.track(m.id); on ? this.draw() : this.closePanel(); }, S.busy, on]], m.main ? 'big' : ''); }), done = MISSIONS.filter(m => !m.main && save.jobs.includes(m.id) && !m.again);
-    return [list.length ? make('ul', 'rows', ...rows) : make('p', '', LIFE.noJobs), done.length ? make('p', 'small', `${LIFE.done}: ${done.map(m => S.title_(m)).join(', ')}`) : null, save.story ? (() => { const b = make('button', 'plain', LIFE.fresh); b.disabled = S.busy; b.onclick = () => { this.closePanel(); this.deal({ title: LIFE.fresh, tag: '', text: LIFE.freshAsk, note: '', buttons: [[LIFE.yes, () => { save.story = 0; save.jobs = []; save.track = ''; store(); S.abandon(); }], [LIFE.no, null]] }); }; return b; })() : null];
+    const s = this.season(), n = s.found.length; if (s.on && !save.season.prize) rows.unshift(this.row(X.jobs[SEASON], X.jobText, `${n}/12 · ${SAY.prize(rupees(3000))}`, [this.go(SANTA.x, SANTA.z - 1.6, X.name)], 'big'));
+    return [rows.length ? make('ul', 'rows', ...rows) : make('p', '', LIFE.noJobs), done.length ? make('p', 'small', `${LIFE.done}: ${done.map(m => S.title_(m)).join(', ')}`) : null, save.story ? (() => { const b = make('button', 'plain', LIFE.fresh); b.disabled = S.busy; b.onclick = () => { this.closePanel(); this.deal({ title: LIFE.fresh, tag: '', text: LIFE.freshAsk, note: '', buttons: [[LIFE.yes, () => { save.story = 0; save.jobs = []; save.track = ''; store(); S.abandon(); }], [LIFE.no, null]] }); }; return b; })() : null];
   }
   tab_home() {
     const h = save.house, here = this.near(DOOR.x, DOOR.z - 1, 9), cost = HOUSE[h], bar = make('div', 'pips', ...HOUSE.map((_, i) => make('i', i < h ? 'on' : ''))), rows = []; if (h < 5) rows.push(this.row(LIFE.next[h], LIFE.houseText[h], rupees(cost), [here ? [LIFE.next[h], () => this.build(), save.bank < cost || this.story.busy] : this.go(DOOR.x, DOOR.z - 1.4, LIFE.home)], 'big')); else rows.push(this.row(LIFE.house[5], LIFE.houseText[5], '', [here ? [LIFE.sleep, () => this.sleep(), this.story.busy || !this.tired()] : this.go(DOOR.x, DOOR.z - 1.4, LIFE.home)], 'big'));

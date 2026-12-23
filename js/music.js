@@ -3,7 +3,16 @@ import { sharedAudio, speaking } from './audio.js';
 
 const N = n => 440 * 2 ** ((n - 69) / 12); // note numbers, 60 is middle C
 // beat: seconds in one step. chords: [bass note, notes above]. tune: scale the melody walks on. parts: how loud each instrument is.
+// Old carols that belong to everybody. Each bar: a chord, then the tune as [note, steps]. 0 is a rest.
+const C = [48, [55, 60, 64]], F = [41, [57, 60, 65]], G = [43, [55, 59, 62]], D7 = [38, [54, 60, 62]], Am = [45, [57, 60, 64]], jingle = [[C, [76, 2], [76, 2], [76, 4]], [C, [76, 2], [76, 2], [76, 4]], [C, [76, 2], [79, 2], [72, 3], [74, 1]], [C, [76, 8]], [F, [77, 2], [77, 2], [77, 3], [77, 1]], [C, [77, 2], [76, 2], [76, 2], [76, 1], [76, 1]]];
+const CAROLS = [
+  { beat: .175, steps: 8, bells: .8, bars: [...jingle, [D7, [76, 2], [74, 2], [74, 2], [76, 2]], [G, [74, 4], [79, 4]], ...jingle, [G, [79, 2], [79, 2], [77, 2], [74, 2]], [C, [72, 6], [0, 2]]] },
+  { beat: .33, steps: 6, bells: 0, bars: [[C, [79, 3], [81, 1], [79, 2]], [C, [76, 6]], [C, [79, 3], [81, 1], [79, 2]], [C, [76, 6]], [G, [86, 4], [86, 2]], [G, [83, 6]], [C, [84, 4], [84, 2]], [C, [79, 6]], [F, [81, 4], [81, 2]], [F, [84, 3], [83, 1], [81, 2]], [C, [79, 3], [81, 1], [79, 2]], [C, [76, 6]], [F, [81, 4], [81, 2]], [F, [84, 3], [83, 1], [81, 2]], [C, [79, 3], [81, 1], [79, 2]], [C, [76, 6]], [G, [86, 4], [86, 2]], [G, [89, 3], [86, 1], [83, 2]], [C, [84, 6]], [C, [88, 6]], [C, [84, 2], [79, 2], [76, 2]], [G, [79, 3], [77, 1], [74, 2]], [C, [72, 6]], [C, [0, 6]]] },
+  { beat: .19, steps: 6, bells: .6, bars: [[C, [72, 2], [72, 1], [74, 1], [72, 1], [71, 1]], [F, [69, 2], [69, 2], [69, 2]], [D7, [74, 2], [74, 1], [76, 1], [74, 1], [72, 1]], [G, [71, 2], [67, 2], [67, 2]], [C, [76, 2], [76, 1], [77, 1], [76, 1], [74, 1]], [Am, [72, 2], [69, 2], [67, 1], [67, 1]], [F, [69, 2], [74, 2], [71, 2]], [C, [72, 4], [67, 2]], [C, [72, 2], [72, 2], [72, 2]], [G, [71, 4], [71, 2]], [D7, [72, 2], [71, 2], [69, 2]], [G, [67, 4], [74, 2]], [C, [76, 2], [74, 2], [72, 2]], [G, [79, 2], [67, 2], [67, 1], [67, 1]], [F, [69, 2], [74, 2], [71, 2]], [C, [72, 6]]] },
+];
+let carol = 0, verse = 0;
 const MOODS = {
+  xmas: { carols: true },
   title: { beat: .33, steps: 12, chords: [[45, [57, 60, 64, 67]], [41, [57, 60, 65, 69]], [48, [55, 60, 64, 67]], [43, [55, 59, 62, 67]]], scale: [69, 72, 74, 76, 79, 81, 84], parts: { pad: .8, pluck: .75, flute: .8, bass: .7 }, sparse: .5 },
   walk: { beat: .3, steps: 8, chords: [[48, [55, 60, 64, 67]], [45, [57, 60, 64, 67]], [41, [57, 60, 65, 69]], [43, [55, 59, 62, 67]]], scale: [67, 69, 72, 74, 76, 79, 81], parts: { pad: .45, pluck: .9, flute: .5, bass: .6, shaker: .25 }, sparse: .55 },
   drive: { beat: .165, steps: 12, chords: [[43, [55, 59, 62, 67]], [48, [55, 60, 64, 67]], [50, [57, 62, 66, 69]], [43, [55, 59, 62, 67]]], scale: [67, 69, 71, 74, 76, 79, 81], parts: { pad: .3, pluck: .85, flute: .45, bass: .9, shaker: .6, drum: .7 }, sparse: .5, lilt: true },
@@ -34,10 +43,18 @@ const play = {
   pad(t, notes, v, len) { const { ctx } = A, f = ctx.createBiquadFilter(), g = out(0); f.type = 'lowpass'; f.frequency.setValueAtTime(420, t); f.frequency.linearRampToValueAtTime(900, t + len * .5); f.frequency.linearRampToValueAtTime(420, t + len + 1.4); env(g, t, len * .4, len * .35, 1.7, v * .055); f.connect(g); for (const n of notes) for (const c of [-6, 5]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = N(n); o.detune.value = c; o.connect(f); o.start(t); o.stop(t + len + 2.2); } },
   // A bamboo flute: a soft tone, some breath, and a slow waver that comes in late.
   flute(t, note, v, len, from) { const { ctx } = A, o = ctx.createOscillator(), o2 = ctx.createOscillator(), w = ctx.createOscillator(), wd = ctx.createGain(), g = out(-.2), h = ctx.createGain(), b = ctx.createBufferSource(), bf = ctx.createBiquadFilter(), bg = ctx.createGain(), f = N(note); o.type = 'sine'; o2.type = 'triangle'; h.gain.value = .22; w.frequency.value = 4.9; wd.gain.setValueAtTime(0, t); wd.gain.linearRampToValueAtTime(f * .007, t + Math.min(.6, len)); w.connect(wd); wd.connect(o.frequency); wd.connect(o2.frequency); for (const q of [o, o2]) { q.frequency.setValueAtTime(from ? N(from) : f * .985, t); q.frequency.exponentialRampToValueAtTime(f, t + (from ? .09 : .05)); } env(g, t, .07, Math.max(.05, len - .16), .22, v * .15); b.buffer = A.hiss; b.loop = true; bf.type = 'bandpass'; bf.frequency.value = f * 2; bf.Q.value = 2.5; bg.gain.value = .13; o.connect(g); o2.connect(h); h.connect(g); b.connect(bf); bf.connect(bg); bg.connect(g); for (const q of [o, o2, w, b]) { q.start(t); q.stop(t + len + .4); } },
+  // A small bell with its high, uneven overtones.
+  bell(t, note, v, pan = -.1) { const { ctx } = A, g = out(pan), f = N(note); for (const [k, a, d] of [[1, 1, 1.5], [2.76, .34, .8], [5.4, .13, .35]]) { const o = ctx.createOscillator(), h = ctx.createGain(); o.frequency.value = f * k; env(h, t, .004, .01, d, a * v * .19); o.connect(h); h.connect(g); o.start(t); o.stop(t + d + .1); } },
   shaker(t, v) { const { ctx } = A, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = out(.35); s.buffer = A.hiss; f.type = 'highpass'; f.frequency.value = 6500; env(g, t, .012, .005, .05, v * .055); s.connect(f); f.connect(g); s.start(t, Math.random() * .8, .12); },
   drum(t, v, high) { const { ctx } = A, o = ctx.createOscillator(), g = out(-.12), f = high ? 205 : 98; o.type = 'sine'; o.frequency.setValueAtTime(f * 1.5, t); o.frequency.exponentialRampToValueAtTime(f, t + .06); env(g, t, .003, .01, high ? .14 : .26, v * (high ? .17 : .3)); o.connect(g); o.start(t); o.stop(t + .5); },
 };
+function sing(t0) { // one bar of a carol, and how long it takes
+  const s = CAROLS[carol], [[root, notes], ...tune] = s.bars[bar], long = s.steps * s.beat; play.pad(t0, notes, .55, long); play.bass(t0, root, .55, long * .5); if (s.steps === 8) play.bass(t0 + long / 2, root + 7, .35, long * .4);
+  for (let i = s.steps === 8 ? 2 : 0; i < s.steps; i += s.steps === 8 ? 4 : 2) for (const n of i ? notes : [notes[0]]) play.pluck(t0 + i * s.beat + Math.random() * .014, n, .42); if (s.bells) for (let i = 0; i < s.steps; i += s.steps === 8 ? 1 : 2) play.shaker(t0 + i * s.beat, s.bells * (i % 2 ? .5 : 1));
+  let at = 0; for (const [n, l] of tune) { if (n) { play.bell(t0 + at * s.beat, n, .8); if (verse % 2) play.flute(t0 + at * s.beat, n - 12, .4, l * s.beat * .92); } at += l; } if (++bar >= s.bars.length) { bar = 0; if (++verse % 2 === 0) carol = (carol + 1) % CAROLS.length; } return long;
+}
 function write(m, t0) { // one bar
+  if (m.carols) return sing(t0);
   const { beat: b, steps, chords, scale, parts, sparse, lilt } = m, [root, notes] = chords[bar % chords.length], long = steps * b, rnd = Math.random, hum = () => rnd() * .012; play.pad(t0, notes, parts.pad, long);
   const picks = PICKS[(bar >> 2) % PICKS.length]; for (let i = 0; i < steps; i++) if (lilt ? i % 3 !== 1 || rnd() < .4 : i % 2 === 0 || rnd() < .55) play.pluck(t0 + i * b + hum(), notes[picks[i % 12]], parts.pluck * (i % (lilt ? 3 : 4) ? .5 : .72) * (.85 + rnd() * .3));
   if (lilt) for (const [i, up] of [[0, 0], [3, 7], [6, 0], [9, 12], [11, 7]]) play.bass(t0 + i * b, root + up - (up > 7 ? 0 : 0), parts.bass * (i ? .6 : .9), b * 2.4); else { play.bass(t0, root, parts.bass, long * .55); if (rnd() < .7) play.bass(t0 + long * .5, root + 7, parts.bass * .6, long * .4); }
@@ -53,5 +70,5 @@ export function music(name) {
 }
 function tick() {
   const { ctx } = A; if (ctx.state !== 'running' || !on || !wanted) { at = 0; return; } if (at < ctx.currentTime) at = ctx.currentTime + .08;
-  while (at < ctx.currentTime + .5) { if (mood !== wanted) { mood = wanted; bar = 0; } const m = MOODS[mood]; write(m, at); at += m.steps * m.beat; }
+  while (at < ctx.currentTime + .5) { if (mood !== wanted) { mood = wanted; bar = 0; } const m = MOODS[mood]; at += write(m, at) ?? m.steps * m.beat; }
 }

@@ -13,7 +13,7 @@ const kinds = {
 };
 const kindOf = new Map(Object.entries(kinds).flatMap(([k, list]) => list.split(' ').map(c => [c, M[k]])));
 
-export const shared = { time: { value: 0 }, night: { value: 0 }, sky: { value: new THREE.Color() }, sun: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3(0, 1, 0) } };
+export const shared = { time: { value: 0 }, night: { value: 0 }, wet: { value: 0 }, rain: { value: 0 }, sky: { value: new THREE.Color() }, sun: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3(0, 1, 0) } };
 const NOISE = `
   float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
   float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y); }
@@ -21,7 +21,7 @@ const NOISE = `
 
 function dress(mat, world) {
   mat.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uTime: shared.time, uNight: shared.night, uSky: shared.sky, uSun: shared.sun, uSunDir: shared.sunDir });
+    Object.assign(s.uniforms, { uTime: shared.time, uNight: shared.night, uWet: shared.wet, uRain: shared.rain, uSky: shared.sky, uSun: shared.sun, uSunDir: shared.sunDir });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float m; varying float vM; varying vec3 vW; varying vec3 vG; varying vec3 vO; uniform float uTime;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vM = m; vO = position; vec3 wn = objectNormal; vec4 wp = vec4(transformed,1.);
@@ -29,7 +29,7 @@ function dress(mat, world) {
           wp = instanceMatrix*wp; wn = mat3(instanceMatrix)*wn;
         #endif
         wp = modelMatrix*wp; vW = wp.xyz; vG = mat3(modelMatrix)*wn;`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying float vM; varying vec3 vW; varying vec3 vG; varying vec3 vO; uniform float uNight; uniform float uTime; uniform vec3 uSky, uSun, uSunDir;${NOISE}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying float vM; varying vec3 vW; varying vec3 vG; varying vec3 vO; uniform float uNight, uWet, uRain; uniform float uTime; uniform vec3 uSky, uSun, uSunDir;${NOISE}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         int k = int(vM+.5); vec3 glowing = vec3(0.);
         float bumpy = 0.;
@@ -54,6 +54,8 @@ function dress(mat, world) {
         else if(k==13){ float c=side.x*6.2832*5.2, sheet=step(.965,fract(side.x*.82)), old=smoothstep(.5,.78,fbm(side*vec2(1.3,.5)+4.)+.12*vn(vec2(side.x*9.,side.y*.8))); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.33))),.3)*(.8+.3*fbm(side*.6)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.23,.115,.06)*(.7+.6*vn(side*7.)),old*.75); diffuseColor.rgb*=mix(1.,.8+.2*sin(c),mid)*(1.-.35*sheet*mid); bumpy=mid*sin(c)*.011; }
         else if(k==11){ glowing=vec3(1.,.74,.36)*(.25+3.4*uNight); }
         else if(k==12){ vec2 q=vec2(side.x*3.2,vW.y*2.1), f=fract(q); float r=h21(floor(q)), goods=step(.1,f.y)*step(f.y,.4+.45*r)*step(.07,f.x)*step(f.x,.93)*mid; vec3 c=.5+.5*cos(6.283*(floor(r*7.)/7.+vec3(0.,.33,.67))); float lab=step(.3,fract(f.y*2.2))*step(.22,f.x)*step(f.x,.78); c=mix(mix(vec3(dot(c,vec3(.33))),c,.62),vec3(.92,.88,.78),lab*(.35+.5*step(.5,h21(floor(q)+3.)))); diffuseColor.rgb=mix(vec3(.07,.05,.04)+.1*step(f.y,.08)*mid,c*.27*(.7+.3*smoothstep(0.,.25,min(f.x,1.-f.x)*2.)),goods); glowing=(diffuseColor.rgb*.62+vec3(.012,.008,.004))*(vec3(1.,.74,.42)*uNight*1.2+vec3(.42,.40,.38)*(1.-uNight))*(.55+.45*f.y); }
+        // Rain darkens what lies open to the sky, and stands in puddles on the roads.
+        if(uWet>.01){ float up=smoothstep(.55,.9,g.y)*uWet; diffuseColor.rgb*=1.-up*(k==2?.12:k==7?.3:.34); if(k==1||k==9){ float pool=smoothstep(.52,.62,fbm(p*.23+5.))*up; vec3 e=normalize(cameraPosition-vW); float drop=(vn(p*11.+uTime*vec2(5.,-4.))-.5)*.22*uRain*fine, low=pow(1.-clamp(e.y+drop,0.,1.),3.); diffuseColor.rgb*=1.-.5*pool; glowing+=uSky*(.05+.7*low)*(.3*up+.7*pool); bumpy*=1.-pool; } }
         ` : `
         if(k==11||k==23){ glowing=diffuseColor.rgb*(k==11?.25+3.4*uNight:.12+3.2*uNight); }
         // Living things: fur, cloth with folds, skin and hair. bumpy is the height of the surface, in metres.

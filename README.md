@@ -16,6 +16,10 @@ Get to know the people of the village. Talk to them, bring them presents they li
 
 Save up to build a house by the sea in five stages, buy or rent vehicles, and put money into village businesses that pay you every morning. Look after your health, too.
 
+The weather changes by itself: sun, clouds, morning mist, showers and storms. The streets get wet, people open umbrellas, fish bite faster, and sometimes a rainbow follows. A full day and night takes 12 minutes.
+
+From 1 December to 6 January there is a Christmas tree on the beach, with Santa and his three-wheeler, 12 lost presents to find, cake, crackers, carols, and fireworks at 8 pm and midnight. To see it at another time, add `?season=xmas` or `?season=newyear` to the address, or `?season=off` to hide it.
+
 ## Controls
 
 | | Computer | Phone |

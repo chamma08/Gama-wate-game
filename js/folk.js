@@ -3,6 +3,8 @@ import { LINES, hasEdge } from './town.js';
 import { STOPS } from './traffic.js';
 import { LOTS } from './parking.js';
 import { person, pose, settle } from './models.js';
+import { shelter } from './sky.js';
+import { SEASON } from './calendar.js';
 import { random, pick } from './builder.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), hyp = Math.hypot, WHITE = '#e9e6dc';
@@ -18,7 +20,7 @@ export class Folk {
   // world: { town, hulls }. The people live around the player: whoever is left far behind turns up again further on.
   constructor(scene, world, traffic, camera, count) {
     this.world = world; this.town = world.town; this.traffic = traffic; this.camera = camera; this.rnd = random(41); this.road = traffic.walkers = []; this.map(); this.busy = 0;
-    this.list = Array.from({ length: count }, (_, i) => { const { look: l, size } = look(i, this.rnd), p = person(l); p.scale.setScalar(size); p.visible = false; scene.add(p); return { p, x: 999, z: 999, vx: 0, vz: 0, h: 0, face: 0, off: this.rnd() * 40, hop: 0, phase: this.rnd() * 6, talk: 0, pace: .95 + this.rnd() * .5 * (size < .9 ? 1.2 : 1), lane: (this.rnd() - .5) * .7, state: 'away', t: 0, circles: [0], r: .3, rests: 6 + this.rnd() * 14, chatted: 0, speed: 0 }; });
+    this.list = Array.from({ length: count }, (_, i) => { const { look: l, size } = look(i, this.rnd); if (SEASON && i % 4 === 1) { l.santa = true; delete l.cap; } const p = person(l); p.scale.setScalar(size); p.visible = false; scene.add(p); return { p, x: 999, z: 999, vx: 0, vz: 0, h: 0, face: 0, off: this.rnd() * 40, hop: 0, phase: this.rnd() * 6, talk: 0, pace: .95 + this.rnd() * .5 * (size < .9 ? 1.2 : 1), lane: (this.rnd() - .5) * .7, state: 'away', t: 0, circles: [0], r: .3, rests: 6 + this.rnd() * 14, chatted: 0, speed: 0 }; });
     for (const i of [3, 8]) if (this.list[i + 1]) this.list[i + 1].with = this.list[i]; // two pairs walk together
     this.first = true;
   }
@@ -51,8 +53,8 @@ export class Folk {
   onward(c) {
     const n = c.step > 0 ? c.e.b : c.e.a, N = this.nodes[n], ways = N.to.filter(e => e !== c.e), e = ways.length ? pick(ways, this.rnd) : c.e; c.step = e.a === n && !(e === c.e && c.step < 0) ? 1 : -1; if (e === c.e) c.step = e.a === n ? 1 : -1; c.e = e; c.k = c.step > 0 ? 1 : e.pts.length - 2;
   }
-  update(dt, t, body, { fast = false, say = null, night = 0, keep = null } = {}) {
-    const { town, traffic } = this, L = this.list; this.keep = keep; this.road.length = 0; const few = night > .6 ? Math.ceil(L.length * .55) : L.length;
+  update(dt, t, body, { fast = false, say = null, night = 0, keep = null, wet = 0 } = {}) {
+    const { town, traffic } = this, L = this.list; this.keep = keep; this.wet = wet; this.road.length = 0; const few = night > .6 ? Math.ceil(L.length * .55) : L.length;
     // A bus standing at its stop: whoever waits there gets on, and somebody else gets off.
     for (const v of traffic.cars) if (v.kind === 'bus') { if (v.dwell > 0 && !v.calling) { v.calling = true; const side = { x: v.x + v.fz * 1.55 + v.fx * 2.3, z: v.z - v.fx * 1.55 + v.fz * 2.3 }; let n = 0; for (const c of L) if (c.state === 'wait' && hyp(c.x - v.x, c.z - v.z) < 9 && n++ < 3) { c.state = 'board'; c.bus = v; } const out = L.find((c, i) => i < few && c.state === 'away' && !c.with); if (out && hyp(v.x - body.x, v.z - body.z) < 80) { const e = this.ends.reduce((a, e) => { const d = Math.min(...e.pts.map((p, i) => i ? this.off(p, e.pts[i - 1], side) : 99)); return !a || d < a.d ? { e, d } : a; }, null).e; Object.assign(out, { x: side.x, z: side.z, e, k: 1, step: 1, state: 'walk', t: 0, stuck: 0, y: null, h: v.h, face: v.h }); } } else if (!(v.dwell > 0)) v.calling = false; }
     L.forEach((c, i) => {
@@ -80,6 +82,7 @@ export class Folk {
       if (!near && !(Math.floor(t * 30 + c.off) % 2) && this.skip !== false && d > 60) return;
       const mode = c.hop > 0 ? 'cheer' : v > .22 ? 'walk' : c.says > t ? 'talk' : c.talk > 0 ? 'wave' : kind; mode === 'walk' ? pose(c.p, 'walk', c.phase, clamp((v - 1.5) / 3, -.25, 1)) : pose(c.p, mode, t + c.off); if (twist) c.p.userData.torso.rotation.y += twist; else if (mode === 'walk') c.p.userData.torso.rotation.y += Math.sin(t * .3 + c.off * 3) * .09;
       if (near) { if (mode !== c.kind) { c.kind = mode; c.mix = 0; } c.mix = Math.min(1, (c.mix ?? 1) + dt * 2.6); settle(c.p, c.mix < 1 || twist ? 1 - Math.exp(-(6 + 16 * c.mix) * dt) : 1); }
+      shelter(c.p, wet > .2 + (i * 7 % 10) * .02 && i % 6 !== 4 && c.hop <= 0 && c.state !== 'board', i);
     });
     this.first = false;
   }
@@ -96,7 +99,7 @@ export class Folk {
       if (c.t > c.rests) { c.state = 'rest'; c.t = 0; c.until = 2.5 + this.rnd() * 5; c.gaze = Math.atan2(fx, fz) + (this.rnd() < .5 ? 1 : -1) * (1.2 + this.rnd() * .6); return [0, 0]; }
       if (t > c.chatted) for (const o of L) if (o !== c && o.state === 'walk' && !o.crossing && t > o.chatted && !L.some(k => k.with === o || k.with === c) && hyp(o.x - c.x, o.z - c.z) < 2.2 && c.vx * o.vx + c.vz * o.vz < 0) { c.chatted = o.chatted = t + 45; if (this.rnd() < .6) { const until = 8 + this.rnd() * 10; Object.assign(c, { state: 'chat', pal: o, t: 0, until, lead: true, pair: c.off }); Object.assign(o, { state: 'chat', pal: c, t: 0, until: until + .4, lead: false, pair: c.off }); return [0, 0]; } } }
     if (c.speed < .15) { c.stuck = (c.stuck || 0) + dt; if (c.stuck > 2.5) { c.stuck = 0; c.step *= -1; c.k += c.step; c.k = clamp(c.k, 0, P.length - 1); } } else c.stuck = 0;
-    const sp = c.pace * (here === 0 ? 1.35 : 1); return [fx * sp, fz * sp];
+    const sp = c.pace * (here === 0 ? 1.35 : 1) * (this.wet > .35 && !c.p.userData.brolly?.visible && !L.some(o => o.with === c) ? 2.1 : 1); return [fx * sp, fz * sp];
   }
   partOf(c) { const o = c.pal; c.pal = null; if (c.state === 'chat') { c.state = 'walk'; c.t = 0; } if (o) { o.pal = null; if (o.state === 'chat') { o.state = 'walk'; o.t = 0; } } }
   push(c) {

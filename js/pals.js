@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Athlete } from './sport.js';
 import { liveFace } from './people.js';
 import { person, seatedLook, savour } from './models.js';
+import { shelter } from './sky.js';
 import { Builder, M, gloss } from './builder.js';
 import { LINES, BONDS, NAMES, voiceOf } from './script.js';
 import { PALS as P, FARM, FISHING, SAID, rupees } from './text.js';
@@ -35,7 +36,7 @@ export class Pals {
   tick(dt) {
     this.t += dt; const b = this.me.body, S = this.story, film = S.busy; for (const k in FRIENDS) { const [x, z, h] = this.spot(k), d = Math.hypot(x - b.x, z - b.z), want = d < 74 && this.open() && !film && !S.cast[k] && this.out(k); let a = this.here[k];
       if (want && !a) { a = this.here[k] = new Athlete(this.looks[k], this.scene); a.face_ = liveFace(a.p, gloss); a.key = k; a.next = Math.random() * 4; if (k === 'kavindu') strap(a.p); a.floor = this.town.height(x, z); a.put(x, z, h); a.p.scale.setScalar(k === 'achchi' ? .94 : 1); a.home = h; } if (!want && a) { a.face_.gone(); a.gone(); delete this.here[k]; continue; }
-      if (!a) continue; a.face = d < 9 ? Math.atan2(b.x - a.x, b.z - a.z) : a.home; if (d < 13 && d > 3.4 && this.t > (a.waved ?? 0) && bond(k).met) { a.waved = this.t + 14; a.rest = 'wave'; a.stop_ = this.t + 1.8; } if (a.rest === 'wave' && this.t > a.stop_) a.rest = 'idle'; if (this.talking === k) a.rest = a.until > this.t ? 'talk' : 'idle'; if (d < 45) { S.live_.call({ t: this.t }, a, dt); a.update(dt); } }
+      if (!a) continue; a.face = d < 9 ? Math.atan2(b.x - a.x, b.z - a.z) : a.home; if (d < 13 && d > 3.4 && this.t > (a.waved ?? 0) && bond(k).met) { a.waved = this.t + 14; a.rest = 'wave'; a.stop_ = this.t + 1.8; } if (a.rest === 'wave' && this.t > a.stop_) a.rest = 'idle'; if (this.talking === k) a.rest = a.until > this.t ? 'talk' : 'idle'; if (d < 45) { S.live_.call({ t: this.t }, a, dt); a.update(dt); shelter(a.p, S.wet > .3 && k !== 'mudalali' && a.rest !== 'wave' && this.talking !== k, k.length); } }
     for (const s of this.seats) { savour(s.p, 'tea', this.t % 22 + s.off); if (s.face) { const c = this.story.cast[s.k]; s.face.set(c?.mouth ?? 0, Math.sin(this.t * 1.1) > .985); } } if (this.queue.length && this.t > this.queue[0].at) this.queue.shift().run();
   }
   bond(k) { return bond(k); }
@@ -96,7 +97,7 @@ export class Pals {
     }).then(() => this.popup(id === 'love' ? P.together(NAMES[k]) : P.married(NAMES[k])));
   }
   async wedding(s, k) {
-    const X = -88, Z = 128.5, W = this.walker, own = W.look, gown = l => l.female ? { ...l, top: '#f6efe2', bottom: '#f6efe2', sash: '#f6efe2', skirt: true, stripe: undefined, cap: undefined, brim: undefined, glasses: undefined, style: 'bun', prop: 'bride' } : { ...l, top: '#f6efe2', bottom: '#f3e2b0', skirt: true, stripe: undefined, cap: undefined, brim: undefined, glasses: undefined };
+    const X = -88, Z = 128.5, W = this.walker, own = W.look, gown = l => l.female ? { ...l, top: '#f6efe2', bottom: '#f6efe2', sash: '#f6efe2', skirt: true, stripe: undefined, cap: undefined, santa: undefined, brim: undefined, glasses: undefined, style: 'bun', prop: 'bride' } : { ...l, top: '#f6efe2', bottom: '#f3e2b0', skirt: true, stripe: undefined, cap: undefined, santa: undefined, brim: undefined, glasses: undefined };
     await s.fade(true); s.dismissAll(); await s.card(P.wedDay, 1.8); this.setHour(17.3); W.dress(gown(own)); s.newLook(gown(own)); this.looks.bridal = gown(this.looks[k]); const stage = this.stage ??= poruwa(); stage.position.set(X, this.town.height(X, Z), Z); this.scene.add(stage); s.focus = { x: X, z: Z };
     const h = s.place('hero', X - .5, Z, Math.PI), a = s.place('bridal', X + .5, Z, Math.PI), lift = .42 + this.town.height(X, Z); for (const q of [h, a]) { q.floor = q.y = lift; } s.cast[k] = a; const row = ['siri', 'mudalali', 'achchi', 'bandu', 'chaminda', ...['nethmi', 'tharushi', 'ruwan', 'kavindu'].filter(n => n !== k)]; row.forEach((n, i) => { const o = i - (row.length - 1) / 2, q = s.place(n, X + o * 1.02 + (Math.abs(o) < .6 ? 1.7 * (o < 0 ? -1 : 1) : 0), Z - 3.5 - Math.abs(o) * -.18, 0); q.face = 0; });
     s.fade(false); await s.shot([X - 6.5, 2.6, Z - 8.4], [X, 1.4, Z - .5], { to: [X + 2.2, 2.2, Z - 7.4], fov: 46, time: 5 }); await s.talk(`${k}_vow`); for (const q of [h, a]) q.face = Math.PI; await s.talk('wedding', { to: 1 }); await s.talk('wedding', { from: 1 }); for (const n of row) { const q = s.person(n); q.face = 0; q.play('joy', { loop: true }); q.act.t = Math.random() * .3; } for (const q of [h, a]) q.play('joy', { loop: true }); sfx.cheer(1); s.sparks.start(X, Z + 30); this.setHour(18.9); this.hearts(X, 2.4, Z);
