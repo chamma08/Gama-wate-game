@@ -1,6 +1,6 @@
 // Best score, money, home, vehicles and everything else that belongs to the player, kept in this browser.
 const KEY = 'tuk-tuk-hustle-v1';
-export const save = { best: 0, bank: 500, shifts: 0, energy: 80, carrom: 0, omi: 0, cricket: 0, volley: 0, story: 0, muted: false, music: true, name: '', lang: 'si', health: 100, day: 1, hour: 7.5, seen: false, intro: false, at: null, house: 0, extra: [], own: [], rent: [], works: {}, jobs: [], runs: 0, respect: 0, track: '', goals: null, cars: {}, look: null, beds: [null, null, null, null, null, null, null, null], grown: 0, bag: {}, fish: {}, caught: 0, bonds: {}, partner: '', wed: false, season: null, up: { engine: 0, tyres: 0, seats: 0, horn: 0 } };
+export const save = { best: 0, bank: 500, shifts: 0, energy: 80, carrom: 0, omi: 0, cricket: 0, volley: 0, story: 0, muted: false, music: true, name: '', lang: 'si', health: 100, day: 1, hour: 7.5, seen: false, intro: false, at: null, house: 0, extra: [], own: [], rent: [], works: {}, jobs: [], runs: 0, respect: 0, track: '', goals: null, cars: {}, look: null, beds: [null, null, null, null, null, null, null, null], grown: 0, bag: {}, fish: {}, caught: 0, bonds: {}, partner: '', wed: false, season: null, mart: { day: 0, sent: 0, gave: 0 }, up: { engine: 0, tyres: 0, seats: 0, horn: 0 } };
 try {
   const s = JSON.parse(localStorage.getItem(KEY) || '{}'), num = (v, max = 1e9) => Number.isFinite(v) ? Math.max(0, Math.min(max, Math.floor(v))) : 0;
   save.best = num(s.best); if ('bank' in s) save.bank = num(s.bank); if ('energy' in s) save.energy = num(s.energy, 100); save.carrom = num(s.carrom); save.omi = num(s.omi); save.cricket = num(s.cricket); save.volley = num(s.volley); save.story = num(s.story, 99); save.shifts = num(s.shifts); save.muted = !!s.muted; save.music = s.music !== false;
@@ -11,6 +11,7 @@ try {
   if (Number.isFinite(s.grown)) save.grown = Math.max(0, s.grown); if (s.bag && typeof s.bag === 'object') for (const k in s.bag) { const b = s.bag[k]; if (Array.isArray(b) && num(b[0], 9999) > 0) save.bag[k] = [num(b[0], 9999), num(b[1])]; } if (s.fish && typeof s.fish === 'object') for (const k in s.fish) if (Number.isFinite(s.fish[k])) save.fish[k] = s.fish[k]; save.caught = num(s.caught);
   if (s.bonds && typeof s.bonds === 'object') for (const k in s.bonds) { const b = s.bonds[k]; if (b && typeof b === 'object') save.bonds[k] = { p: num(b.p, 100), talk: num(b.talk), gift: num(b.gift), out: num(b.out), n: num(b.n), met: !!b.met, thanked: !!b.thanked }; } save.partner = typeof s.partner === 'string' ? s.partner : ''; save.wed = !!s.wed && !!save.partner;
   if (s.season && Array.isArray(s.season.found)) save.season = { y: num(s.season.y, 9999), found: [...new Set(s.season.found.filter(n => Number.isInteger(n) && n >= 0 && n < 12))], day: num(s.season.day), cake: num(s.season.cake), prize: !!s.season.prize };
+  if (s.mart && typeof s.mart === 'object') for (const k in save.mart) save.mart[k] = num(s.mart[k]);
   if (s.look && typeof s.look === 'object') save.look = s.look;
   for (const k in save.up) save.up[k] = num(s.up?.[k], 3);
 } catch { /* storage unavailable: play without saving */ }

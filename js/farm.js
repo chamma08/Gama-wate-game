@@ -72,4 +72,6 @@ export class Farm {
 }
 // The bag the player carries home: how many of a thing, and what they are worth together.
 export function stash(k, n, v) { const b = save.bag[k] ??= [0, 0]; b[0] += n; b[1] += v; }
+// Everything that is worth money goes. What was bought as a present stays.
+export const empty = () => { for (const k in save.bag) if (save.bag[k][1] > 0 || k === 'shoe') delete save.bag[k]; };
 export const worth = () => Object.values(save.bag).reduce((a, [, v]) => a + v, 0);

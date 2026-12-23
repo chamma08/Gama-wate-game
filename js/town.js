@@ -13,6 +13,7 @@ import { paintLots, lotAt } from './parking.js';
 import { onPlot, SOLIDS } from './estate.js';
 import { Guests } from './guests.js';
 import { grounds, deck, JETTY } from './farm.js';
+import { room } from './shopfront.js';
 
 export const LINES = [-110, -66, -22, 22, 66, 110];
 export const ROAD = 5, WALK = 1.7;
@@ -73,7 +74,17 @@ const SIGNS = [
   ...MENU.map(m => [`${m.name}  ${m.cost}/-`, '#1f3b2c', '#f3ecd8']),
   ['P  වාහන නැවතුම', '#1d4f9e', '#ffffff'],
 ];
-const ROWS = 16, CHAMINDA = { skin: 1, top: '#2f7f86', bottom: '#4a3a2c', hair: '#151210' }, SIRI = { skin: 2, top: '#e9e2d0', bottom: '#4a5a3c', hair: '#a9a49a', moustache: true }, BANDU = { skin: 0, top: '#a8432c', bottom: '#2b3542', hair: '#151210', moustache: true };
+// Every shop front: what is sold there, and the boards over the doors. The first shop of a kind takes the first name.
+const LOTS = 18 + MENU.length, BOARDS = {
+  grocery: [10, ['රන් ස්ටෝර්ස්', '#2e7d5b', '#f5dc8a'], ['කුමාරි ස්ටෝර්ස්', '#a3241c', '#f6edd8']], bakery: [9, ['සුවඳ බේකර්ස්', '#7a3a16', '#ffd75e']], post: [8], garage: [17], tailor: [11, ['චන්දන ටේලර්ස්', '#12407a', '#f3ead6']],
+  rice: [12, ['අම්මගේ කෑම', '#2e7d5b', '#ffffff'], ['සිත්මිණි බත් කඩේ', '#e2ab22', '#1c1512']], phone: [13, ['සිග්නල් ෆෝන්', '#12407a', '#7fd3c6']], salon: [14, ['රූ සැලූන්', '#8a2f5c', '#f5e3ee'], ['සුරූපී සැලූන්', '#17697a', '#f5dc8a']], kottu: [15, ['රෑ කොත්තු', '#1c1c1f', '#f2b61b']],
+  pharmacy: [['සුව ෆාමසිය', '#f3f5f4', '#1e7a50'], ['ඔසු සල', '#1e7a50', '#ffffff']], hardware: [['ජය හාඩ්වෙයාර්', '#b34a16', '#ffffff'], ['වැඩබිම හාඩ්වෙයාර්', '#24262a', '#f2b61b']], veg: [['නැවුම් එළවළු', '#3f7d3a', '#f5dc8a'], ['පලතුරු කඩේ', '#d9671f', '#ffffff']], books: [['දැනුම පොත්හල', '#1f4585', '#ffffff'], ['අකුරු පොත්හල', '#7c1f3a', '#f6edd8']], gifts: [['තෑගි සහ මල්', '#9c2f58', '#ffe3ee'], ['සිහින තෑගි', '#5b2a68', '#ffd75e']],
+  shut: [['රේඩියෝ රිපෙයාර්', '#4a5a5c', '#f3ead6'], ['සපත්තු කඩේ', '#6a3a22', '#f5dc8a'], ['ඡායාරූප ශිල්පී', '#24262a', '#d9d5cc'], ['රන් භාණ්ඩ', '#7a1f2a', '#f0d27a'], ['බයිසිකල් කඩේ', '#2a5a8a', '#ffffff'], ['විදුලි උපකරණ', '#5a5f2a', '#f6edd8'], ['පාට කඩේ', '#8a4a1e', '#ffffff'], ['ඔරලෝසු කඩේ', '#2f4a4f', '#f0d27a']],
+};
+for (const l of Object.values(BOARDS)) l.forEach((n, i) => { if (Array.isArray(n)) l[i] = SIGNS.push(n) - 1; });
+// Row by row, in the order in which the town is built.
+const ROW = ['phone rice post grocery salon', 'shut kottu shut gifts shut', 'pharmacy bakery veg tailor shut', 'shut hardware rice shut books', 'grocery salon bakery kottu tailor', 'shut pharmacy shut veg shut', 'rice phone garage salon grocery', 'shut books hardware shut shut', 'shut gifts shut shut shut'].map(r => r.split(' '));
+const ROWS = Math.ceil(SIGNS.length / 2 / 4) * 4, CHAMINDA = { skin: 1, top: '#2f7f86', bottom: '#4a3a2c', hair: '#151210' }, SIRI = { skin: 2, top: '#e9e2d0', bottom: '#4a5a3c', hair: '#a9a49a', moustache: true }, BANDU = { skin: 0, top: '#a8432c', bottom: '#2b3542', hair: '#151210', moustache: true };
 
 function signMaterial() {
   const c = document.createElement('canvas'); c.width = 1024; c.height = ROWS * 128;
@@ -139,7 +150,7 @@ export function buildTown(scene) {
     holes.push({ x, z });
     g.cyl(x, 0, z, .95, .018, '#8c7a62', { seg: 9, shade: 0 }).cyl(x, 0, z, .72, .024, '#3a3231', { seg: 9, shade: 0 });
   }
-  paintLots(g, sign, post, SIGNS.length - 1);
+  paintLots(g, sign, post, LOTS);
   scene.add(still(g.mesh({ cast: false })));
 
   // Blocks
@@ -167,33 +178,36 @@ export function buildTown(scene) {
     for (let k = 0; k < 10; k++) b.blob(cx + pick([-14.3, 14.3, -1, 1], rnd), .4, cz + R(-13, 13), R(.5, .9), R(.45, .8), R(.5, .9), pick([...LEAF, '#e0527a', '#f59a2c'], rnd));
     add(b);
   }
-  let shopSign = 10;
-  function shopRow(b, cx, cz, turn, firstSign) {
+  const fronts = [], used = {}, windowed = { m: M.plain };
+  function shopRow(b, cx, cz, turn) {
+    const row = ROW[fronts.length / 5], g = Object.assign(new Builder(M.room), { low: true }), sn = Math.sin(turn), cs = Math.cos(turn), first = fronts.length;
     b.at(cx, .16, cz, turn, () => {
       let x = -15;
       for (let k = 0; k < 5; k++) {
         const w = 6, tall = rnd() < .5, h = tall ? R(6.4, 7.4) : R(3.9, 4.6), c = pick(WALLS, rnd), m = x + w / 2, aw = pick(['#d8281c', '#17798a', '#2f7d55', '#f59a2c', '#7a2d8c'], rnd);
-        b.box(m, 0, 0, w - .06, h, 8, c).box(m, h, 0, w + .1, .25, 8.2, '#efe2c4');
-        b.box(m, 0, 4, w - 1.2, 2.5, .08, '#33272b').box(m - 1.2, 0, 4.12, 1.5, .8, .5, '#9a6238').box(m + 1.1, 0, 4.12, 1.4, .6, .5, '#b9854a');
-        for (let q = 0; q < 6; q++) b.blob(m - 1.7 + (q % 3) * .5 + (q > 2 ? 2.4 : 0), q > 2 ? .68 : .9, 4.15, .2, .2, .2, pick(['#f59a2c', '#d8281c', '#76ad48', '#ffd75e'], rnd), { detail: 0 });
-        for (let s = 0; s < 6; s++) b.box(m - w / 2 + .5 + s, 2.62, 4.7, 1, .07, 1.5, s % 2 ? '#fff6e0' : aw, { rx: .28 });
+        const type = row[k], shut = type === 'shut', n = used[type] ??= 0, names = BOARDS[type]; used[type]++; b.box(m, h, 0, w + .1, .25, 8.2, '#efe2c4');
+        // A room open to the street, 3 m deep, with the rest of the house behind and above it. Some shops never open.
+        if (shut) b.box(m, 0, 0, w - .06, h, 7.8, c); else { b.box(m, 0, -1.5, w - .06, h, 5, c).box(m, 2.55, 2.5, w - .06, h - 2.55, 3, c); for (const s of [-1, 1]) b.box(m + s * (w / 2 - .14), 0, 2.5, .22, 2.55, 3, c); g.at(cx + m * cs, .16, cz - m * sn, turn, () => room(g, type, w)); }
+        b.box(m, 0, 4.06, w - .5, .07, .3, '#a49a8e').box(m, 2.44, 4.04, w - .44, .26, .16, '#7f8a90', windowed); for (const s of [-1, 1]) b.box(m + s * (w / 2 - .22), 0, 4.02, .07, 2.5, .08, '#7f8a90', windowed); for (let q = 0; q < 6; q++) rnd();
+        for (let s = 0; s < 6; s++) b.box(m - w / 2 + .5 + s, 2.62, 4.7, 1, .05, 1.5, s % 2 ? '#f6efe0' : aw, { rx: .28, m: M.plain }).box(m - w / 2 + .5 + s, 2.24, 5.41, 1, .2, .03, s % 2 ? '#f6efe0' : aw, windowed); for (const s of [-1, 1]) b.rod([m + s * (w / 2 - .2), 2.02, 4.02], [m + s * (w / 2 - .2), 2.4, 5.36], .018, '#7f8a90', windowed);
         if (tall) { window3(b, m - 1.4, 4.5, 4); window3(b, m + 1.4, 4.5, 4); }
-        const id = firstSign != null && k === 2 ? firstSign : 10 + (shopSign++ % 6), at = new THREE.Vector3(m, 3.22 + .16, 4.12).applyAxisAngle(new THREE.Vector3(0, 1, 0), turn);
-        sign(id, cx + at.x, at.y, cz + at.z, 4.4, turn);
+        const id = names[n % names.length], at = new THREE.Vector3(m, 3.22 + .16, 4.12).applyAxisAngle(new THREE.Vector3(0, 1, 0), turn);
+        sign(id, cx + at.x, at.y, cz + at.z, 4.4, turn); fronts.push({ type, i: fronts.length, name: SIGNS[id][0], cx: cx + m * cs, cz: cz - m * sn, turn, sn, cs, x: cx + m * cs + 5 * sn, z: cz - m * sn + 5 * cs, shut });
         x += w;
       }
     });
+    const inside = still(g.mesh({ cast: false })); scene.add(inside); for (let k = first; k < fronts.length; k++) fronts[k].inside = inside;
     solid(cx, cz, 30, 8);
   }
-  function shops(i, j, first, back = true) {
+  function shops(i, j) {
     const cx = mid(i), cz = mid(j), b = new Builder();
-    plate(b, cx, cz, 34, 34, '#c9ab7c'); shopRow(b, cx, cz + 9, 0, first); if (back) shopRow(b, cx, cz - 9, Math.PI);
+    plate(b, cx, cz, 34, 34, '#c9ab7c'); shopRow(b, cx, cz + 9, 0); shopRow(b, cx, cz - 9, Math.PI);
     palm(cx - 6, cz); tree(cx + 6, cz); for (let k = 0; k < 6; k++) b.box(cx + R(-13, 13), .16, cz + R(-3, 3), 1, R(.6, 1), 1, pick(['#b9854a', '#17798a', '#d8281c'], rnd));
     add(b);
   }
 
   houses(1, 0); houses(3, 0); houses(4, 1); houses(1, 2); houses(0, 3); houses(4, 3); houses(1, 4); houses(3, 4);
-  shops(2, 0, 8); shops(2, 1); shops(0, 2, 9); shops(2, 3, 17);
+  shops(2, 0); shops(2, 1); shops(0, 2); shops(2, 3);
   spots.push({ kind: 'garage', x: 0, z: 59.6, r: 2.4 });
 
   // Temple
@@ -382,7 +396,7 @@ export function buildTown(scene) {
 
   for (const [parts, list] of [[palmModel(), palms], [treeModel(), trees]]) for (const [g, m] of parts) scatter(scene, g, m, list);
   scatter(scene, ...riceModel(), rice, false);
-  signMesh(scene, signs);
+  const boardsLit = signMesh(scene, signs);
   { const areas = new Map(); for (const o of still2) { const k = `${Math.floor(o.position.x / 60)},${Math.floor(o.position.z / 60)}`; if (!areas.has(k)) areas.set(k, new THREE.Group()); areas.get(k).add(o); } for (const box of areas.values()) scene.add(still(bake(box))); }
 
   // Pools of light under the street lamps
@@ -417,13 +431,14 @@ export function buildTown(scene) {
   const small = matchMedia('(pointer: coarse)').matches, turf = new Turf(scene, lawn, small ? { count: 1700, reach: 14 } : {});
 
   return {
-    turf, boxes, plot, shades, posts, holes, crowd: [], water, lake, spots, boards, near, bounds: { x0: -248, x1: 248, z0: -117.6, z1: 137.5, jetty: JETTY },
+    turf, boxes, plot, shades, posts, holes, crowd: [], water, lake, spots, boards, fronts, near, bounds: { x0: -248, x1: 248, z0: -117.6, z1: 137.5, jetty: JETTY },
     // Road surface under a point: 0 road, 1 pavement, 2 off-road
     surface(x, z) { let kind = lotAt(x, z) ? 1 : 2; for (const e of EDGES) { const d = toEdge(e, x, z).d; if (d < e.half) return 0; if (d < ROAD + WALK && e.half === ROAD) kind = 1; } return kind; },
     height(x, z, s) { if (z > JETTY.z0 && z < JETTY.z1 + .4 && Math.abs(x - JETTY.x) < JETTY.w + .15) return deck(z); const u = s ?? this.surface(x, z); return u === 0 ? 0 : u === 1 ? lotAt(x, z)?.y ?? .14 : Math.abs(x) < 104 && Math.abs(z) < 104 ? .17 : Math.abs(x - WADIYA.x) < 6.5 && Math.abs(z - WADIYA.z) < 4.3 ? .1 : z > 131 ? -.04 - (z - 131) * .05 : -.04; },
     // Hold the train at a place on the line, or let it run again with null.
     rail(x) { loco.hold(x); }, train: loco,
-    setNight(n) { if (pour) { pour(this); pour = null; } boards.sea.glow(n); pools.material.opacity = n * .62; pools.visible = n > .02; },
+    setNight(n) { boardsLit.emissiveIntensity = n * .42; // the boards are lit in the evening
+      if (pour) { pour(this); pour = null; } boards.sea.glow(n); pools.material.opacity = n * .62; pools.visible = n > .02; },
     // The same people never appear twice: whoever is acting in the story leaves their seat at the tables and behind the counter.
     double(who) { const { sea, seaCards, keeper, guests } = boards; keeper.visible = !who.has('mudalali'); if (!sea.busy) sea.guest.visible = !who.has('chaminda'); if (!seaCards.busy) seaCards.others.visible = guests.regulars && !who.has('siri') && !who.has('bandu'); if (guests.cards) guests.cards.visible = !seaCards.busy; },
     update(dt, t, body) {
@@ -490,7 +505,7 @@ function signMesh(scene, signs) {
     for (const i of [0, 1, 2, 0, 2, 3]) { const c = new THREE.Vector3(q[i][0], q[i][1], .06).applyAxisAngle(up, s.turn); p.push(c.x + s.x, c.y + s.y, c.z + s.z); uv.push(q[i][2], q[i][3]); n.push(Math.sin(s.turn), 0, Math.cos(s.turn)); }
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3));
-  scene.add(new THREE.Mesh(g, signMaterial()));
+  const m = signMaterial(); m.emissiveMap = m.map; m.emissive.set('#ffe2b8'); m.emissiveIntensity = 0; scene.add(new THREE.Mesh(g, m)); return m;
 }
 function sea() {
   const m = new THREE.ShaderMaterial({

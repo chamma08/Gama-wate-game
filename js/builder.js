@@ -4,7 +4,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Surface kinds, read by the shaders below.
-export const M = { plain: 0, tar: 1, grass: 2, tile: 3, plaster: 4, window: 5, wood: 6, sand: 7, leaf: 8, slab: 9, thatch: 10, lamp: 11, shelf: 12, tin: 13, matte: 20, chrome: 21, glass: 22, light: 23, fur: 24, cloth: 25, skin: 26, hair: 27, hide: 28, paint: 30, rusty: 31 };
+export const M = { plain: 0, tar: 1, grass: 2, tile: 3, plaster: 4, window: 5, wood: 6, sand: 7, leaf: 8, slab: 9, thatch: 10, lamp: 11, shelf: 12, tin: 13, matte: 20, chrome: 21, glass: 22, light: 23, fur: 24, cloth: 25, skin: 26, hair: 27, hide: 28, paint: 30, rusty: 31, room: 14 };
 const kinds = {
   tar: '#5d5a5c #504d50 #3a3231', grass: '#79a84a #8db851 #9dbb58 #84b04e #7fb547 #8fbf5a #a8bf62 #bcc98f #7f9a45', tile: '#b4502f #a3442b #c0623a #93402c',
   plaster: '#f6d9a0 #f2b5a0 #a8d8cf #fbf0d6 #f7c65b #9cc3dd #e98d72 #cfe0a4 #e9b9cf #fffaf0 #f7f7f0 #fff1dc #fbe3e6 #fffdf7 #efe2c4', window: '#2d4a55 #2d5a66',
@@ -54,8 +54,9 @@ function dress(mat, world) {
         else if(k==13){ float c=side.x*6.2832*5.2, sheet=step(.965,fract(side.x*.82)), old=smoothstep(.5,.78,fbm(side*vec2(1.3,.5)+4.)+.12*vn(vec2(side.x*9.,side.y*.8))); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.33))),.3)*(.8+.3*fbm(side*.6)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.23,.115,.06)*(.7+.6*vn(side*7.)),old*.75); diffuseColor.rgb*=mix(1.,.8+.2*sin(c),mid)*(1.-.35*sheet*mid); bumpy=mid*sin(c)*.011; }
         else if(k==11){ glowing=vec3(1.,.74,.36)*(.25+3.4*uNight); }
         else if(k==12){ vec2 q=vec2(side.x*3.2,vW.y*2.1), f=fract(q); float r=h21(floor(q)), goods=step(.1,f.y)*step(f.y,.4+.45*r)*step(.07,f.x)*step(f.x,.93)*mid; vec3 c=.5+.5*cos(6.283*(floor(r*7.)/7.+vec3(0.,.33,.67))); float lab=step(.3,fract(f.y*2.2))*step(.22,f.x)*step(f.x,.78); c=mix(mix(vec3(dot(c,vec3(.33))),c,.62),vec3(.92,.88,.78),lab*(.35+.5*step(.5,h21(floor(q)+3.)))); diffuseColor.rgb=mix(vec3(.07,.05,.04)+.1*step(f.y,.08)*mid,c*.27*(.7+.3*smoothstep(0.,.25,min(f.x,1.-f.x)*2.)),goods); glowing=(diffuseColor.rgb*.62+vec3(.012,.008,.004))*(vec3(1.,.74,.42)*uNight*1.2+vec3(.42,.40,.38)*(1.-uNight))*(.55+.45*f.y); }
+        else if(k==14){ glowing=diffuseColor.rgb*(vec3(.17,.165,.155)*(1.-uNight)+vec3(1.,.82,.56)*uNight*.4); } // inside a shop, under its own lamp
         // Rain darkens what lies open to the sky, and stands in puddles on the roads.
-        if(uWet>.01){ float up=smoothstep(.55,.9,g.y)*uWet; diffuseColor.rgb*=1.-up*(k==2?.12:k==7?.3:.34); if(k==1||k==9){ float pool=smoothstep(.52,.62,fbm(p*.23+5.))*up; vec3 e=normalize(cameraPosition-vW); float drop=(vn(p*11.+uTime*vec2(5.,-4.))-.5)*.22*uRain*fine, low=pow(1.-clamp(e.y+drop,0.,1.),3.); diffuseColor.rgb*=1.-.5*pool; glowing+=uSky*(.05+.7*low)*(.3*up+.7*pool); bumpy*=1.-pool; } }
+        if(uWet>.01&&k!=14){ float up=smoothstep(.55,.9,g.y)*uWet; diffuseColor.rgb*=1.-up*(k==2?.12:k==7?.3:.34); if(k==1||k==9){ float pool=smoothstep(.52,.62,fbm(p*.23+5.))*up; vec3 e=normalize(cameraPosition-vW); float drop=(vn(p*11.+uTime*vec2(5.,-4.))-.5)*.22*uRain*fine, low=pow(1.-clamp(e.y+drop,0.,1.),3.); diffuseColor.rgb*=1.-.5*pool; glowing+=uSky*(.05+.7*low)*(.3*up+.7*pool); bumpy*=1.-pool; } }
         ` : `
         if(k==11||k==23){ glowing=diffuseColor.rgb*(k==11?.25+3.4*uNight:.12+3.2*uNight); }
         // Old paint: chalky, scratched, eaten by rust from below and dusty at the foot.

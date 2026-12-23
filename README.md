@@ -20,6 +20,8 @@ The weather changes by itself: sun, clouds, morning mist, showers and storms. Th
 
 From 1 December to 6 January there is a Christmas tree on the beach, with Santa and his three-wheeler, 12 lost presents to find, cake, crackers, carols, and fireworks at 8 pm and midnight. To see it at another time, add `?season=xmas` or `?season=newyear` to the address, or `?season=off` to hide it.
 
+The village has 29 open shops of 14 kinds. Walk up to a counter to buy food, medicine or presents, get a haircut, try on clothes, sell the harvest, carry parcels for the post office, or work behind the counter. Shutters come down at night. Each kind of shop is drawn in `js/shopfront.js`, and what can be done there is in `js/shops.js`.
+
 ## Controls
 
 | | Computer | Phone |

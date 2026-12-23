@@ -10,7 +10,7 @@ import { PALS as P, FARM, FISHING, SAID, rupees } from './text.js';
 import { tell } from './talk.js';
 import { say, lasts, ready } from './voice.js';
 import { save, store } from './save.js';
-import { worth, JETTY } from './farm.js';
+import { worth, empty, JETTY } from './farm.js';
 import { WADIYA } from './town.js';
 import { DOOR } from './estate.js';
 import { sfx } from './audio.js';
@@ -19,7 +19,7 @@ const E = Math.PI / 2, WOMEN = new Set(['nethmi', 'tharushi', 'achchi']), $ = id
 // Where they stand, which way they look and what they like best. dear: a grown-up who may fall in love.
 export const FRIENDS = {
   nethmi: { at: [59.8, 13.2, .1], likes: ['flowers'], dear: true }, tharushi: { at: [62, 103.7, .15], likes: ['bracelet'], dear: true }, ruwan: { at: [31.3, 124.6, -.7], likes: ['okra', 'chilli', 'tomato', 'brinjal', 'pumpkin'], dear: true }, kavindu: { at: [-25, 120.4, Math.PI - .3], likes: ['book'], dear: true },
-  siri: { at: [4.4, 15.7, .1], likes: ['sweets'], gives: 1000 }, bandu: { at: [-77.6, 101.9, .2], likes: ['pumpkin', 'tomato'], gives: 1200 }, achchi: { at: [-43.6, 57.9, .2], likes: ['flowers', 'parawa', 'thora'], gives: 0 }, chaminda: { at: [26.4, 118.2, Math.PI], likes: ['balaya', 'sweets'], gives: 1500 }, mudalali: { at: [WADIYA.x - .2, WADIYA.z - 6.6, Math.PI], likes: ['okra', 'brinjal', 'salaya'], gives: 1000 },
+  siri: { at: [4.4, 15.7, .1], likes: ['sweets', 'cloth'], gives: 1000 }, bandu: { at: [-77.6, 101.9, .2], likes: ['pumpkin', 'tomato'], gives: 1200 }, achchi: { at: [-43.6, 57.9, .2], likes: ['flowers', 'cloth', 'parawa', 'thora'], gives: 0 }, chaminda: { at: [26.4, 118.2, Math.PI], likes: ['balaya', 'sweets'], gives: 1500 }, mudalali: { at: [WADIYA.x - .2, WADIYA.z - 6.6, Math.PI], likes: ['okra', 'brinjal', 'salaya'], gives: 1000 },
 };
 export const GIFTS = { flowers: 120, sweets: 150, book: 250, bracelet: 700 }, NEED = { out: 40, love: 65, wed: 100 }, RING = 5000;
 export const bond = k => save.bonds[k] ??= { p: 0, talk: 0, gift: 0, out: 0, n: 0, met: false, thanked: false };
@@ -57,7 +57,7 @@ export class Pals {
     if (F.dear) { l.push(['out', b.out === day ? P.wentToday : P.out, b.out === day]); if (!love && !save.partner && b.p >= NEED.love) l.push(['love', P.love]); if (love && !save.wed && b.p >= NEED.wed) l.push(['wed', P.wed(rupees(RING)), save.bank < RING]); if (love && !save.wed) l.push(['apart', P.apart]); }
     l.push(['bye', P.bye]); return l;
   }
-  thing(q) { return FARM.crops[q] ?? FISHING.names[q] ?? q; }
+  thing(q) { return FARM.crops[q] ?? FISHING.names[q] ?? P.gifts[q] ?? q; }
   offer(k) { return Math.round(worth() * (1 + bond(k).p / 100 * .25) / 5) * 5; } // a good friend pays a little more
   warm(k, n) { const b = bond(k), was = Math.floor(b.p / 20); b.p = Math.min(100, b.p + n); if (Math.floor(b.p / 20) > was) { const a = this.here[k]; if (a) this.hearts(a.x, a.y + 1.9, a.z); sfx.pay(); this.popup(P.closer(NAMES[k], hearts(k))); } store(); }
   // What comes of an answer. Returns 'bye' when the talk is over.
@@ -65,7 +65,7 @@ export class Pals {
     const k = a.key, b = bond(k), B = BONDS[k], F = FRIENDS[k], day = save.day; if (id === 'back') { this.sub = ''; return; } if (id === 'gift' || id === 'out' && b.p >= NEED.out) { this.sub = id; return; }
     if (id === 'chat') { const l = [B.t1, B.t2, B.t3].filter(Boolean); this.speak(k, l[b.n++ % l.length]); if (b.talk !== day) { b.talk = day; this.warm(k, 6); } if (F.gives != null && b.p >= 40 && !b.thanked) this.reward(k); store(); return; }
     if (id.startsWith('buy:') || id.startsWith('bag:')) { const g = id.slice(4); if (id[1] === 'u') { if (save.bank < GIFTS[g]) return; save.bank -= GIFTS[g]; } else { const s = save.bag[g]; if (!s) return; const v = s[1] / s[0]; s[0]--; s[1] = Math.round(s[1] - v); if (s[0] < 1) delete save.bag[g]; } b.gift = day; this.sub = ''; const loved = F.likes.includes(g); this.speak(k, loved && B.love ? B.love : B.thanks); this.given = this.t + 1.4; this.warm(k, loved ? 18 : 9); if (loved) this.hearts(a.x, a.y + 1.9, a.z); if (F.gives != null && b.p >= 40 && !b.thanked) this.reward(k); return 'give'; }
-    if (id === 'sell') { const v = this.offer(k); save.bag = {}; save.bank += v; store(); sfx.pay(); this.popup(`+${rupees(v)}\n${SAID.sold}`); this.speak(k, B.thanks); return; }
+    if (id === 'sell') { const v = this.offer(k); empty(); save.bank += v; store(); sfx.pay(); this.popup(`+${rupees(v)}\n${SAID.sold}`); this.speak(k, B.thanks); return; }
     if (id === 'out') { this.speak(k, B.early); return; }
     if (['tea', 'beach', 'sunset'].includes(id)) { const w = this.speak('hero', BONDS.hero[id]); this.later(w, () => { const u = this.speak(k, B.yes); this.later(u, () => { b.out = day; if (id === 'tea') save.bank -= 200; store(); this.part(); this.outing(k, id); }); }); return 'wait'; }
     if (id === 'love' || id === 'wed') { this.part(); this.promise(k, id); return 'wait'; }

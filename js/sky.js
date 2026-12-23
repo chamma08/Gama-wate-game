@@ -14,7 +14,10 @@ export class Weather {
   constructor() { this.kind = 'sun'; this.left = 70 + Math.random() * 40; this.cloud = this.mist = this.damp = this.bow = 0; this.given = 0; this.calm = true; this.news = ''; }
   get raining() { return this.kind === 'shower' || this.kind === 'storm'; }
   set(kind, left) { const [a, b] = TIME[kind], was = this.raining; this.kind = kind; this.left = left ?? a + Math.random() * (b - a); this.news = this.raining && !was || kind === 'mist' ? kind : was && !this.raining ? 'dry' : ''; }
+  // What the newspaper says will come next, and so it does.
+  forecast(hour) { if (!this.next) { const w = new Weather(); w.kind = this.kind; w.change(hour); this.next = w.kind; } return this.next; }
   change(hour) {
+    if (this.next) { const k = this.next; this.next = ''; return this.set(k); }
     if (hour > 4 && hour < 7.4 && this.kind !== 'mist' && Math.random() < .45) return this.set('mist'); let r = Math.random(); for (const [k, p] of Object.entries(NEXT[this.kind])) if ((r -= p) <= 0) return this.set(k); this.set('sun');
   }
   // free: the player is out in the open village. at once: no slow change, for the title and the games.
