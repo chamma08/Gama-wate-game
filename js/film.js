@@ -21,7 +21,7 @@ export class Film {
   constructor(renderer, { samples = 4, rich = true } = {}) {
     Object.assign(this, { renderer, rich, on: true }); renderer.info.autoReset = false; onFilm.value = 1;
     this.scene = target(4, 4, THREE.HalfFloatType, { depthBuffer: true, samples }); if (rich) this.scene.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType);
-    this.mips = Array.from({ length: 5 }, () => target(4, 4)); this.ups = Array.from({ length: 4 }, () => target(4, 4)); this.shade = target(4, 4, THREE.UnsignedByteType); this.soft = target(4, 4, THREE.UnsignedByteType); this.rays = target(4, 4);
+    this.mips = Array.from({ length: 5 }, () => target(4, 4)); this.ups = Array.from({ length: 4 }, () => target(4, 4)); this.shade = target(4, 4, THREE.UnsignedByteType); this.soft = target(4, 4, THREE.UnsignedByteType); this.rays = target(4, 4); this.far = [target(4, 4), target(4, 4), target(4, 4)];
     const px = () => new THREE.Vector2(), T = null;
     // Averaging bright pixels by their brightness stops small sparkles from flickering.
     this.bright = pass(`uniform sampler2D t; uniform vec2 px; uniform float cut; vec3 g(vec2 o){ vec3 c=min(texture2D(t,u+o*px).rgb,vec3(24.)); float l=max(c.r,max(c.g,c.b)); return c*smoothstep(cut,cut*2.2,l)/(1.+l*.35); }
@@ -42,44 +42,48 @@ export class Film {
       this.smooth = pass(`uniform sampler2D t; uniform vec2 px; void main(){ float s=0.; for(int x=0;x<4;x++) for(int y=0;y<4;y++) s+=texture2D(t,u+(vec2(x,y)-1.5)*px).r; gl_FragColor=vec4(vec3(s/16.),1.); }`, { t: T, px: px() });
       this.beams = pass(`uniform sampler2D t; uniform vec2 sun; uniform float amount; void main(){ vec3 c=vec3(0.); vec2 d=(sun-u)*.055, q=u+d*fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584)))); float w=1.; for(int i=0;i<18;i++){ c+=min(texture2D(t,q).rgb,vec3(3.))*w; w*=.92; q+=d; } gl_FragColor=vec4(c*amount/9.,1.); }`, { t: T, sun: px(), amount: 0 });
     }
-    this.print = pass(`uniform sampler2D t, glow, shade, rays; uniform vec2 size; uniform float bloom, dusk, night, tick;
+    this.print = pass(`uniform sampler2D t, glow, shade, rays, away, depth; uniform mat4 inv; uniform vec2 size; uniform vec3 focus; uniform float bloom, dusk, night, tick;
       vec3 film(vec3 c){ c=${glsl(IN)}*(c*${GAIN.toFixed(5)}); c=(c*(c+.0245786)-.000090537)/(c*(.983729*c+.432951)+.238081); return clamp(${glsl(OUT)}*c,0.,1.); }
       void main(){ vec3 c=texture2D(t,u).rgb;
         #ifdef RICH
-          float a=texture2D(shade,u).r, l=dot(c,vec3(.3,.6,.1)); c*=mix(vec3(a),vec3(1.),smoothstep(.8,3.,l)); c+=texture2D(rays,u).rgb;
+          float a=mix(1.,texture2D(shade,u).r,focus.z);
+          if(focus.y>0.){ vec4 p=inv*vec4(u*2.-1.,texture2D(depth,u).r*2.-1.,1.); float k=smoothstep(focus.x,focus.x*2.3,-p.z/p.w)*focus.y; c=mix(c,texture2D(away,u).rgb,k); a=mix(a,1.,k); }
+          float l=dot(c,vec3(.3,.6,.1)); c*=mix(vec3(a),vec3(1.),smoothstep(.8,3.,l)); c+=texture2D(rays,u).rgb;
         #endif
         c+=texture2D(glow,u).rgb*bloom; c=film(c); float l1=dot(c,vec3(.2126,.7152,.0722));
-        c=mix(vec3(l1),c,1.13-.05*dusk); c=mix(c,c*c*(3.-2.*c),.16);                                          // richer colour, a little more contrast
+        c=mix(vec3(l1),c,1.15-.06*dusk); c=mix(c,c*c*(3.-2.*c),.16);                                          // richer colour, a little more contrast
         c+=(1.-l1)*(1.-l1)*mix(vec3(.004,.010,.016),mix(vec3(.030,.006,.034),vec3(.004,.010,.030),night),max(dusk,night)); // shadows lean blue by day, magenta at dusk
         c*=mix(vec3(1.02,1.,.965),vec3(1.045,.985,.955),dusk*l1*.6);
         vec2 q=(u-.5)*vec2(1.,.86); c*=1.-smoothstep(.12,.62,dot(q,q)*1.6)*.42;
         c=mix(c*12.92,1.055*pow(max(c,vec3(.0031308)),vec3(1./2.4))-.055,step(.0031308,c));
-        gl_FragColor=vec4(c+(fract(52.9829189*fract(dot(gl_FragCoord.xy+tick,vec2(.06711056,.00583715))))-.5)/255.,1.); }`, { t: T, glow: T, shade: T, rays: T, size: px(), bloom: .5, dusk: 0, night: 0, tick: 0 }, rich ? { RICH: 1 } : {});
+        gl_FragColor=vec4(c+(fract(52.9829189*fract(dot(gl_FragCoord.xy+tick,vec2(.06711056,.00583715))))-.5)/255.,1.); }`, { t: T, glow: T, shade: T, rays: T, size: px(), bloom: .5, dusk: 0, night: 0, tick: 0, away: T, depth: rich ? this.scene.depthTexture : T, inv: new THREE.Matrix4(), focus: new THREE.Vector3(5, 0, 1) }, rich ? { RICH: 1 } : {});
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); this.quad = new THREE.Mesh(g, this.down); this.quad.frustumCulled = false; this.flat = new THREE.Scene(); this.flat.add(this.quad); this.eye = new THREE.Camera(); this.sun = new THREE.Vector3();
   }
   size(w, h) {
     this.scene.setSize(w, h); let a = w, b = h; this.mips.forEach((m, i) => { a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); m.setSize(a, b); this.ups[i]?.setSize(a, b); });
-    const x = Math.max(2, w >> 1), y = Math.max(2, h >> 1); if (this.rich) { this.shade.setSize(x, y); this.soft.setSize(x, y); this.rays.setSize(Math.max(2, w >> 2), Math.max(2, h >> 2)); }
+    const x = Math.max(2, w >> 1), y = Math.max(2, h >> 1); if (this.rich) { this.shade.setSize(x, y); this.soft.setSize(x, y); this.rays.setSize(Math.max(2, w >> 2), Math.max(2, h >> 2)); this.far.forEach((f, i) => f.setSize(Math.max(2, w >> (i ? 3 : 2)), Math.max(2, h >> (i ? 3 : 2)))); }
   }
   run(m, to, set) { for (const k in set) { const v = m.uniforms[k]; if (v.value?.isVector2) v.value.set(set[k].width ?? set[k].x, set[k].height ?? set[k].y); else v.value = set[k]; } this.quad.material = m; this.renderer.setRenderTarget(to); this.renderer.render(this.flat, this.eye); }
   texel(rt) { return { x: 1 / rt.width, y: 1 / rt.height }; }
   // sunDir points at the sun. dusk and night: 0 to 1.
-  render(scene, camera, { sunDir, dusk, night, now }) {
+  // focus: how far away things start to blur, or 0. twin: a second camera, for the right half of the picture.
+  render(scene, camera, { sunDir, dusk, night, now, focus = 0, twin = null }) {
     const r = this.renderer; r.info.reset(); if (!this.on) { r.setRenderTarget(null); r.render(scene, camera); return; }
-    const { mips, ups } = this, src = this.scene.texture; r.setRenderTarget(this.scene); r.render(scene, camera);
-    const auto = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false;
+    const { mips, ups } = this, src = this.scene.texture; const auto = r.shadowMap.autoUpdate, S = this.scene, half = (x, w, on) => { S.viewport.set(x, 0, w, S.height); S.scissor.set(x, 0, w, S.height); S.scissorTest = on; r.setRenderTarget(S); }; if (twin) { const h = S.width >> 1; half(0, h, true); r.render(scene, camera); r.shadowMap.autoUpdate = false; half(h, S.width - h, true); r.render(scene, twin); half(0, S.width, false); } else { r.setRenderTarget(S); r.render(scene, camera); }
+    r.shadowMap.autoUpdate = false;
     this.run(this.bright, mips[0], { t: src, px: this.texel(this.scene), cut: 1.25 - night * .45 }); for (let i = 1; i < 5; i++) this.run(this.down, mips[i], { t: mips[i - 1].texture, px: this.texel(mips[i - 1]) });
     for (let i = 3; i >= 0; i--) { const from = i === 3 ? mips[4] : ups[i + 1]; this.run(this.up, ups[i], { t: from.texture, own: mips[i].texture, px: this.texel(from) }); }
+    const F = this.print.uniforms.focus.value; F.set(focus || 5, focus ? 1 : 0, twin ? 0 : 1); if (focus && this.rich) { const [a, b, c] = this.far; this.run(this.down, a, { t: src, px: this.texel(a) }); this.run(this.down, b, { t: a.texture, px: this.texel(b) }); this.run(this.down, c, { t: b.texture, px: this.texel(b) }); this.run(this.down, b, { t: c.texture, px: this.texel(b) }); }
     if (this.rich) {
-      this.run(this.corners, this.shade, { inv: camera.projectionMatrixInverse, size: this.shade }); this.run(this.smooth, this.soft, { t: this.shade.texture, px: this.texel(this.shade) });
-      const s = this.sun.copy(sunDir).multiplyScalar(500).add(camera.position), ahead = s.clone().applyMatrix4(camera.matrixWorldInverse).z < 0; s.project(camera); const off = Math.max(Math.abs(s.x), Math.abs(s.y)), amount = ahead ? Math.max(0, 1 - Math.max(0, off - .7) / .6) * (.05 + .16 * dusk) * (1 - night) : 0;
+      if (!twin) this.run(this.corners, this.shade, { inv: camera.projectionMatrixInverse, size: this.shade }); this.run(this.smooth, this.soft, { t: this.shade.texture, px: this.texel(this.shade) });
+      const s = this.sun.copy(sunDir).multiplyScalar(500).add(camera.position), ahead = s.clone().applyMatrix4(camera.matrixWorldInverse).z < 0; s.project(camera); const off = Math.max(Math.abs(s.x), Math.abs(s.y)), amount = ahead && !twin ? Math.max(0, 1 - Math.max(0, off - .7) / .6) * (.05 + .16 * dusk) * (1 - night) : 0;
       this.run(this.beams, this.rays, { t: mips[1].texture, sun: { x: s.x * .5 + .5, y: s.y * .5 + .5 }, amount });
     }
-    this.run(this.print, null, { t: src, glow: ups[0].texture, shade: this.soft.texture, rays: this.rays.texture, bloom: .3 + .1 * dusk + .18 * night, dusk, night, tick: now * 60 % 97 | 0 }); r.shadowMap.autoUpdate = auto;
+    this.run(this.print, null, { t: src, glow: ups[0].texture, shade: this.soft.texture, rays: this.rays.texture, bloom: .3 + .1 * dusk + .18 * night, dusk, night, tick: now * 60 % 97 | 0, away: this.far?.[1].texture ?? null, inv: camera.projectionMatrixInverse }); r.shadowMap.autoUpdate = auto;
   }
   // Give up the extras, then the film itself, when a device cannot keep up. Returns false when there is nothing left to give up.
   ease() {
-    if (this.rich) { this.rich = false; delete this.print.defines.RICH; this.print.needsUpdate = true; for (const t of [this.shade, this.soft, this.rays]) t.dispose(); return true; }
+    if (this.rich) { this.rich = false; delete this.print.defines.RICH; this.print.needsUpdate = true; for (const t of [this.shade, this.soft, this.rays, ...this.far]) t.dispose(); return true; }
     if (this.on) { this.on = false; onFilm.value = 0; for (const t of [this.scene, ...this.mips, ...this.ups]) t.dispose(); return true; } return false;
   }
 }

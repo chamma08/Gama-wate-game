@@ -1,4 +1,7 @@
 The spoken lines in this folder were made by computer. No real person said these words.
+The one exception is "Ho ho ho! Merry Christmas!" in santa.mp3: a real recording, "SantaClaus_HoHoHo.wav"
+by Bollenator, released under CC0 1.0. https://freesound.org/people/Bollenator/sounds/325180/
+Santa's other lines were made by computer to match that recording.
 
 They were made with OmniVoice by the k2-fsa project (Apache License 2.0)
 https://github.com/k2-fsa/OmniVoice

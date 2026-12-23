@@ -27,6 +27,12 @@ const MOVES = {
   out: [[0, 0, 0, 0, .05, 0, .05, -2.95, -.05, -.08, .04, .1, -.2, .05, 0]],
   sad: [[0, .12, 0, -.1, .2, -.1, .2, -.35, .45, -1.9, -.35, -.45, -1.9, .06, .38]],
   joy: [[0, -.05, 0, -.3, .7, -.3, .7, -2.7, -.25, -.7, -2.7, .25, -.7, .1, -.1], [.17, -.08, .1, -.05, .1, -.05, .1, -3.0, -.3, -.1, -3.0, .3, -.1, .1, -.15], [.34, -.05, 0, -.3, .7, -.3, .7, -2.7, -.25, -.7, -2.7, .25, -.7, .1, -.1]],
+  fold: [[0, -.03, 0, -.02, .06, .04, .06, -.62, .42, -1.72, -.5, -.42, -1.62, .1, -.03]], hips: [[0, -.02, 0, -.02, .05, .06, .1, .52, -.62, -1.5, .52, .62, -1.5, .13, -.03]], head: [[0, .04, 0, -.05, .12, -.05, .12, -2.35, -.62, -2.1, -2.35, .62, -2.1, .1, .1]],
+  wide: [[0, 0, 0, 0, .05, 0, .05, -.1, -1.5, -.08, -.1, 1.5, -.08, .07, 0]],
+  fist: [[0, .02, .1, -.18, .4, -.1, .3, -1.2, -.2, -2.0, -.3, .3, -1.2, .14, 0], [.22, -.08, -.12, -.05, .12, .05, .1, -2.75, -.22, -.55, -.4, .35, -1.4, .14, -.14], [.42, .02, .1, -.2, .42, -.12, .32, -1.5, -.2, -1.9, -.3, .3, -1.2, .14, 0], [.62, -.08, -.12, -.05, .12, .05, .1, -2.75, -.22, -.55, -.4, .35, -1.4, .14, -.14], [1.1, 0, .05, -.1, .25, -.05, .2, -2.3, -.25, -.9, -.35, .35, -1.3, .14, -.06], [1.4, .02, .1, -.18, .4, -.1, .3, -1.2, -.2, -2.0, -.3, .3, -1.2, .14, 0]],
+  // A baila step: hips one way, elbows the other.
+  dance: [[0, .04, .4, -.4, .75, -.08, .3, -1.5, -.85, -1.35, -1.45, .2, -1.7, .16, -.04], [.24, .02, 0, -.2, .4, -.2, .4, -1.75, -.5, -1.1, -1.75, .5, -1.1, .16, -.02], [.48, .04, -.4, -.08, .3, -.4, .75, -1.45, -.2, -1.7, -1.5, .85, -1.35, .16, -.04], [.72, .02, 0, -.2, .4, -.2, .4, -1.75, -.5, -1.1, -1.75, .5, -1.1, .16, -.02], [.96, .04, .4, -.4, .75, -.08, .3, -1.5, -.85, -1.35, -1.45, .2, -1.7, .16, -.04]],
+  scoop: [[0, .22, 0, -.42, .62, -.42, .62, 0, 0, 0, 0, 0, 0, .2, .1], [.12, .3, .1, -.5, 1.5, -1.2, 1.5, 0, 0, 0, 0, 0, 0, .28, .15], [.26, .1, .2, -.2, 1.2, -1.1, 1.25, 0, 0, 0, 0, 0, 0, .28, -.1], [.6, .16, .1, -.35, .7, -.5, .7, 0, 0, 0, 0, 0, 0, .22, 0]],
   bat: [[0, .22, 0, -.42, .62, -.42, .62, 0, 0, 0, 0, 0, 0, .2, .1]], hit: [[0, .22, 0, -.42, .62, -.42, .62, 0, 0, 0, 0, 0, 0, .2, .1], [.14, .2, .1, .1, .45, -.62, .62, 0, 0, 0, 0, 0, 0, .3, .1], [.4, .05, .25, .2, .35, -.45, .4, 0, 0, 0, 0, 0, 0, .28, 0]],
 };
 const frame = new Array(15);
@@ -44,9 +50,21 @@ const SWINGS = {
   tap: [[0, .02, .03, .37, -.06, -.98, .16, 1, 0, .1]], lift: [[0, -.2, .2, .33, -.72, .62, -.12, .6, .7, .2]],
   hit: [[0, -.2, .2, .33, -.72, .62, -.12, .6, .7, .2], [.07, -.06, .16, .38, -.75, -.55, .2, .55, -.8, .1], [.14, .26, .1, .42, .42, -.86, .3, .9, .42, .1], [.21, .4, .26, .42, .97, -.02, .2, 0, 1, 0], [.32, .34, .46, .28, .2, .92, -.3, -.95, .2, 0], [.5, .26, .5, .2, -.45, .7, -.55, -.7, -.3, .5]],
   run: [[0, -.24, -.12, .16, -.1, -.35, .93, 1, 0, .1]],
+  block: [[0, .1, .1, .46, -.05, -.97, -.2, 1, 0, .12]],
+  scoop: [[0, -.2, .2, .33, -.72, .62, -.12, .6, .7, .2], [.07, .02, 0, .42, .3, -.72, .62, .2, .62, .7], [.14, .08, .06, .46, .5, -.35, .79, -.1, .9, .42], [.24, .1, .4, .36, .1, .85, .5, 0, -.5, .85], [.5, .02, .5, .2, -.3, .8, -.5, -.7, -.3, .5]],
+  rest: [[0, -.31, .24, .17, -.06, .74, -.67, .8, .3, .3]], lean: [[0, -.36, -.06, .1, -.1, -.99, .08, .3, 0, 1]],
 };
-const batShape = () => { const b = new Builder(M.plain); b.rod([0, 0, 0], [0, -.28, 0], .0155, '#23262b').round(0, -.84, .004, .108, .56, .034, .014, '#dcbd80', { m: M.matte }).box(0, -.5, .0215, .07, .13, .002, '#a3241c').box(0, -.62, .0215, .07, .05, .002, '#1f4585'); return b.geometry(); };
-let batGeometry; const hA = new THREE.Vector3(), hD = new THREE.Vector3(), hF = new THREE.Vector3(), hX = new THREE.Vector3(), hM = new THREE.Matrix4();
+// Hands that rest on something: right, left, measured from the hips. The third: elbows out.
+const HELD = { fold: [[.15, .34, .23], [-.15, .29, .26]], hips: [[-.2, .1, .03], [.2, .1, .03], 1], head: [[-.1, .8, .1], [.1, .8, .1], 1] };
+const TIMED = { hit: 1, scoop: 1 }, ONE = { run: .1, rest: .1, lean: .02 };
+// The bats: what they look like, what they cost and how much further the ball goes.
+export const BATS = [{ id: 'village', cost: 0, color: '#a3241c', grip: '#23262b', wood: '#dcbd80', power: 0 }, { id: 'sea', cost: 800, color: '#1f6f9e', grip: '#e9e2d2', wood: '#e3c891', power: .04 }, { id: 'lion', cost: 2000, color: '#8c1d3f', grip: '#e0a52c', wood: '#d9b36c', power: .07 }, { id: 'fire', cost: 4500, color: '#e8641b', grip: '#b3221b', wood: '#e9d3a0', power: .1 }];
+const batShape = B => { const b = new Builder(M.plain); b.rod([0, 0, 0], [0, -.28, 0], .0155, B.grip).round(0, -.84, .004, .108, .56, .034, .014, B.wood, { m: M.matte }).box(0, -.5, .0215, .07, .13, .002, B.color).box(0, -.62, .0215, .07, .05, .002, B.power ? B.grip : '#1f4585').box(0, -.42, -.018, .05, .16, .002, B.color); return b.geometry(); };
+const batGeometry = {};
+// Leg guards and gloves for whoever bats.
+let padShape, gloveShape;
+function dress(p) { if (!padShape) { const b = new Builder(M.plain); b.round(0, -.41, .058, .135, .4, .06, .025, '#f4f1e8').round(0, -.05, .066, .15, .13, .075, .03, '#fbf9f2').round(0, .06, .05, .13, .09, .05, .024, '#f4f1e8'); for (const x of [-.036, 0, .036]) b.box(x, -.4, .0895, .006, .34, .004, '#d5cfbf'); for (const y of [-.34, -.2]) b.box(0, y, -.012, .148, .03, .13, '#2b5f9e'); padShape = b.geometry(); const g = new Builder(M.plain); g.round(0, -.38, .012, .085, .12, .085, .03, '#f4f1e8').box(0, -.285, .01, .09, .035, .09, '#2b5f9e'); gloveShape = g.geometry(); } const on = []; for (const l of p.userData.legs) { const m = new THREE.Mesh(padShape, gloss); m.castShadow = true; l.k.add(m); on.push(m); } for (const a of p.userData.arms) { const m = new THREE.Mesh(gloveShape, gloss); a.k.add(m); on.push(m); } return on; }
+const hA = new THREE.Vector3(), hD = new THREE.Vector3(), hF = new THREE.Vector3(), hX = new THREE.Vector3(), hM = new THREE.Matrix4();
 
 export class Athlete {
   // look: what they wear. Or give a figure that exists already.
@@ -57,7 +75,7 @@ export class Athlete {
   // hold: stay in the last position until something else happens.
   play(name, { hold = false, rate = 1, loop = false } = {}) { this.act = { name, t: 0, hold, rate, loop }; return this; }
   jump(v) { if (this.y <= this.floor + .01) { this.vy = v; this.y += .012; } return this; }
-  take(bat) { if (bat && !this.bat) { this.bat = new THREE.Mesh(batGeometry ??= batShape(), gloss); this.bat.castShadow = true; this.p.userData.hips.add(this.bat); } else if (!bat && this.bat) { this.bat.removeFromParent(); this.bat = null; } return this; }
+  take(bat, style = '') { const B = BATS.find(q => q.id === style) ?? BATS[0]; if (bat && this.bat && this.made !== B.id) this.bat.geometry = batGeometry[this.made = B.id] ??= batShape(B); if (bat && !this.bat) { this.made = B.id; this.kit = dress(this.p); this.bat = new THREE.Mesh(batGeometry[B.id] ??= batShape(B), gloss); this.bat.castShadow = true; this.p.userData.hips.add(this.bat); } else if (!bat && this.bat) { this.bat.removeFromParent(); this.bat = null; for (const m of this.kit) m.removeFromParent(); } return this; }
   update(dt) {
     let wx = 0, wz = 0; if (this.to) { const dx = this.to.x - this.x, dz = this.to.z - this.z, d = Math.hypot(dx, dz); if (d < .06) this.to = null; else { const s = Math.min(this.top, d * 6); wx = dx / d * s; wz = dz / d * s; } } else if (this.steer) { wx = this.steer.x * this.top; wz = this.steer.z * this.top; }
     const air = this.y > this.floor + .005 || this.vy > 0, k = ease(air ? 1.2 : 10, dt); this.vx += (wx - this.vx) * k; this.vz += (wz - this.vz) * k; this.x += this.vx * dt; this.z += this.vz * dt; this.speed = Math.hypot(this.vx, this.vz); if (air) { this.vy -= 11 * dt; this.y += this.vy * dt; if (this.y <= this.floor) { this.y = this.floor; this.vy = 0; } }
@@ -65,7 +83,8 @@ export class Athlete {
     if (a) { a.t += dt * a.rate; const keys = MOVES[a.name], end = keys.at(-1)[0]; if (a.loop && a.t > end) a.t %= end; strike(this.p, between(keys, a.t), air); id = a.name; if (!a.hold && !a.loop && a.t > end + .12) this.act = null; }
     else if (run) { this.phase += dt * (3.1 + this.speed * 1.5); pose(this.p, 'walk', this.phase, clamp((this.speed - 2.7) / 3.2, 0, 1)); id = 'walk'; } else if (MOVES[this.rest]) { const f = between(MOVES[this.rest], 0); f[14] += Math.sin(this.t * 1.7) * .02; strike(this.p, f, air); id = this.rest; } else pose(this.p, this.rest, this.t);
     if (id !== this.last) { this.last = id; this.blend = 0; } this.blend = Math.min(1, this.blend + dt * 5); settle(this.p, this.blend < 1 ? ease(id === 'walk' ? 14 : 20, dt) + this.blend * .3 : 1);
-    if (this.bat) { const S = run ? 'run' : this.grip ?? 'tap', b = between(SWINGS[S], S === 'hit' ? a?.t ?? 9 : 0), q = this.keep ??= b.slice(0, 10), m = S === 'hit' ? 1 : ease(13, dt); for (let i = 1; i < 10; i++) q[i] = mix(q[i], b[i], m); hA.set(q[1], q[2], q[3]); hD.set(q[4], q[5], q[6]).normalize(); hF.set(q[7], q[8], q[9]).addScaledVector(hD, -hF.dot(hD)).normalize(); hX.crossVectors(hF, hD); hM.makeBasis(hX, hD.clone().negate(), hF); this.bat.quaternion.setFromRotationMatrix(hM); this.bat.position.copy(hA); if (S === 'run') reach(this.p, 0, hX.copy(hA).addScaledVector(hD, .1), .3); else { reach(this.p, 1, hX.copy(hA).addScaledVector(hD, .06), .3); reach(this.p, 0, hX.copy(hA).addScaledVector(hD, .17), .3); } }
+    const held = HELD[id]; if (held) for (const i of [0, 1]) if (!(this.bat && i === 0 && this.grip)) reach(this.p, i, hX.set(...held[i]), .3, held[2] ? [i ? 1 : -1, .1, -.3] : undefined);
+    if (this.bat) { const S = run ? 'run' : this.grip ?? 'tap', b = between(SWINGS[S], TIMED[S] ? a?.t ?? 9 : 0), q = this.keep ??= b.slice(0, 10), m = TIMED[S] ? 1 : ease(13, dt); for (let i = 1; i < 10; i++) q[i] = mix(q[i], b[i], m); hA.set(q[1], q[2], q[3]); hD.set(q[4], q[5], q[6]).normalize(); hF.set(q[7], q[8], q[9]).addScaledVector(hD, -hF.dot(hD)).normalize(); hX.crossVectors(hF, hD); hM.makeBasis(hX, hD.clone().negate(), hF); this.bat.quaternion.setFromRotationMatrix(hM); this.bat.position.copy(hA); if (ONE[S]) reach(this.p, 0, hX.copy(hA).addScaledVector(hD, ONE[S]), .3); else { reach(this.p, 1, hX.copy(hA).addScaledVector(hD, .06), .3); reach(this.p, 0, hX.copy(hA).addScaledVector(hD, .17), .3); } }
     this.p.position.set(this.x, this.y, this.z); this.p.rotation.set(0, this.h, 0, 'YXZ');
   }
   // Where the hand is, in the world.

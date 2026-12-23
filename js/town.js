@@ -230,10 +230,10 @@ export function buildTown(scene) {
 
     b.cyl(x, .172, z + .6, 31, .012, '#8fbf5a', { seg: 48, shade: 0, rz2: 13.2 });
     b.box(x, .18, z + .6, 19.4, .04, 2.4, '#dcc48e', flatOpt); for (const s of [-1, 1]) { b.box(x + s * 7, .215, z + .6, .05, .012, 2.3, '#fff6e0', flatOpt); for (const k of [-.66, .66]) b.box(x + s * 7.6, .215, z + .6 + k, 1.2, .012, .05, '#fff6e0', flatOpt); }
-        for (let k = 0; k < 44; k++) { const a = k / 44 * 6.283; b.box(x + Math.cos(a) * 31, .16, z + .6 + Math.sin(a) * 13.2, .5, .14, .5, '#fffaf0'); }
-    b.box(x + 33, .16, z - 11, 7, 3, 6, '#fbf0d6').hip(x + 33, 3.1, z - 11, 9, 2, 8, '#2f7d55'); solid(x + 33, z - 11, 7, 6);
+        for (let k = 0; k < 44; k++) { const a = k / 44 * 6.283; b.ball(x + Math.cos(a) * 31, .2, z + .6 + Math.sin(a) * 13.2, .19, .15, .17, '#f4f1e8', { m: 0 }); }
+    b.hip(x + 33, 3.1, z - 11, 9, 2, 8, '#2f7d55'); solid(x + 33, z - 11, 7, 6);
     b.box(x - 33, .16, z - 13, 6, 4.4, .5, '#1f3b2d').box(x - 33, 3.2, z - 12.7, 5, .9, .06, '#fff6e0'); solid(x - 33, z - 13, 6, .6);
-    for (const k of [-37, -20, 0, 20]) tree(x + k, z - 14.6, 1); add(b); }
+    for (const k of [-37, -20, 0, 20]) tree(x + k, z - 14.6, 1.7); add(b); }
 
   // School
   { const x = mid(3), z = mid(1), b = new Builder(); plate(b, x, z, 34, 34, '#d9bd86');
@@ -451,7 +451,7 @@ export function buildTown(scene) {
 }
 
 // Leaves are small textured cards, cut out by their alpha.
-function leafMaterial(draw, w, h) {
+export function leafMaterial(draw, w, h) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   const m = new THREE.MeshLambertMaterial({ map: t, alphaTest: .38, side: THREE.DoubleSide });
   m.onBeforeCompile = s => { s.uniforms.uTime = shared.time; s.uniforms.uSunD = shared.sunDir; s.uniforms.uSunC = shared.sun; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;').replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\n float far = length(position.xz); transformed += vec3(sin(uTime*1.3+instanceMatrix[3].x+position.y),sin(uTime*2.1+position.x*1.5+instanceMatrix[3].z)*.7,cos(uTime*1.1+position.z))*.035*far;\n#endif')
@@ -460,7 +460,7 @@ function leafMaterial(draw, w, h) {
     s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);').replace('#include <common>', '#include <common>\nuniform vec3 uSunD, uSunC;').replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * vec3(1.05,1.1,.5) * uSunC * pow(max(dot(-normalize(vViewPosition), normalize((viewMatrix*vec4(uSunD,0.)).xyz)),0.),3.) * .5;\n#include <opaque_fragment>'); };
   return m;
 }
-const cards = () => ({ p: [], n: [], u: [], quad(P, N, U) { for (const i of [0, 1, 2, 0, 2, 3]) { this.p.push(...P[i]); this.n.push(...N[i]); this.u.push(...U[i]); } }, geometry() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2)); return g; } });
+export const cards = () => ({ p: [], n: [], u: [], quad(P, N, U) { for (const i of [0, 1, 2, 0, 2, 3]) { this.p.push(...P[i]); this.n.push(...N[i]); this.u.push(...U[i]); } }, geometry() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2)); return g; } });
 function palmModel() {
   const b = new Builder(), k = cards(), r = random(3); let x = 0, y = -.2;
   for (let i = 0; i < 9; i++) { const lean = .03 + i * .026; b.cyl(x, y, 0, .2 - i * .009, .9, i % 2 ? '#9a7b58' : '#8b6d4c', { top: .9, seg: 9, rz: -lean, shade: .25 }); x += Math.sin(lean) * .87; y += Math.cos(lean) * .87; }
@@ -470,7 +470,7 @@ function palmModel() {
     for (let q = 0; q < 6; q++) for (const w of [-1, 1]) { const [r0, h0] = pts[q], [r1, h1] = pts[q + 1], W = .62, at = (r, h, o) => [x + c * r - s * o, y + h - Math.abs(o) * .55, s * r + c * o], nn = [[c * .35 - s * w * .3, .85, s * .35 + c * w * .3]]; k.quad([at(r0, h0, 0), at(r1, h1, 0), at(r1, h1, w * W), at(r0, h0, w * W)], [nn[0], nn[0], nn[0], nn[0]], [[.5, q / 6], [.5, (q + 1) / 6], [w > 0 ? 1 : 0, (q + 1) / 6], [w > 0 ? 1 : 0, q / 6]]); }
   }
   for (let i = 0; i < 7; i++) b.blob(x + Math.cos(i * .9) * .24, y - .2 - (i % 2) * .16, Math.sin(i * .9) * .24, .13, .15, .13, i % 3 ? '#8a9a3a' : '#c98a2b', { m: 0, detail: 0 });
-  const mat = leafMaterial(g => { g.lineCap = 'round'; for (let i = 0; i < 62; i++) { const y = 508 - i * 8, w = Math.min(1, (i + 4) / 14) * Math.min(1, (64 - i) / 26); for (const s of [-1, 1]) { g.strokeStyle = `hsl(${74 + r() * 26},${36 + r() * 16}%,${22 + r() * 16}%)`; g.lineWidth = 5; g.beginPath(); g.moveTo(64, y); g.quadraticCurveTo(64 + s * 30 * w, y - 18, 64 + s * 62 * w, y - 34 + r() * 10); g.stroke(); } } g.strokeStyle = '#8f8a45'; g.lineWidth = 6; g.beginPath(); g.moveTo(64, 512); g.lineTo(64, 12); g.stroke(); }, 128, 512);
+  const mat = leafMaterial(g => { g.lineCap = 'round'; for (let i = 0; i < 62; i++) { const y = 508 - i * 8, w = Math.min(1, (i + 4) / 14) * Math.min(1, (64 - i) / 26); for (const s of [-1, 1]) { g.strokeStyle = `hsl(${80 + r() * 24},${46 + r() * 16}%,${24 + r() * 18}%)`; g.lineWidth = 5; g.beginPath(); g.moveTo(64, y); g.quadraticCurveTo(64 + s * 30 * w, y - 18, 64 + s * 62 * w, y - 34 + r() * 10); g.stroke(); } } g.strokeStyle = '#8f8a45'; g.lineWidth = 6; g.beginPath(); g.moveTo(64, 512); g.lineTo(64, 12); g.stroke(); }, 128, 512);
   return [[b.geometry(), paint], [k.geometry(), mat]];
 }
 function treeModel() {
@@ -482,7 +482,7 @@ function treeModel() {
     for (let i = 0; i < 24; i++) { const u = r() * 1.7 - .7, a = r() * 6.283, q = Math.sqrt(Math.max(0, 1 - u * u)), n = [q * Math.cos(a), u, q * Math.sin(a)], d = .55 + r() * .5, P = [cx + n[0] * R * d, cy + n[1] * R * d * .72, cz + n[2] * R * d], N = new THREE.Vector3(...n), T = new THREE.Vector3(r() - .5, r() - .5, r() - .5).cross(N).normalize(), U = N.clone().multiplyScalar(.7).add(new THREE.Vector3(r() - .5, r() - .8, r() - .5)).cross(T).normalize(), s = .4 + r() * .2, at = (i, j) => [P[0] + (T.x * i + U.x * j) * s, P[1] + (T.y * i + U.y * j) * s, P[2] + (T.z * i + U.z * j) * s], C = [P[0] * .3, (P[1] - 3.3) * .42 + .55, P[2] * .3], l = Math.hypot(...C), nn = C.map(v => v / l); k.quad([at(-1, -1), at(1, -1), at(1, 1), at(-1, 1)], [nn, nn, nn, nn], [[0, 0], [1, 0], [1, 1], [0, 1]]); } }
   // One spray: twigs from the middle of the lower edge, leaves in pairs along them.
   const mat = leafMaterial(g => {
-    const leaf = (x, y, a, L) => { g.save(); g.translate(x, y); g.rotate(a); const hue = 74 + r() * 30, li = 27 + r() * 20; g.fillStyle = `hsl(${hue},${40 + r() * 16}%,${li}%)`; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(L * .45, -L * .34, L, 0); g.quadraticCurveTo(L * .45, L * .34, 0, 0); g.fill(); g.strokeStyle = `hsla(${hue},45%,${li + 18}%,.6)`; g.lineWidth = 1.3; g.beginPath(); g.moveTo(2, 0); g.lineTo(L * .92, 0); g.stroke(); g.restore(); };
+    const leaf = (x, y, a, L) => { g.save(); g.translate(x, y); g.rotate(a); const hue = 82 + r() * 28, li = 27 + r() * 23; g.fillStyle = `hsl(${hue},${48 + r() * 16}%,${li}%)`; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(L * .45, -L * .34, L, 0); g.quadraticCurveTo(L * .45, L * .34, 0, 0); g.fill(); g.strokeStyle = `hsla(${hue},45%,${li + 18}%,.6)`; g.lineWidth = 1.3; g.beginPath(); g.moveTo(2, 0); g.lineTo(L * .92, 0); g.stroke(); g.restore(); };
     for (let i = 0; i < 9; i++) { const a = -Math.PI / 2 + (i - 4) * .36 + (r() - .5) * .2, L = 96 + r() * 26, sx = 128, sy = 214, bend = (i - 4) * .05; g.strokeStyle = '#5a4a30'; g.lineWidth = 2.2; g.beginPath(); g.moveTo(sx, sy); const pts = []; for (let q = 1; q <= 7; q++) { const f = q / 7 * L * (1 + .55 * Math.abs(Math.sin(a))), A = a + bend * q; pts.push([sx + Math.cos(A) * f, sy + Math.sin(A) * f, A]); g.lineTo(pts.at(-1)[0], pts.at(-1)[1]); } g.stroke(); for (const [x, y, A] of pts) for (const s of [-1, 1]) leaf(x, y, A + s * (.7 + r() * .5), 27 + r() * 13); leaf(pts.at(-1)[0], pts.at(-1)[1], pts.at(-1)[2], 30); }
   }, 256, 256);
   return [[b.geometry(), paint], [k.geometry(), mat]];
