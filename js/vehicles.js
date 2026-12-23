@@ -18,7 +18,7 @@ export const KINDS = {
 const bay = (key, i) => { const k = bayOf(key, i); return [k.x, k.z, k.h]; };
 export const PARKED = [
   ['tuk', ...bay('wadiya', 0), '#b3221b'], ['bike', -36.5, 119.2, 2.4, '#1f4f9e'], ['cycle', -52.4, 119.4, 2.2, '#1c5a35'], ['car', ...bay('hotel', 0), '#e2dfd5'], ['bus', 0, 4.8, Math.PI / 2, '#e9e7e1', '#a3170f', 1], ['tractor', ...bay('farm'), '#a8261e'],
-  ['tuk', ...bay('station', 0), '#20613f'], ['bike', ...bay('tea', 0), '#7a1d1d'], ['car', ...bay('clinic'), '#6f7f8c', 'hatch'], ['van', ...bay('west'), '#dfe3e2'], ['lorry', ...bay('light'), '#1f6f8f', 1, 1], ['cycle', ...bay('lake', 0), '#7a1d1d'], ['bike', ...bay('estate', 0), '#262a30'], ['tractor', ...bay('field'), '#22528a'], ['cycle', ...bay('school', 0), '#22528a'],
+  ['tuk', ...bay('station', 0), '#20613f', undefined, 'new'], ['bike', ...bay('tea', 0), '#7a1d1d'], ['car', ...bay('clinic'), '#6f7f8c', 'hatch'], ['van', ...bay('west'), '#dfe3e2'], ['lorry', ...bay('light'), '#1f6f8f', 1, 1], ['cycle', ...bay('lake', 0), '#7a1d1d'], ['bike', ...bay('estate', 0), '#262a30'], ['tractor', ...bay('field'), '#22528a'], ['cycle', ...bay('school', 0), '#22528a'],
 ];
 
 // Push a circle out of walls, posts and other vehicles. Slides along what it touches.

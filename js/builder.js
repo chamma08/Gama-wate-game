@@ -4,7 +4,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Surface kinds, read by the shaders below.
-export const M = { plain: 0, tar: 1, grass: 2, tile: 3, plaster: 4, window: 5, wood: 6, sand: 7, leaf: 8, slab: 9, thatch: 10, lamp: 11, shelf: 12, tin: 13, matte: 20, chrome: 21, glass: 22, light: 23, fur: 24, cloth: 25, skin: 26, hair: 27, hide: 28, paint: 30 };
+export const M = { plain: 0, tar: 1, grass: 2, tile: 3, plaster: 4, window: 5, wood: 6, sand: 7, leaf: 8, slab: 9, thatch: 10, lamp: 11, shelf: 12, tin: 13, matte: 20, chrome: 21, glass: 22, light: 23, fur: 24, cloth: 25, skin: 26, hair: 27, hide: 28, paint: 30, rusty: 31 };
 const kinds = {
   tar: '#5d5a5c #504d50 #3a3231', grass: '#79a84a #8db851 #9dbb58 #84b04e #7fb547 #8fbf5a #a8bf62 #bcc98f #7f9a45', tile: '#b4502f #a3442b #c0623a #93402c',
   plaster: '#f6d9a0 #f2b5a0 #a8d8cf #fbf0d6 #f7c65b #9cc3dd #e98d72 #cfe0a4 #e9b9cf #fffaf0 #f7f7f0 #fff1dc #fbe3e6 #fffdf7 #efe2c4', window: '#2d4a55 #2d5a66',
@@ -58,6 +58,9 @@ function dress(mat, world) {
         if(uWet>.01){ float up=smoothstep(.55,.9,g.y)*uWet; diffuseColor.rgb*=1.-up*(k==2?.12:k==7?.3:.34); if(k==1||k==9){ float pool=smoothstep(.52,.62,fbm(p*.23+5.))*up; vec3 e=normalize(cameraPosition-vW); float drop=(vn(p*11.+uTime*vec2(5.,-4.))-.5)*.22*uRain*fine, low=pow(1.-clamp(e.y+drop,0.,1.),3.); diffuseColor.rgb*=1.-.5*pool; glowing+=uSky*(.05+.7*low)*(.3*up+.7*pool); bumpy*=1.-pool; } }
         ` : `
         if(k==11||k==23){ glowing=diffuseColor.rgb*(k==11?.25+3.4*uNight:.12+3.2*uNight); }
+        // Old paint: chalky, scratched, eaten by rust from below and dusty at the foot.
+        if(k==31){ vec2 u=vec2(vO.x*.8+vO.z,vO.y+vO.x*.35); float low=1.-smoothstep(.3,1.,vO.y), f=fbm(u*4.6+3.)+.2*(vn(u*29.)-.5)+.1*(vn(u*83.)-.5), r=smoothstep(.585-.13*low,.635-.1*low,f), rim=smoothstep(.5-.13*low,.6-.12*low,f)*(1.-r), l=dot(diffuseColor.rgb,vec3(.3,.5,.2));
+          vec3 c=mix(vec3(l),diffuseColor.rgb,.7)*(.72+.42*vn(u*2.1+7.))+.03*vn(u*13.); float cut=step(.988,vn(vec2(u.x*7.+u.y*3.,u.y*210.)))*step(.6,vn(u*3.+20.)); c=mix(c,vec3(.52,.5,.46),cut*.6); c=mix(c,c*vec3(.62,.5,.4),rim); c=mix(c,vec3(.2,.075,.028)*(.55+1.1*vn(u*19.)),r); diffuseColor.rgb=mix(c,vec3(.33,.25,.16),low*.34*(.5+.8*vn(u*8.))); }
         // Living things: fur, cloth with folds, skin and hair. bumpy is the height of the surface, in metres.
         float grainy=0.; if(k>=24&&k<29){ float px=length(fwidth(vO)); grainy=1.-smoothstep(.0015,.009,px); float far=1.-smoothstep(.01,.05,px);
           if(k==24){ float h=vn(vec2(vO.x*150.+vO.y*60.,vO.z*70.-vO.y*38.))+vn(vec2(vO.x*70.-vO.y*150.,vO.z*62.+vO.x*20.)); bumpy=h*.0016*grainy; diffuseColor.rgb*=1.+grainy*(h-1.)*.34+far*(vn(vO.zy*17.+vO.x*9.)-.5)*.16; }
@@ -69,8 +72,8 @@ function dress(mat, world) {
         ${world ? 'if(k>0&&k<14)' : 'if(k>=24&&k<29)'}{ vec3 sx=dFdx(-vViewPosition), sy=dFdy(-vViewPosition), r1=cross(sy,normal), r2=cross(normal,sx); float det=dot(sx,r1)*faceDirection; vec3 gr=sign(det)*(dFdx(bumpy)*r1+dFdy(bumpy)*r2); normal=normalize(abs(det)*normal-gr); }`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += glowing;');
     if (!world) s.fragmentShader = s.fragmentShader
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif(k==20||k==0) roughnessFactor=.86; if(k==21) roughnessFactor=.18; if(k==22) roughnessFactor=.06; if(k==24||k==25) roughnessFactor=.94; if(k==28) roughnessFactor=.84; if(k==26) roughnessFactor=.6; if(k==27) roughnessFactor=.62;')
-      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nif(k==21) metalnessFactor=.95; if(k>=24&&k<29) metalnessFactor=0.;');
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif(k==20||k==0) roughnessFactor=.86; if(k==31) roughnessFactor=.88; if(k==21) roughnessFactor=.18; if(k==22) roughnessFactor=.06; if(k==24||k==25) roughnessFactor=.94; if(k==28) roughnessFactor=.84; if(k==26) roughnessFactor=.6; if(k==27) roughnessFactor=.62;')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nif(k==21) metalnessFactor=.95; if(k>=24&&k<29||k==31) metalnessFactor=0.;');
   };
   mat.customProgramCacheKey = () => world ? 'world' : 'thing';
   return mat;

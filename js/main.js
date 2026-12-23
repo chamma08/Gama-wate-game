@@ -24,7 +24,7 @@ import { openCricket, CricketGround } from './cricket.js';
 import { openVolley, VolleyCourt } from './volley.js';
 import { Story, LOOKS } from './story.js';
 import { SAY, NAMES } from './script.js';
-import { garland } from './machines.js';
+import { garland, tuk } from './machines.js';
 import { shown, readPage, setLang, changeLang, renamed, onLang } from './lang.js';
 import { Boarding } from './doors.js';
 import { Estate } from './estate.js';
@@ -253,6 +253,12 @@ function step(dt) {
   } else if ((saveWait -= dt) <= 0) { saveWait = 8; remember(); store(); }
 }
 // The player's own vehicles wait where they were left. Grandpa's has its own mark on the map, and wears flowers once it is repaired.
+// Until it is repaired it is a rusty old thing that smokes. Twenty years ago it was new as well.
+const Old = { pairs: null, fresh: true, next: 0, set() {
+  const t = fleet[6], on = save.jobs.includes('tuk') || !!story.fixed || !!story.dressed || document.body.classList.contains('past'); if (!this.pairs) { const list = g => { const l = []; g.traverse(o => { if (o.isMesh) l.push(o); }); return l; }, a = list(t.group), b = list(tuk('#20613f', undefined, 'old').group); this.pairs = a.map((m, i) => [m, m.geometry, b[i].geometry]); }
+  if (on !== this.fresh) { this.fresh = on; for (const [m, neat, old] of this.pairs) m.geometry = on ? neat : old; }
+  if (!on && me.vehicle === t && now > this.next && state === 'play') { const go = Math.abs(input.throttle) > .1; this.next = now + (go ? .16 : .55); puffs.burst(t.x - Math.sin(t.h) * 1.55 + Math.cos(t.h) * .3, .32, t.z - Math.cos(t.h) * 1.55 - Math.sin(t.h) * .3, 1, go ? '#5d5a57' : '#8a8783', go ? .85 : .5, 1.5); if (go && Math.random() < .02) { sfx.pop(.35); puffs.burst(t.x - Math.sin(t.h) * 1.6, .35, t.z - Math.cos(t.h) * 1.6, 5, '#3f3c3a', .9, 1.4); } }
+} };
 let abroad = false; const keeps = i => life.mine(i) || save.rent.includes(i), flowers = garland();
 function badges() { fleet.forEach((v, i) => { v.own = keeps(i); }); const t = fleet[6]; t.dear = SAY.myTuk; const on = save.jobs.includes('tuk') || !!story.dressed; if (on !== !!flowers.parent) { if (on) t.lean.add(flowers); else flowers.removeFromParent(); } }
 function fetchCars() { for (const i in save.cars) if (fleet[i] && !fleet[i].npc && keeps(+i)) setDown(fleet[i], fleet, ...save.cars[i]); if (!save.cars[6] && save.story > 0) park(fleet[6], fleet, 'wadiya'); }
@@ -330,6 +336,7 @@ function frame(ms) {
   else if (state !== 'paused' && state !== 'map' && state !== 'loading' && state !== 'life' && state !== 'deal' && state !== 'who' && state !== 'look') { now += dt; traffic.update(dt, me.body, { traffic() {} }, state === 'talk' ? [walker, ...fleet] : state === 'film' && story.focus ? [{ ...story.focus, h: 0, speed: 1, vx: 0, vz: 0, r: 9, circles: [0] }, ...fleet] : fleet); if (state === 'talk') { conversing(dt); puffs.update(dt); } if (state === 'talk' || state === 'film') pals.tick(dt); if (state === 'film') puffs.update(dt); petStep(dt); { const b = seat ? walker.glass.position : state === 'title' ? WADIYA : state === 'film' && story.focus || me.body; town.update(dt, now, b); railSounds(b); people.update(dt, now, { x: b.x, z: b.z, speed: state === 'talk' ? 0 : 9 }, { night: shared.night.value, wet: story.wet, keep: state === 'film' && story.focus ? { ...story.focus, r: 7.5 } : state === 'sport' ? { x: me.body.x, z: me.body.z, r: 9 } : null }); } if (state === 'sit') sitting(dt); if (state === 'carrom' || state === 'omi') table.tick(dt, shared.night.value); if (state === 'sport') { const n = Math.max(1, Math.ceil(dt * 60 - .1)); for (let i = 0; i < n && state === 'sport'; i++) table.tick(dt / n); } if (state === 'film' || state === 'sport') story.tick(dt); }
   { const open = mode === 'open' && left == null && !['title', 'loading', 'who', 'over', 'look'].includes(state) && !(state === 'shop' && shopFrom === 'title'), still = ['paused', 'map', 'life', 'deal', 'shop', 'look'].includes(state); weather.tick(still ? 0 : dt, story, hour, open, !open); if (walker && !still && state !== 'play' && state !== 'talk') shelter(walker.up, false); }
   if (season) season.tick(['paused', 'map', 'life', 'deal', 'shop', 'who', 'look'].includes(state) ? 0 : dt, hour, state === 'play');
+  if (story) Old.set();
   if (state === 'look') now += dt; daylight(state === 'look' ? 15.4 : state === 'title' || state === 'who' && whoFrom === 'title' || shopFrom === 'title' && state === 'shop' ? 17.2 : left != null ? 15.6 + 2.6 * (1 - Math.max(0, left) / SHIFT) : hour);
   const b = me.body; engineSound(Math.abs(b.speed), input.throttle, state === 'play' && me.vehicle ? me.vehicle.eng : 0); ambience(clamp(1 - (126 - b.z) / 60, 0, 1), shared.night.value); rainSound(['play', 'film', 'talk', 'sit', 'menu', 'omi', 'carrom', 'sport'].includes(state) ? story.wet * (seat || roofed(b) ? .6 : 1) : 0); music(tune()); cameraStep(dt); if (state === 'play') easeBack(dt); rain.update(state === 'paused' ? 0 : dt, story.wet, camera.position, () => sfx.thunder()); draw(dt);
 }
@@ -451,4 +458,4 @@ async function load() {
 load();
 
 // For testing from the console.
-window.game = { weather, get season() { return season; }, get walker() { return walker; }, daylight, get cam() { return cam; }, get farm() { return farm; }, get pals() { return pals; }, goFishing, film, openLook, get mirror() { return mirror; }, get people() { return people; }, get story() { return story; }, get life() { return life; }, get estate() { return estate; }, playStory: playOpen, playOpen, openLife, closeLife, enter, faint, setHour, input, meet, answer, part, get chatting() { return chatting; }, get pets() { return pets; }, get flocks() { return flocks; }, tune, takeSeat, get hop() { return hop; }, get state() { return state; }, get left() { return left; }, set left(v) { left = v; }, get hour() { return hour; }, set hour(v) { hour = v; }, get table() { return table; }, playSport, leaveSport, get option() { return option; }, get scale() { return scale; }, find: findOption, shortenView, me, cam, save, step, get parts() { return { town, traffic, rides, fleet, walker, renderer, scene, camera }; } };
+window.game = { weather, Old, get season() { return season; }, get walker() { return walker; }, daylight, get cam() { return cam; }, get farm() { return farm; }, get pals() { return pals; }, goFishing, film, openLook, get mirror() { return mirror; }, get people() { return people; }, get story() { return story; }, get life() { return life; }, get estate() { return estate; }, playStory: playOpen, playOpen, openLife, closeLife, enter, faint, setHour, input, meet, answer, part, get chatting() { return chatting; }, get pets() { return pets; }, get flocks() { return flocks; }, tune, takeSeat, get hop() { return hop; }, get state() { return state; }, get left() { return left; }, set left(v) { left = v; }, get hour() { return hour; }, set hour(v) { hour = v; }, get table() { return table; }, playSport, leaveSport, get option() { return option; }, get scale() { return scale; }, find: findOption, shortenView, me, cam, save, step, get parts() { return { town, traffic, rides, fleet, walker, renderer, scene, camera }; } };
