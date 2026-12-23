@@ -1,12 +1,15 @@
 // The player's own life: health, a house, vehicles, businesses and the page that shows them all.
 import { save, store } from './save.js';
-import { T, LIFE, rupees } from './text.js';
+import { T, LIFE, LOOK, FARM, FISHING, PALS, SAID, rupees } from './text.js';
 import { SAY, NAMES } from './script.js';
 import { WORKS, DOOR, CARPORT, PLOT, growth, priceOf, onPlot } from './estate.js';
 import { onLang } from './lang.js';
 import { MISSIONS } from './story.js';
 import { park } from './parking.js';
 import { sfx } from './audio.js';
+import { FIELD, JETTY, worth } from './farm.js';
+import { PLACES_ } from './fishing.js';
+import { FRIENDS, bond, hearts } from './pals.js';
 
 const $ = id => document.getElementById(id), HOUSE = [5000, 3000, 6000, 8000, 10000], EXTRA = { garden: 2500, garage: 4000, solar: 6000 }, FEE = 300, FREE = [2, 6], RENT = { cycle: 60, bike: 150, tuk: 200, tractor: 250, car: 350, van: 350, lorry: 450, bus: 600 }, STEPS = [0, 4, 12, 24, 38, 54];
 export const PRICE = v => ({ tuk: 12000, bike: 8000, cycle: 1200, van: 35000, tractor: 20000, lorry: 45000, bus: 80000 })[v.kind] ?? (v.style === 'hatch' ? 22000 : 30000);
@@ -59,7 +62,7 @@ export class Life {
   income() { return sum(WORKS.map(w => save.works[w.id] ? w.pay * growth[save.works[w.id] - 1] : 0)) + (save.extra.includes('solar') ? 150 : 0); }
   grow(w) { const n = save.works[w.id] ?? 0; if (n > 2 || save.story < (w.after ?? 0) || !this.pay(priceOf(w, n))) return; save.works[w.id] = n + 1; if (!n) save.respect += 2; store(); this.draw(); }
   // Six in the morning, or the first moment after a night that was skipped.
-  morning() { save.day++; save.rent = []; const n = Math.round(this.income()); if (n) { save.bank += n; this.owed = (this.owed ?? 0) + n; } store(); }
+  morning() { save.day++; save.rent = []; const n = Math.round(this.income()); if (n) { save.bank += n; this.owed = (this.owed ?? 0) + n; } if (save.wed && save.house === 5) { save.energy = 100; save.health = Math.min(100, save.health + 30); setTimeout(() => this.popup(PALS.breakfast(NAMES[save.partner])), 5200); } store(); }
 
   use(s) {
     if (s.kind === 'clinic') return this.deal({ title: LIFE.clinic, tag: '', text: save.health > 97 ? LIFE.well : LIFE.clinicText, note: LIFE.cash(rupees(save.bank)), buttons: [...(save.health > 97 ? [] : [[LIFE.clinicAsk(rupees(FEE)), () => { if (this.pay(FEE)) { save.health = 100; store(); this.popup(LIFE.treated); } }, save.bank < FEE]]), [SAY.notNow, null]] });
@@ -70,7 +73,7 @@ export class Life {
 
   // ---- the page itself
   draw() {
-    const tabs = ['jobs', 'home', 'cars', 'work', 'me']; $('lifeTabs').replaceChildren(...tabs.map(k => { const b = make('button', k === this.tab ? 'on' : '', LIFE[k]); b.dataset.k = k; b.setAttribute('aria-pressed', k === this.tab); return b; })); $('lifeCash').textContent = `${LIFE.day(save.day)}, ${LIFE.cash(rupees(save.bank))}`; $('lifeBody').replaceChildren(...this[`tab_${this.tab}`]().filter(Boolean));
+    const tabs = ['jobs', 'pals', 'farm', 'home', 'cars', 'work', 'me']; $('lifeTabs').replaceChildren(...tabs.map(k => { const b = make('button', k === this.tab ? 'on' : '', LIFE[k]); b.dataset.k = k; b.setAttribute('aria-pressed', k === this.tab); return b; })); $('lifeCash').textContent = `${LIFE.day(save.day)}, ${LIFE.cash(rupees(save.bank))}`; $('lifeBody').replaceChildren(...this[`tab_${this.tab}`]().filter(Boolean));
   }
   row(title, text, note, buttons = [], cls = '') { const q = make('div', 'does', ...buttons.filter(Boolean).map(([t, run, off, plain]) => { const b = make('button', plain ? 'plain' : 'main', t); b.disabled = !!off; b.onclick = run; return b; })); return make('li', cls, make('div', 'what', make('b', '', title), text ? make('span', '', text) : null, note ? make('em', '', note) : null), q.childElementCount ? q : null); }
   go(x, z, name) { return [LIFE.go, () => { this.closePanel(); this.goTo({ x, z, name }); }, false, true]; }
@@ -83,12 +86,21 @@ export class Life {
     for (const k in EXTRA) { const has = save.extra.includes(k); rows.push(this.row(LIFE.extra[k], h < 5 ? LIFE.needAll : LIFE.extraText[k], has ? LIFE.own : rupees(EXTRA[k]), has || h < 5 ? [] : [here ? [LIFE.extra[k], () => this.addExtra(k), save.bank < EXTRA[k]] : this.go(DOOR.x, DOOR.z - 1.4, LIFE.home)], h < 5 ? 'dim' : '')); } return [make('h3', '', LIFE.house[h]), bar, make('ul', 'rows', ...rows)];
   }
   tab_cars() { const order = this.fleet.map((v, i) => i).filter(i => !this.fleet[i].npc).sort((a, b) => this.mine(b) - this.mine(a) || PRICE(this.fleet[a]) - PRICE(this.fleet[b])); return [make('ul', 'rows', ...order.map(i => { const v = this.fleet[i], own = this.mine(i), rent = save.rent.includes(i); return this.row(this.name(v), `${v.top} km/h`, own ? FREE.includes(i) ? `${LIFE.own}, ${LIFE.grandpa}` : LIFE.own : rent ? LIFE.rented : rupees(PRICE(v)), [own || rent ? [LIFE.bring, () => this.bring(i), this.story.busy || this.me.vehicle === v] : this.go(v.x, v.z, this.name(v))], own ? 'big' : ''); })), make('p', 'small', LIFE.notYours)]; }
+  // The field, the bag and the biggest fish.
+  tab_farm() {
+    const F = this.farm(), n = { empty: 0, dry: 0, grow: 0, ripe: 0 }; save.beds.forEach((_, i) => { n[F.state(i)]++; }); const state = Object.entries(n).filter(([, c]) => c).map(([k, c]) => `${FARM.state[k]} ${c}`).join(' · '), bag = Object.entries(save.bag).filter(([, [c]]) => c > 0), thing = k => FARM.crops[k] ?? FISHING.names[k] ?? k, best = Object.entries(save.fish).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, kg]) => `${thing(k)} ${kg < 1 ? kg.toFixed(2) : kg.toFixed(1)} kg`).join(' · ');
+    return [make('ul', 'rows', this.row(FARM.field, FARM.text, `${FARM.beds}: ${state}`, [this.go(FIELD.x, 15.4, FARM.field)], n.ripe || n.dry ? 'big' : ''), this.row(FISHING.sea, FISHING.text, best ? `${FISHING.big}: ${best}` : FISHING.none, [this.go(JETTY.x, JETTY.z0 - 1, FISHING.sea)]), this.row(FISHING.lake, '', '', [this.go(PLACES_.lake.x, PLACES_.lake.z - 2, FISHING.lake)]), this.row(bag.length ? SAID.inBag : SAID.empty, bag.map(([k, [c]]) => `${thing(k)} ×${c}`).join(', '), bag.length ? `${SAID.together(rupees(worth()))}. ${SAID.sellAt}` : SAID.sellAt))];
+  }
+  // Everybody the player can become friends with.
+  tab_pals() {
+    const p = this.pals(); return [make('p', '', PALS.text), make('ul', 'rows', ...Object.keys(FRIENDS).map(k => { const b = bond(k), [x, z] = p.spot(k), love = save.partner === k, f = FRIENDS[k].likes[0]; return this.row(`${NAMES[k]}  ${hearts(k)}`, PALS.who[k], love ? save.wed ? PALS.spouse : PALS.partner : b.met ? b.gift ? PALS.likes(PALS.fits[f]) : '' : PALS.unknown, [this.go(x, z, NAMES[k])], love ? 'big' : ''); }))];
+  }
   tab_work() {
     return [make('p', '', LIFE.workText + ' ' + LIFE.perDay(rupees(this.income()))), make('ul', 'rows', ...WORKS.map(w => { const n = save.works[w.id] ?? 0, shut = save.story < (w.after ?? 0), here = this.near(w.x, w.z), cost = priceOf(w, n); return this.row(LIFE.works[w.id], shut ? LIFE.workLock(w.after) : n > 2 ? `${LIFE.lv(3)}. ${LIFE.maxed}` : n ? LIFE.lv(n) : '', LIFE.pays(rupees(w.pay * growth[Math.max(0, n - 1)])), shut || n > 2 ? [] : [here ? [n ? LIFE.grow(rupees(cost)) : LIFE.invest(rupees(cost)), () => this.grow(w), save.bank < cost] : this.go(w.x, w.z, LIFE.works[w.id])], shut ? 'dim' : n ? 'big' : ''); }))];
   }
   worth() { return save.bank + sum(HOUSE.slice(0, save.house)) + sum(save.extra.map(k => EXTRA[k] ?? 0)) + sum(save.own.map(i => PRICE(this.fleet[i]))) + sum(WORKS.map(w => sum([0, 1, 2].slice(0, save.works[w.id] ?? 0).map(l => priceOf(w, l))))); }
   tab_me() {
-    const r = STEPS.filter(n => save.respect >= n).length - 1, next = STEPS[r + 1], S = LIFE.stats, k = next ? (save.respect - STEPS[r]) / (next - STEPS[r]) : 1, bar = make('div', 'track', make('i')); bar.firstChild.style.transform = `scaleX(${k})`; const b = make('button', 'plain', LIFE.rename(save.name || NAMES.hero)); b.onclick = () => this.rename(); const c = make('button', 'plain', SAY.again); c.disabled = this.story.busy; c.onclick = this.again;
-    return [make('h3', '', `${save.name || NAMES.hero}, ${LIFE.ranks[r]}`), make('p', '', LIFE.respect(save.respect) + (next ? '. ' + LIFE.nextRank(next - save.respect, LIFE.ranks[r + 1]) : '')), bar, make('dl', 'stats', ...[[LIFE.health, `${Math.round(save.health)}%`], [T.energy, `${Math.round(save.energy)}%`], [S.worth, rupees(this.worth())], [S.jobs, save.runs], [S.rides, save.shifts], [S.cricket, save.cricket], [S.volley, save.volley], [S.carrom, save.carrom], [S.omi, save.omi]].map(([a, v]) => make('div', '', make('dt', '', a), make('dd', '', String(v))))), make('div', 'row', b, c)];
+    const r = STEPS.filter(n => save.respect >= n).length - 1, next = STEPS[r + 1], S = LIFE.stats, k = next ? (save.respect - STEPS[r]) / (next - STEPS[r]) : 1, bar = make('div', 'track', make('i')); bar.firstChild.style.transform = `scaleX(${k})`; const b = make('button', 'plain', LIFE.rename(save.name || NAMES.hero)); b.onclick = () => this.rename(); const c = make('button', 'plain', SAY.again); c.disabled = this.story.busy; c.onclick = this.again; const d = make('button', 'plain', LOOK.open); d.onclick = this.dress;
+    return [make('h3', '', `${save.name || NAMES.hero}, ${LIFE.ranks[r]}`), make('p', '', LIFE.respect(save.respect) + (next ? '. ' + LIFE.nextRank(next - save.respect, LIFE.ranks[r + 1]) : '')), bar, make('dl', 'stats', ...[[LIFE.health, `${Math.round(save.health)}%`], [T.energy, `${Math.round(save.energy)}%`], [S.worth, rupees(this.worth())], [S.jobs, save.runs], [S.rides, save.shifts], [S.cricket, save.cricket], [S.volley, save.volley], [S.carrom, save.carrom], [S.omi, save.omi]].map(([a, v]) => make('div', '', make('dt', '', a), make('dd', '', String(v))))), make('div', 'row', d, b, c)];
   }
 }

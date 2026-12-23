@@ -12,7 +12,7 @@ const isTree = v => v && typeof v === 'object', copy = v => !isTree(v) ? v : Arr
 const part = (from, like) => Array.isArray(like) ? like.map((x, i) => isTree(x) ? part(from[i], x) : from[i]) : Object.fromEntries(Object.keys(like).map(k => [k, isTree(like[k]) ? part(from[k], like[k]) : from[k]])), SI = Object.fromEntries(Object.keys(UI).map(k => [k, part(LIVE[k], UI[k])]));
 const put = (to, from) => { for (const k in from) if (isTree(from[k])) put(to[k], from[k]); else to[k] = from[k]; };
 const pair = (a, b) => { if (typeof a === 'string') { if (typeof b === 'string') en.set(a, b); } else if (isTree(a) && isTree(b)) for (const k in b) if (k in a) pair(a[k], b[k]); };
-for (const k in TALK) pair(k === 'PASSENGERS' ? PASSENGERS : text[k], TALK[k]); for (const k of ['NAMES', 'PETS', 'PASSENGERS', 'PLACES']) pair(SI[k], UI[k]); for (const l of Object.values(script.LINES)) for (const [, si, e] of l) en.set(si, e);
+for (const k in TALK) pair(k === 'PASSENGERS' ? PASSENGERS : text[k], TALK[k]); for (const k of ['NAMES', 'PETS', 'PASSENGERS', 'PLACES']) pair(SI[k], UI[k]); for (const l of Object.values(script.LINES)) for (const [, si, e] of l) en.set(si, e); for (const o of Object.values(script.BONDS)) for (const [si, e] of Object.values(o)) en.set(si, e);
 
 // People say "son" or "brother" to somebody they do not know. Here everybody knows the player.
 const CALL = /(?:පුතේ|මල්ලි|අයියේ|අයියා(?= තමයි))(?![\u0D80-\u0DFF\u200d])/g;

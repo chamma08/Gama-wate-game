@@ -10,8 +10,8 @@ const MEN = [WHITE, '#a8432c', '#50669e', '#3d7a6d', '#6f8f63', '#c9c2ae', '#7b5
 function look(i, r) {
   const old = i % 7 === 4, hair = old ? '#9a958c' : '#151210', skin = Math.floor(r() * 3);
   if (i % 6 === 5) return { look: { skin, top: '#f1efe8', bottom: r() < .5 ? '#f1efe8' : '#2c4a86', hair, female: r() < .5, skirt: r() < .5 }, size: .8 + r() * .06 }; // on the way from school
-  if (i % 2) { const c = pick(WOMEN, r), saree = r() < .6; return { look: { skin, top: saree ? c : pick(WOMEN, r), bottom: saree ? c : pick(SARONG, r), sash: saree ? c : undefined, hair, skirt: true, female: true, prop: i % 9 === 1 ? 'aunty' : undefined }, size: .92 + r() * .06 }; }
-  const wrapped = r() < .4; return { look: { skin, top: pick(MEN, r), bottom: pick(wrapped ? SARONG : LEGS, r), hair, skirt: wrapped, moustache: r() < .45, prop: i % 8 === 2 ? 'office' : undefined, cap: i % 9 === 6 ? '#2f4a6f' : undefined }, size: .97 + r() * .09 };
+  if (i % 2) { const c = pick(WOMEN, r), saree = r() < .6; return { look: { style: pick(['bun', 'bun', 'plait', 'loose', 'bob', 'pony'], r), glasses: r() < .12 ? 'clear' : undefined, skin, top: saree ? c : pick(WOMEN, r), bottom: saree ? c : pick(SARONG, r), sash: saree ? c : undefined, hair, skirt: true, female: true, prop: i % 9 === 1 ? 'aunty' : undefined }, size: .92 + r() * .06 }; }
+  const wrapped = r() < .4; const more = { style: pick(['short', 'short', 'crop', 'curly', 'long', 'bald'], r), beard: r() < .3 ? pick(['stubble', 'full', 'goatee'], r) : undefined, glasses: r() < .15 ? 'clear' : undefined, stripe: r() < .2 ? '#efe9da' : undefined }; return { look: { ...more, skin, top: pick(MEN, r), bottom: pick(wrapped ? SARONG : LEGS, r), hair, skirt: wrapped, moustache: r() < .45, prop: i % 8 === 2 ? 'office' : undefined, cap: i % 9 === 6 ? '#2f4a6f' : undefined }, size: .97 + r() * .09 };
 }
 
 export class Folk {

@@ -119,6 +119,7 @@ export const sfx = {
   // A small crowd: clapping, with a few whistles when it is a big moment.
   cheer(v = 1) { for (let i = 0; i < 26 * v + 8; i++) setTimeout(() => noise(.035, (.05 + Math.random() * .07) * v, 2300 + Math.random() * 1500), 60 + Math.random() * 1500 + i * 12); if (v > .7) for (const d of [.1, .7]) tone('sine', 1900, 2600, .28, .035, d); },
   clack(v) { noise(.03, Math.min(.5, v / 2600), 3200); tone('sine', 1500, 900, .025, Math.min(.2, v / 6000)); },
+  splash(v = 1) { noise(.34, .34 * v, 1900); noise(.16, .3 * v, 700); tone('sine', 420, 150, .14, .1 * v); }, reel() { noise(.018, .1, 5200); }, pour() { for (let i = 0; i < 9; i++) setTimeout(() => noise(.14, .1, 2600 + Math.random() * 1200), i * 115); },
   drop() { noise(.12, .3, 900); tone('sine', 260, 120, .12, .2); },
   card() { noise(.06, .22, 4200); },
   sip() { noise(.34, .1, 2900); tone('sine', 300, 180, .09, .05, .4); },

@@ -8,6 +8,12 @@ Drive a three-wheeler, bus, lorry, tractor, car, motorbike or bicycle, carry pas
 
 The game asks for your name and everyone in the village uses it. The story has 14 chapters, and there are 11 smaller village jobs, one of them about Grandpa's old three-wheeler. Take them in your own time: people with something for you have a **!** over their heads.
 
+Choose how you look: skin, hair, beard, glasses, clothes and hats. You can change it any time from the pause menu.
+
+Look after Grandpa's old garden by the paddy field and grow okra, chillies, tomatoes, brinjal and pumpkins. Fish from the jetty or at the lake. Sell what you grow and catch, or give it to friends.
+
+Get to know the people of the village. Talk to them, bring them presents they like and take them out for tea, a walk on the beach or the sunset. With four of them it can grow into love, and one day a wedding by the sea.
+
 Save up to build a house by the sea in five stages, buy or rent vehicles, and put money into village businesses that pay you every morning. Look after your health, too.
 
 ## Controls
@@ -18,9 +24,10 @@ Save up to build a house by the sea in five stages, buy or rent vehicles, and pu
 | Look around | Drag the mouse | Drag on the right side |
 | Get in, get out, talk | E | Yellow button |
 | Horn, jump | Space | Blue button |
+| Fishing: cast, hook, reel in (hold) | Space or E | Yellow button |
 | Run | Shift | Push the stick all the way |
 | Map | M | Tap the round map |
-| My life: jobs, house, vehicles, businesses | L | House button |
+| My life: jobs, friends, farm and fishing, house, vehicles, businesses | L | House button |
 | Open or close the objectives box | J | Tap its title |
 | Track or untrack a job | T | Button in the box |
 

@@ -11,6 +11,8 @@ import { MENU } from './text.js';
 import { hills, pond, Turf } from './land.js';
 import { paintLots, lotAt } from './parking.js';
 import { onPlot, SOLIDS } from './estate.js';
+import { Guests } from './guests.js';
+import { grounds, deck, JETTY } from './farm.js';
 
 export const LINES = [-110, -66, -22, 22, 66, 110];
 export const ROAD = 5, WALK = 1.7;
@@ -237,7 +239,8 @@ export function buildTown(scene) {
 
   // Paddy field (two blocks)
   { const x = 66, z = 0, b = new Builder(); plate(b, x, z, 78, 34, '#7f9a45');
-    for (let i = 0; i < 6; i++) for (let j = 0; j < 3; j++) { const px = x - 31 + i * 12.4, pz = z - 9.6 + j * 9.8, wet = rnd() < .3; b.box(px, .1, pz, 11.4, .14, 8.8, wet ? '#7fb2b0' : pick(['#a9cc4e', '#93c04a', '#c2d25a'], rnd), flatOpt); for (let r = -3.6; r <= 3.6; r += 1.2) for (let c = -5; c <= 5; c += wet ? 2 : 1.25) { rice.push({ x: px + c, z: pz + r, r: c * 7 + r, s: R(.3, .55) * 2.1 }); pick(['#8fc046', '#b4d357', '#7fb03e'], rnd); if (!wet) rice.push({ x: px + c + .6, z: pz + r + .55, r: c * 3 - r, s: .8 }); } }
+    for (let i = 0; i < 6; i++) for (let j = 0; j < 3; j++) { const px = x - 31 + i * 12.4, pz = z - 9.6 + j * 9.8, wet = rnd() < .3, ours = i < 3 && j === 2, sown = rice.length; (ours ? new Builder() : b).box(px, .1, pz, 11.4, .14, 8.8, wet ? '#7fb2b0' : pick(['#a9cc4e', '#93c04a', '#c2d25a'], rnd), flatOpt); for (let r = -3.6; r <= 3.6; r += 1.2) for (let c = -5; c <= 5; c += wet ? 2 : 1.25) { rice.push({ x: px + c, z: pz + r, r: c * 7 + r, s: R(.3, .55) * 2.1 }); pick(['#8fc046', '#b4d357', '#7fb03e'], rnd); if (!wet) rice.push({ x: px + c + .6, z: pz + r + .55, r: c * 3 - r, s: .8 }); } if (ours) rice.length = sown; }
+    grounds(b, post, solid);
     b.cyl(x + 6, .2, z + .2, .07, 2, '#6a4a32', { seg: 5 }).box(x + 6, 1.4, z + .2, 1.7, .5, .2, '#d8281c').blob(x + 6, 2.2, z + .2, .25, .25, .25, '#d9b46a'); post(x + 6, z + .2, .3);
     for (let k = 0; k < 7; k++) { const px = x + R(-34, 34), pz = z + R(-13, 13); b.box(px, .2, pz, .05, .5, .05, '#33272a').blob(px, .85, pz, .2, .2, .34, '#fffdf7', { detail: 0 }).box(px, .95, pz + .28, .07, .4, .07, '#fffdf7').box(px, 1.3, pz + .4, .06, .06, .28, '#f59a2c'); }
     palm(x - 37, z - 13); palm(x + 37, z + 13); palm(x + 37, z - 13); add(b); }
@@ -317,8 +320,9 @@ export function buildTown(scene) {
     // Fish drying racks and nets, which gave the village its name
     for (const q of [0, 1]) { const rx = x + 9.5 + q * 3.2; b.box(rx, .8, z + 1, 1.9, .05, 4, '#9a6238'); for (const [i, j] of [[-.8, -1.8], [.8, -1.8], [-.8, 1.8], [.8, 1.8]]) b.rod([rx + i, 0, z + 1 + j], [rx + i, .8, z + 1 + j], .045, '#6a4a32'); for (let k = 0; k < 26; k++) b.ball(rx - .7 + (k % 5) * .35, .88, z - .7 + Math.floor(k / 5) * .66, .05, .025, .2, pick(['#b8a88c', '#a3927a', '#c4b698'], rnd), { m: 0, ry: R(-.4, .4) }); solid(rx, z + 1, 1.9, 4, 1); }
     sign(16, x, 3.55, z - 4.95, 3.8, Math.PI); add(b);
-    [[CROWD[0], 'sit', 4.36, -1.5, -Math.PI / 2], [SIRI, 'cards', 3.62, 1.9, -Math.PI / 2], [BANDU, 'cards', 2.7, 2.82, Math.PI], [CROWD[3], 'cards', 2.7, .98, 0], [{ ...CROWD[1], moustache: true, top: '#6f8f63' }, 'sit', .42, 3.0, -.5], [CROWD[5], 'sit', -4.1, -6.9, Math.PI / 2], [{ ...CROWD[1], top: '#3f6f86' }, 'sit', -2.3, -6.9, -Math.PI / 2], [{ ...CROWD[4], top: '#efe6cf', apron: 1 }, 'idle', -4.85, .4, Math.PI / 2]].forEach(([l, kind, px, pz, t], k) => { const p = statue(kind === 'idle' ? l : { ...l, hold: kind === 'cards' ? 'cards' : true }, kind, k); p.position.set(x + px, kind === 'idle' ? fl : pz < -5 ? .54 : .7, z + pz); p.rotation.y = t; if (l.apron) { boards.keeper = still(bake(new THREE.Group().add(p))); scene.add(boards.keeper); } else (kind === 'cards' ? players : still2).push(p); });
+    [[SIRI, 'cards', 3.62, 1.9, -Math.PI / 2], [BANDU, 'cards', 2.7, 2.82, Math.PI], [{ ...CROWD[4], top: '#efe6cf', apron: 1 }, 'idle', -4.85, .4, Math.PI / 2]].forEach(([l, kind, px, pz, t], k) => { const p = statue(kind === 'idle' ? l : { ...l, hold: kind === 'cards' ? 'cards' : true }, kind, k); p.position.set(x + px, kind === 'idle' ? fl : pz < -5 ? .54 : .7, z + pz); p.rotation.y = t; if (l.apron) { boards.keeper = still(bake(new THREE.Group().add(p))); scene.add(boards.keeper); } else (kind === 'cards' ? players : still2).push(p); });
     { const g = new THREE.Group(); g.add(...players); const idle = still(bake(g)); scene.add(idle); boards.seaCards = new CardTable(scene, x + 2.7, z + 1.9, -Math.PI / 2, [BANDU, SIRI, CHAMINDA], idle); }
+    boards.guests = new Guests(scene, x, z);
     boards.sea = new Board(scene, x + 3.4, 0, z - 1.5, Math.PI, CHAMINDA, true);
     spots.push({ kind: 'tea', x: x - 2.9, z: z + .3, r: 1.6, sea: true }, { kind: 'carrom', x: x + 2.3, z: z - 1.9, r: 1.3, sea: true }, { kind: 'omi', x: x + 1.5, z: z + 1.9, r: 1.2, sea: true }); }
   // Everything inside and in front of the wadiya.
@@ -413,16 +417,17 @@ export function buildTown(scene) {
   const small = matchMedia('(pointer: coarse)').matches, turf = new Turf(scene, lawn, small ? { count: 1700, reach: 14 } : {});
 
   return {
-    turf, boxes, plot, shades, posts, holes, crowd: [], water, lake, spots, boards, near, bounds: { x0: -248, x1: 248, z0: -117.6, z1: 137.5 },
+    turf, boxes, plot, shades, posts, holes, crowd: [], water, lake, spots, boards, near, bounds: { x0: -248, x1: 248, z0: -117.6, z1: 137.5, jetty: JETTY },
     // Road surface under a point: 0 road, 1 pavement, 2 off-road
     surface(x, z) { let kind = lotAt(x, z) ? 1 : 2; for (const e of EDGES) { const d = toEdge(e, x, z).d; if (d < e.half) return 0; if (d < ROAD + WALK && e.half === ROAD) kind = 1; } return kind; },
-    height(x, z, s) { const u = s ?? this.surface(x, z); return u === 0 ? 0 : u === 1 ? lotAt(x, z)?.y ?? .14 : Math.abs(x) < 104 && Math.abs(z) < 104 ? .17 : Math.abs(x - WADIYA.x) < 6.5 && Math.abs(z - WADIYA.z) < 4.3 ? .1 : z > 131 ? -.04 - (z - 131) * .05 : -.04; },
+    height(x, z, s) { if (z > JETTY.z0 && z < JETTY.z1 + .4 && Math.abs(x - JETTY.x) < JETTY.w + .15) return deck(z); const u = s ?? this.surface(x, z); return u === 0 ? 0 : u === 1 ? lotAt(x, z)?.y ?? .14 : Math.abs(x) < 104 && Math.abs(z) < 104 ? .17 : Math.abs(x - WADIYA.x) < 6.5 && Math.abs(z - WADIYA.z) < 4.3 ? .1 : z > 131 ? -.04 - (z - 131) * .05 : -.04; },
     // Hold the train at a place on the line, or let it run again with null.
     rail(x) { loco.hold(x); }, train: loco,
     setNight(n) { if (pour) { pour(this); pour = null; } boards.sea.glow(n); pools.material.opacity = n * .62; pools.visible = n > .02; },
     // The same people never appear twice: whoever is acting in the story leaves their seat at the tables and behind the counter.
-    double(who) { const { sea, seaCards, keeper } = boards; keeper.visible = !who.has('mudalali'); if (!sea.busy) sea.guest.visible = !who.has('chaminda'); if (!seaCards.busy) seaCards.others.visible = !who.has('siri') && !who.has('bandu'); },
+    double(who) { const { sea, seaCards, keeper, guests } = boards; keeper.visible = !who.has('mudalali'); if (!sea.busy) sea.guest.visible = !who.has('chaminda'); if (!seaCards.busy) seaCards.others.visible = guests.regulars && !who.has('siri') && !who.has('bandu'); if (guests.cards) guests.cards.visible = !seaCards.busy; },
     update(dt, t, body) {
+      boards.guests.tick(dt, Math.hypot(WADIYA.x - body.x, WADIYA.z - body.z));
       for (const b of [boards.sea, boards.shop]) b.idle(dt, Math.hypot(b.group.position.x - body.x, b.group.position.z - body.z));
       for (const b of [boards.seaCards, boards.shopCards]) b.idle(Math.hypot(b.group.position.x - body.x, b.group.position.z - body.z));
       loco.update(dt, t, body); water.material.uniforms.t.value = t;

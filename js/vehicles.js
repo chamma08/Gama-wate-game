@@ -1,5 +1,6 @@
 // Every vehicle the player can take, and walking. Heading 0 faces +z; forward is (sin h, cos h).
-import { tuk, motorbike, bicycle, car, van, lorry, bus, tractor, person, pose, settle, seatedLook, HERO } from './models.js';
+import { tuk, motorbike, bicycle, car, van, lorry, bus, tractor, person, pose, settle, seatedLook } from './models.js';
+import { heroLook } from './looks.js';
 import { bayOf } from './parking.js';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = (k, dt) => 1 - Math.exp(-k * dt);
 
@@ -35,7 +36,7 @@ export function resolve(o, ends, r, world, self) {
     for (const p of cell.posts) { const dx = x - p.x, dz = z - p.z, m = r + p.r, d = Math.hypot(dx, dz); if (d < m && d > 1e-4) push(dx / d, dz / d, m - d, 0, 0, 'post'); }
     for (const k of world.hulls(x, z, self)) { const dx = x - k.x, dz = z - k.z, m = r + k.r, d = Math.hypot(dx, dz); if (d < m && d > 1e-4) push(dx / d, dz / d, m - d, k.vx, k.vz, k.owner); }
   }
-  const B = world.town.bounds; o.x = clamp(o.x, B.x0, B.x1); o.z = clamp(o.z, B.z0, B.z1); return { power, what };
+  const B = world.town.bounds, J = B.jetty; o.x = clamp(o.x, B.x0, B.x1); if (o.z > 136.8 && Math.abs(o.x - J.x) < J.w + .5) { o.x = clamp(o.x, J.x - J.w, J.x + J.w); o.z = clamp(o.z, B.z0, J.z1 - .35); } else o.z = clamp(o.z, B.z0, B.z1); return { power, what };
 }
 
 export class Vehicle {
@@ -78,10 +79,15 @@ for (const k of Object.values(KINDS)) { k.lean_ = k.lean; delete k.lean; }
 
 export class Walker {
   constructor(scene) {
-    this.up = person(HERO); this.down = person(seatedLook(HERO)); this.glass = person({ ...seatedLook(HERO), hold: true }); this.scene = scene; scene.add(this.up); this.down.visible = this.glass.visible = false; scene.add(this.glass);
+    this.scene = scene; this.dress(heroLook());
     this.circles = [0]; this.r = .34; this.reset(-12, 111, 1.6);
   }
   reset(x, z, h) { Object.assign(this, { x, z, h, vx: 0, vz: 0, y: 0, vy: 0, speed: 0, phase: 0, air: false, idle: 0, mix: 1, kind: '', land: 0, turn: 0, push: 0 }); }
+  // Three figures: standing, at the wheel and with a glass in hand. New clothes take the place of the old ones wherever they are.
+  dress(l) {
+    const old = [this.up, this.down, this.glass], now = [person(l), person(seatedLook(l)), person({ ...seatedLook(l), hold: true })]; now.forEach((p, i) => { const o = old[i], home = o ? o.parent : i === 1 ? null : this.scene; p.visible = o ? o.visible : i === 0; if (o) { p.position.copy(o.position); p.rotation.copy(o.rotation); o.removeFromParent(); } home?.add(p); });
+    [this.up, this.down, this.glass] = now; this.look = l; pose(this.up, 'idle', 0); pose(this.down, this.ride ?? 'tuk'); pose(this.glass, 'sit', 0);
+  }
   // dx, dz: wanted direction, length 0 to 1.
   update(dt, dx, dz, run, jump, world) {
     const h0 = this.h, v0 = this.speed, want = run ? 6.4 : 2.7, k = ease(this.air ? 2 : 11, dt); this.vx += (dx * want - this.vx) * k; this.vz += (dz * want - this.vz) * k; this.x += this.vx * dt; this.z += this.vz * dt;
@@ -98,7 +104,7 @@ export class Walker {
   }
   // Knees give when the feet land after a jump.
   crouch(dt) { if (this.land <= 0) return; const { hips, legs, torso } = this.up.userData, l = this.land; hips.position.y -= .13 * l; torso.rotation.x += .3 * l; for (const g of legs) { g.a.rotation.x -= .55 * l; g.k.rotation.x += 1.05 * l; } this.land = Math.max(0, l - dt * 3.6); }
-  board(v) { this.up.visible = false; this.down.visible = !v.hidden; if (!v.hidden) { v.driver.add(this.down); pose(this.down, v.pose); } }
+  board(v) { this.up.visible = false; this.down.visible = !v.hidden; if (!v.hidden) { v.driver.add(this.down); this.ride = v.pose; pose(this.down, v.pose); } }
   leave(v, world) {
     const fx = Math.sin(v.h), fz = Math.cos(v.h), side = v.r + .75, reach = Math.max(...v.circles) + v.r + .7;
     for (const [a, b] of [[side, 0], [-side, 0], [side, -1.4], [-side, -1.4], [side, 1.4], [-side, 1.4], [0, -reach], [0, reach]]) {

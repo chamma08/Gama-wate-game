@@ -12,7 +12,7 @@ import { Runner, along } from './runner.js';
 import { PITCH, COURT, WADIYA } from './town.js';
 import { park, setDown } from './parking.js';
 import { rupees } from './text.js';
-import { LINES, SAY, TITLES, NAMES, VOICE, FUND, GAIN, CREDITS, ABOUT, JOBS } from './script.js';
+import { LINES, SAY, TITLES, NAMES, voiceOf, FUND, GAIN, CREDITS, ABOUT, JOBS } from './script.js';
 
 // A sheet of old paper with somebody's words on it.
 function letter(text, from) {
@@ -21,14 +21,15 @@ function letter(text, from) {
   for (const w of text.replace(/["“”]/g, '').split(' ')) { if (line && g.measureText(line + w).width > 590) put(); line += w + ' '; } put(); g.textAlign = 'right'; g.font = g.font.replace('44px', '50px'); g.fillText(from, 640, 446); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return new THREE.Mesh(new THREE.PlaneGeometry(.36, .26, 1, 1), new THREE.MeshStandardMaterial({ map: t, roughness: .95, side: THREE.DoubleSide, emissive: '#fff', emissiveMap: t, emissiveIntensity: .25 }));
 }
 
-const $ = id => document.getElementById(id), STOP = Symbol('stopped'), v3 = (...a) => new THREE.Vector3(...a), WOMEN = ['cook', 'achchi', 'dilini', 'nurse', 'emma', 'teacher'];
-const LOOKS = {
+const $ = id => document.getElementById(id), STOP = Symbol('stopped'), v3 = (...a) => new THREE.Vector3(...a), WOMEN = ['cook', 'achchi', 'dilini', 'nurse', 'emma', 'teacher', 'nethmi', 'tharushi'];
+export const LOOKS = {
   siri: { skin: 2, top: '#e9e2d0', bottom: '#4a5a3c', hair: '#a9a49a', moustache: true, skirt: true, fine: true }, mudalali: { skin: 0, top: '#efe7d4', bottom: '#6b2a2a', hair: '#5a5650', moustache: true, skirt: true, fine: true },
   wickrama: { skin: 1, top: '#dfe6ee', bottom: '#1f232b', hair: '#17130f', prop: 'office', fine: true }, bandu: { skin: 0, top: '#a8432c', bottom: '#2b3542', hair: '#151210', moustache: true, fine: true },
   cook: { skin: 1, top: '#c79a2e', bottom: '#5b2a68', hair: '#151210', skirt: true, female: true, sash: '#5b2a68', fine: true }, sandun: { skin: 1, top: '#2f7d4a', bottom: '#23303f', hair: '#120f0d', fine: true },
   achchi: { skin: 2, top: '#e6e1d6', bottom: '#4f6f8f', hair: '#b9b4aa', skirt: true, female: true, sash: '#4f6f8f', fine: true }, mahout: { skin: 0, top: '#7a5a3a', bottom: '#8a3a2a', hair: '#151210', skirt: true, fine: true },
   chaminda: { skin: 1, top: '#2f7f86', bottom: '#4a3a2c', hair: '#151210', fine: true }, ranga: { skin: 2, top: '#31343b', bottom: '#4a5563', hair: '#120f0d', moustache: true, fine: true }, silva: { skin: 1, top: '#f4f2ec', bottom: '#5a1f24', hair: '#2a2522', moustache: true, sleeves: true, fine: true },
   dilini: { skin: 1, top: '#f1ece0', bottom: '#f1ece0', skirt: true, hair: '#151210', female: true, prop: 'bride', fine: true }, nurse: { skin: 0, top: '#f6f7f8', bottom: '#f6f7f8', skirt: true, hair: '#17130f', female: true, fine: true }, emma: { skin: '#d9a585', top: '#d58a2c', bottom: '#c4b48a', hair: '#a8643a', female: true, prop: 'tourist', fine: true }, teacher: { skin: 1, top: '#2f7f6a', bottom: '#2f7f6a', skirt: true, hair: '#17130f', female: true, sash: '#d9b13a', fine: true },
+  nethmi: { skin: 1, top: '#8fae4a', bottom: '#35617c', skirt: true, hair: '#151210', female: true, style: 'plait', fine: true }, tharushi: { skin: 0, top: '#a84a63', bottom: '#23303f', hair: '#1d1310', female: true, style: 'loose', fine: true }, ruwan: { skin: 2, top: '#2f7f86', stripe: '#efe9da', bottom: '#6f7f93', hair: '#120f0d', style: 'curly', beard: 'stubble', fine: true }, kavindu: { skin: 0, top: '#e9e2d0', bottom: '#2b3542', hair: '#17110e', style: 'long', beard: 'goatee', moustache: true, fine: true },
   gardener: { skin: 2, top: '#8a7a4a', bottom: '#3f5a3a', hair: '#7a756c', skirt: true, moustache: true, fine: true }, kasun: { skin: 0, top: '#f1eee4', bottom: '#2b3542', hair: '#151210', cap: '#1f4585', fine: true }, baas: { skin: 2, top: '#d9d2bf', bottom: '#4a5563', hair: '#4f4a44', cap: '#d9a422', moustache: true, fine: true },
   seeya: { skin: 2, top: '#efe9da', bottom: '#e6dfcc', hair: '#e9e6df', moustache: true, skirt: true, fine: true }, amma: { skin: 1, top: '#b5533a', bottom: '#8a3a52', skirt: true, hair: '#151210', female: true, sash: '#8a3a52', fine: true }, little: { skin: 1, top: '#6b9bc9', bottom: '#2b3550', hair: '#151210', cap: '#c8372b' },
   kid0: { skin: 1, top: '#f3f1ea', bottom: '#1f3f7a', hair: '#151210' }, kid1: { skin: 0, top: '#f3f1ea', bottom: '#f3f1ea', skirt: true, hair: '#151210', female: true }, kid2: { skin: 2, top: '#f3f1ea', bottom: '#1f3f7a', hair: '#1a1512' },
@@ -115,6 +116,8 @@ export class Story {
     if (k === 'hero') { const a = this.hero ??= new Athlete(null, this.scene, this.walker.up); a.face_ ??= liveFace(a.p, gloss); a.name = k; return a; }
     let a = this.cast[k]; if (!a) { a = this.cast[k] = new Athlete(LOOKS[k], this.scene); a.p.scale.setScalar(SIZE[k] ?? 1); a.face_ = liveFace(a.p, gloss); a.name = k; } a.shown = true; return a;
   }
+  // The player looks different now, and so does the child in the old days.
+  newLook(l) { this.hero?.face_.gone(); this.hero = null; LOOKS.little = { ...l, fine: false, beard: undefined, moustache: undefined, brim: undefined, glasses: undefined, sash: undefined, skirt: !!l.female, hair: '#151210', style: l.female ? 'plait' : 'short', cap: l.female ? undefined : '#c8372b' }; }
   place(k, x, z, h, face = h) { const a = this.person(k); a.floor = this.town.height(x, z); a.put(x, z, h); a.face = face; a.rest = 'idle'; a.y = a.floor; a.update(0); return a; }
   dismiss(k) { const a = this.cast[k]; if (a) { a.face_.gone(); a.gone(); delete this.cast[k]; } }
   dismissAll() { for (const k in this.cast) this.dismiss(k); }
@@ -152,7 +155,7 @@ export class Story {
     for (const [i, [k, t]] of L.entries()) {
       if (this.quick) break; const a = P[k] ?? this.person(k), o = this.person(last !== k ? last : L.slice(i).find(l => l[0] !== k)?.[0] ?? L.slice(0, i).reverse().find(l => l[0] !== k)?.[0] ?? 'hero'); if (L[i + 1]?.[0] !== k) last = k;
       a.face = Math.atan2(o.x - a.x, o.z - a.z); for (const n in P) if (n !== k && !P[n].to) P[n].face = Math.atan2(a.x - P[n].x, a.z - P[n].z); a.rest = 'talk';
-      const time = Math.max(lasts(t) + .4, 1.1 + t.length * .055); if (i || wide !== 'keep') this.frame(a, o, i === 0 && !wide || i % 4 === 3 ? 'two' : 'close', time); $('filmSay').hidden = false; $('filmSay').children[0].textContent = NAMES[k]; $('filmSay').children[1].textContent = shown(t); this.speaker = a; a.until = this.t + (lasts(t) || time - .4); say(t, VOICE[k], 1); this.skipLine = false;
+      const time = Math.max(lasts(t) + .4, 1.1 + t.length * .055); if (i || wide !== 'keep') this.frame(a, o, i === 0 && !wide || i % 4 === 3 ? 'two' : 'close', time); $('filmSay').hidden = false; $('filmSay').children[0].textContent = NAMES[k]; $('filmSay').children[1].textContent = shown(t); this.speaker = a; a.until = this.t + (lasts(t) || time - .4); say(t, voiceOf(k), 1); this.skipLine = false;
       const end = this.t + time; await this.wait(() => this.t >= end || this.quick || this.skipLine); a.rest = 'idle'; a.until = 0; if (this.quick || this.skipLine) hush(); this.skipLine = false;
     }
     this.speaker = null; this.clearSay();
@@ -187,7 +190,7 @@ export class Story {
   async backstory() {
     const X = WADIYA.x, Z = 116.8, px = -8, pz = -114.1, t = this.fleet[6], near = this.fleet.filter(v => Math.hypot(v.x - X, v.z - WADIYA.z) < 17), past = on => { document.body.classList.toggle('past', on); this.town.modern.visible = !on; for (const v of near) v.away = on; }, before = this.hour();
     // One line of the letter over one shot.
-    const read = async (i, from, at, o) => { if (this.quick) return; const [k, l] = LINES.letter[i], time = Math.max(lasts(l) + 1, 2.4 + l.length * .045); this.shot(from, at, { ...o, time: time + .5 }); $('filmSay').hidden = false; $('filmSay').children[0].textContent = NAMES[k]; $('filmSay').children[1].textContent = shown(l); say(l, VOICE[k], 1); this.skipLine = false; const end = this.t + time; await this.wait(() => this.t >= end || this.quick || this.skipLine); if (this.quick || this.skipLine) hush(); this.skipLine = false; };
+    const read = async (i, from, at, o) => { if (this.quick) return; const [k, l] = LINES.letter[i], time = Math.max(lasts(l) + 1, 2.4 + l.length * .045); this.shot(from, at, { ...o, time: time + .5 }); $('filmSay').hidden = false; $('filmSay').children[0].textContent = NAMES[k]; $('filmSay').children[1].textContent = shown(l); say(l, voiceOf(k), 1); this.skipLine = false; const end = this.t + time; await this.wait(() => this.t >= end || this.quick || this.skipLine); if (this.quick || this.skipLine) hush(); this.skipLine = false; };
     const cut = async (x, z, set) => { if (this.quick) return; await this.fade(true); this.clearSay(); this.dismissAll(); this.focus = { x, z }; this.clearRoad(x, z); set(); await this.fade(false); };
     try {
       await this.open('letter', X, Z); this.unride(); this.person('hero').shown = false; this.look(6.35); await this.card(SAY.letter, 2); await this.fade(false); await read(0, [34, 13, 176], [-30, 3, 112], { to: [4, 17, 168], look: [-44, 4, 108], fov: 46 });
@@ -374,7 +377,7 @@ export class Story {
   async anyRide(text, v) { await this.wait(() => { this.aim(text, { x: v.x, z: v.z, r: 2.6, live: v }); return !!this.me.vehicle; }); this.aim('', null); }
   async meetAt(k, x, z, h, text) { const a = this.place(k, x, z, h); a.greets = true; let said = false; this.aim(text, { x, z, r: 2.6 }); this.offer = { x, z, r: 2.6, text: SAY.talk(NAMES[k]), run: () => { said = true; } }; await this.wait(() => said); a.greets = false; this.offer = null; this.aim('', null); }
   // One recorded line while the game goes on.
-  async sayNow(key, i) { const [k, t] = LINES[key][i]; this.caption(NAMES[k], t); say(t, VOICE[k], 1); await this.pause(Math.max(1.2, lasts(t) * .8)); }
+  async sayNow(key, i) { const [k, t] = LINES[key][i]; this.caption(NAMES[k], t); say(t, voiceOf(k), 1); await this.pause(Math.max(1.2, lasts(t) * .8)); }
   // Things lying about: walk up to one and it is picked up.
   async pick(list, text, make, { each, inOrder } = {}) {
     const left = list.map(([x, z], i) => { const c = make(i); c.position.set(x, this.town.height(x, z), z); this.scene.add(c); this.props.push(c); return { x, z, r: 1.6, c, i }; }), all = left.length; let n = 0;
@@ -414,11 +417,11 @@ export class Story {
     if (this.railTo) { const R = this.railTo, k = Math.min(1, (R.t += dt) / R.time); this.town.rail(R.from + (R.to - R.from) * (1 - (1 - k) ** 2.2)); }
     for (const k in this.cast) { const a = this.cast[k], d = Math.hypot(a.x - b.x, a.z - b.z); if (!film && d > 110) { a.p.visible = false; continue; } if (!a.boards || film) a.p.visible = !this.alone; if (a.greets && !film) { if (d < 14) a.face = Math.atan2(b.x - a.x, b.z - a.z); if (d < 14 && d > 3 && !a.act && this.t > (a.waved ?? 0)) { a.waved = this.t + 5; a.rest = 'wave'; a.waveEnd = this.t + 2; } if (a.rest === 'wave' && this.t > a.waveEnd) a.rest = 'idle'; } this.live_(a, dt); a.update(dt); }
     if (film && this.hero) { this.live_(this.hero, dt); this.hero.update(dt); } else this.hero?.face_.set(0, false);
-    if (this.chat.length && !film && this.t > this.chatAt) { const { k, t } = this.chat.shift(); this.caption(NAMES[k], t); say(t, VOICE[k], 1); this.chatAt = this.t + Math.max(lasts(t) + .7, 1.5 + t.length * .05); }
+    if (this.chat.length && !film && this.t > this.chatAt) { const { k, t } = this.chat.shift(); this.caption(NAMES[k], t); say(t, voiceOf(k), 1); this.chatAt = this.t + Math.max(lasts(t) + .7, 1.5 + t.length * .05); }
     if (this.cam) this.cam.t += dt; this.sparks.update(dt); if (this.lights?.visible) this.lights.userData.sway(this.t);
     for (const w of [...this.waits]) { if (!this.waits.includes(w)) continue; if (w.test()) { const i = this.waits.indexOf(w); if (i >= 0) this.waits.splice(i, 1); w.ok(); } }
   }
-  lookalikes() { const who = this.who ??= new Set(); who.clear(); for (const k in this.cast) if (Math.hypot(this.cast[k].x - WADIYA.x, this.cast[k].z - WADIYA.z) < 45) who.add(k); this.town.double(who); }
+  lookalikes() { const who = this.who ??= new Set(); who.clear(); for (const k in this.cast) if (Math.hypot(this.cast[k].x - WADIYA.x, this.cast[k].z - WADIYA.z) < 45) who.add(k); for (const k of this.around?.() ?? []) who.add(k); this.town.double(who); }
   live_(a, dt) { a.blinkIn = (a.blinkIn ?? Math.random() * 4) - dt; if (a.blinkIn < -.13) a.blinkIn = 1.6 + Math.random() * 3.4; const on = (a.until ?? 0) > this.t; a.mouth = (a.mouth ?? 0) + ((on ? Math.max(0, Math.sin(this.t * 19) * .5 + Math.sin(this.t * 31 + 1) * .4 + .25) : 0) - (a.mouth ?? 0)) * ease(26, dt); a.face_.set(a.mouth, a.blinkIn < 0); }
   // Where the camera is while a scene is filmed.
   view(camera, dt, portrait) {

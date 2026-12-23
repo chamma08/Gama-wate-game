@@ -1,7 +1,7 @@
 // Keyboard, mouse and touch. The left thumb moves, dragging anywhere else looks around.
-export const input = { x: 0, y: 0, steer: 0, throttle: 0, run: false, lookX: 0, lookY: 0 };
+export const input = { x: 0, y: 0, steer: 0, throttle: 0, run: false, hold: false, lookX: 0, lookY: 0 };
 const keys = new Set(), DRIVE = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ShiftLeft', 'ShiftRight', 'KeyE', 'Enter'];
-let stick = null, look = null;
+let stick = null, look = null, held = null;
 
 export function setupInput({ playing, action, second, pause, map, life, goals, track }) {
   addEventListener('keydown', e => {
@@ -28,12 +28,13 @@ export function setupInput({ playing, action, second, pause, map, life, goals, t
   view.addEventListener('pointerdown', e => { if (!look) { look = { id: e.pointerId, x: e.clientX, y: e.clientY }; try { view.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ } } });
   view.addEventListener('pointermove', e => { if (look?.id !== e.pointerId) return; input.lookX += e.clientX - look.x; input.lookY += e.clientY - look.y; look.x = e.clientX; look.y = e.clientY; });
   const off = e => { if (look?.id === e.pointerId) look = null; }; view.addEventListener('pointerup', off); view.addEventListener('pointercancel', off);
-  $('act').addEventListener('pointerdown', e => { e.preventDefault(); action(); }); $('second').addEventListener('pointerdown', e => { e.preventDefault(); second(); });
+  $('act').addEventListener('pointerdown', e => { e.preventDefault(); held = e.pointerId; action(); }); for (const k of ['pointerup', 'pointercancel']) addEventListener(k, e => { if (e.pointerId === held) held = null; }); $('second').addEventListener('pointerdown', e => { e.preventDefault(); second(); });
 }
-export function releaseAll() { keys.clear(); }
+export function releaseAll() { keys.clear(); held = null; }
 export function readInput() {
   const on = (...c) => c.some(k => keys.has(k)) ? 1 : 0;
   input.x = input.steer = on('ArrowRight', 'KeyD') - on('ArrowLeft', 'KeyA'); input.y = input.throttle = on('ArrowUp', 'KeyW') - on('ArrowDown', 'KeyS'); input.run = !!on('ShiftLeft', 'ShiftRight');
+  input.hold = held != null || !!on('KeyE', 'Enter', 'Space');
   if (stick) { input.x = input.steer = stick.sx; input.y = Math.abs(stick.sy) < .1 ? 0 : -stick.sy; input.throttle = stick.sy > .55 ? -1 : 1; input.run = stick.far > 1.15; }
   return input;
 }
