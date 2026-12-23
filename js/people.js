@@ -39,13 +39,13 @@ const shell = (kind, thick, female, fine) => once(`${kind}${female}${fine}`, () 
 const peak = fine => once(`peak${fine}`, () => [0, 1].map(under => sheet(5, fine ? 22 : 12, (v, u) => { const q = (under ? 1 - u : u) * 2 - 1, t = q * 1.12, p = skull(t, .052), k = 1.13 + .05 * min(1, v * 4); return [p[0] * (k + .03 * v), LINE.cap(abs(t)) + .02 - .017 * v - .012 * q * q * v - under * .003, p[2] * k + .004 + .07 * v * sqrt(max(0, 1 - q * q * .93))]; })));
 
 // Torso cross-sections: height, half width, half depth, forward shift.
-const CUT = { male: [[.535, .05, .047, -.004], [.512, .068, .06, -.004], [.49, .108, .074, -.004], [.468, .155, .084, -.003], [.44, .177, .094, -.002], [.39, .186, .104, .002], [.3, .176, .117, .007], [.17, .163, .11, .005], [.04, .16, .108, .003], [-.05, .17, .12, 0], [-.095, .176, .128, 0]], female: [[.535, .046, .044, -.004], [.512, .06, .054, -.004], [.49, .095, .066, -.004], [.468, .133, .078, -.003], [.44, .153, .088, 0], [.39, .158, .103, .008], [.31, .152, .118, .016], [.17, .128, .095, .005], [.06, .132, .098, 0], [-.07, .16, .114, -.004], [-.165, .172, .12, -.004]] };
+const CUT = { male: [[.535, .05, .047, -.004], [.512, .078, .063, -.004], [.492, .122, .078, -.004], [.47, .16, .087, -.003], [.44, .177, .094, -.002], [.39, .186, .104, .002], [.3, .176, .117, .007], [.17, .163, .11, .005], [.04, .16, .108, .003], [-.05, .17, .12, 0], [-.095, .176, .128, 0]], female: [[.535, .046, .044, -.004], [.512, .067, .056, -.004], [.492, .104, .069, -.004], [.47, .137, .08, -.003], [.44, .153, .088, 0], [.39, .158, .103, .008], [.31, .152, .118, .016], [.17, .128, .095, .005], [.06, .132, .098, 0], [-.07, .16, .114, -.004], [-.165, .172, .12, -.004]] };
 const trunk = (kind, v, turn, out = 0) => { const L = CUT[kind], r = v * (L.length - 1), i = min(L.length - 2, r | 0), f = r - i, k = L[i].map((a, q) => a + (L[i + 1][q] - a) * f), c = cos(turn), s = sin(turn), e = .84; return [sign(s) * abs(s) ** e * (k[1] + out), k[0], sign(c) * abs(c) ** e * (k[2] + out) + k[3]]; };
 const level = (kind, y) => { const L = CUT[kind]; let i = 0; while (i < L.length - 2 && L[i + 1][0] > y) i++; return (i + (L[i][0] - y) / (L[i][0] - L[i + 1][0])) / (L.length - 1); };
 
 // Everything above the hips, at the heights the old figures used: hips 0, head centre .7.
 export function drawBody(b, look, skin) {
-  const fine = !!look.fine, plain = !!look.plain, fem = !!look.female, kind = fem ? 'female' : 'male', put = (g, c, x = 0, y = 0, z = 0, o = {}) => b.add(g, c, x, y, z, 1, 1, 1, { shade: 0, ...o }), Y = .69, dark = (c, k) => `#${new THREE.Color(c).multiplyScalar(k).getHexString()}`;
+  const fine = !!look.fine, plain = !!look.plain, fem = !!look.female, kind = fem ? 'female' : 'male', put = (g, c, x = 0, y = 0, z = 0, o = {}) => b.add(g, c, x, y, z, 1, 1, 1, { shade: 0, ...o }), Y = .673, dark = (c, k) => `#${new THREE.Color(c).multiplyScalar(k).getHexString()}`;
   put(once(`trunk${kind}${fine}`, () => sheet(fine ? 22 : 12, fine ? 28 : 18, (v, u) => trunk(kind, v, (u * 2 - 1) * PI), { closed: true })), look.top, 0, 0, 0, { shade: .16, low: -.16, high: .3 });
   b.lathe(0, 0, -.006, [[.062, .49], [.052, .525], [.0475, .56], [.0475, .6], [.052, .65]], skin, { shade: 0, sz: 1.02 }).ball(0, -.05, 0, .142, .11, .092, look.bottom);
   if (plain) { // seen through a window: simple head and hair only
@@ -103,15 +103,15 @@ export function drawHand(lower, look, skin, s, up = 0, grip = 0) {
 }
 export function drawLeg(upper, lower, look, skin) {
   const bare = look.skirt, c = bare ? skin : look.bottom;
-  upper.lathe(0, 0, 0, bare ? [[.048, -.41], [.056, -.25], [.068, -.03], [.05, .03]] : [[.058, -.41], [.066, -.3], [.076, -.1], [.073, -.02], [.05, .04]], bare ? look.bottom : c, { shade: .08 }); const k = bare ? .046 : .058; lower.ball(0, 0, 0, k, k, k, c, { shade: 0 });
+  upper.lathe(0, 0, 0, bare ? [[.048, -.41], [.056, -.25], [.068, -.03], [.05, .03]] : [[.058, -.41], [.066, -.3], [.076, -.1], [.073, -.02], [.05, .04]], bare ? look.bottom : c, { shade: .08 }); const k = bare ? .0485 : .0615; lower.ball(0, 0, 0, k, k, k, c, { shade: 0 });
   lower.lathe(0, 0, 0, bare ? [[.03, -.42], [.034, -.34], [.05, -.15], [.044, 0]] : [[.05, -.428], [.056, -.434], [.055, -.36], [.058, -.18], [.058, 0]], c, { shade: .06, sz: 1.06 });
   const shoe = look.shoes ?? '#3a2618'; lower.ball(0, -.469, .058, .044, .013, .112, '#1c1512', { shade: 0 }).ball(0, -.469, -.024, .04, .013, .054, '#1c1512', { shade: 0 }); if (bare) { lower.ball(0, -.445, .05, .036, .022, .095, skin, { shade: 0 }); for (const s of [-1, 1]) lower.rod([s * .038, -.455, .035], [0, -.428, .085], .007, shoe); } else lower.ball(0, -.448, .062, .041, .034, .105, shoe, { shade: .1 }).ball(0, -.435, -.022, .038, .04, .05, shoe, { shade: .1 });
 }
 
 // A mouth that opens and eyes that blink, for people seen close up. talk: 0 to 1, blink: 0 or 1.
 export function liveFace(p, material) {
-  const { look, torso } = p.userData, fem = !!look.female, skin = ['#7d4e33', '#94603f', '#673f29'][look.skin ?? 1] ?? look.skin, tone = k => { const c = new THREE.Color(skin).multiplyScalar(k), g = new THREE.SphereGeometry(1, 14, 10).toNonIndexed(), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.setAttribute('m', new THREE.BufferAttribute(new Float32Array(n).fill(k < .5 ? M.matte : M.skin), 1)); return new THREE.Mesh(g, material); };
-  const Y = .69, mouth = tone(.16), lids = [-1, 1].map(() => tone(.88)), m = onFace(0, -.056, fem); mouth.position.set(0, Y - .057, m[2] + .0085); torso.add(mouth, ...lids);
+  const { look, torso } = p.userData, fem = !!look.female, skin = ['#8b5a3c', '#a56e49', '#74492f'][look.skin ?? 1] ?? look.skin, tone = k => { const c = new THREE.Color(skin).multiplyScalar(k), g = new THREE.SphereGeometry(1, 14, 10).toNonIndexed(), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.setAttribute('m', new THREE.BufferAttribute(new Float32Array(n).fill(k < .5 ? M.matte : M.skin), 1)); return new THREE.Mesh(g, material); };
+  const Y = .673, mouth = tone(.16), lids = [-1, 1].map(() => tone(.88)), m = onFace(0, -.056, fem); mouth.position.set(0, Y - .057, m[2] + .0085); torso.add(mouth, ...lids);
   [-1, 1].forEach((s, i) => { const z = onFace(.031, .009, fem)[2]; lids[i].position.set(s * .031, Y + .0095, z + .003); lids[i].scale.set(.0166, .0148, .0153); });
   return { set(talk, blink) { mouth.visible = talk > .06; mouth.scale.set(.0165 - .004 * talk, .001 + .0085 * talk, .0036); lids[0].visible = lids[1].visible = blink; }, gone() { for (const o of [mouth, ...lids]) { o.removeFromParent(); o.geometry.dispose(); } } };
 }

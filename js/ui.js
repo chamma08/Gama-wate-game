@@ -1,8 +1,10 @@
 // Everything drawn over the 3D view: status, dashboard, navigator, map and panels.
+import { LOTS } from './parking.js';
 import { NODES, EDGES, PLACES, WADIYA } from './town.js';
 import { save, COSTS } from './save.js';
-import { T, UPGRADES, MENU, rupees } from './text.js';
+import { T, LIFE, UPGRADES, MENU, rupees } from './text.js';
 import { lasts } from './voice.js';
+import { shown } from './lang.js';
 
 export const $ = id => document.getElementById(id);
 const last = {}, set = (id, text) => { if (last[id] !== text) { last[id] = text; $(id).textContent = text; } }, hide = (id, h) => { if (last['h' + id] !== h) { last['h' + id] = h; $(id).hidden = h; } };
@@ -10,17 +12,17 @@ const bar = (id, v, good, mid) => { const n = Math.max(0, Math.min(100, Math.rou
 export const show = s => { document.body.dataset.screen = s; };
 export function popup(text) { const p = $('pop'); p.textContent = text; p.classList.remove('on'); void p.offsetWidth; p.classList.add('on'); }
 let speechUntil = 0;
-export function speech(name, text, now) { const p = $('speech'); p.children[0].textContent = `${name}:`; p.children[1].textContent = text; hide('speech', false); speechUntil = now + Math.max(3.4, lasts(text) + .7); }
+export function speech(name, text, now) { const p = $('speech'); p.children[0].textContent = `${shown(name)}:`; p.children[1].textContent = shown(text); hide('speech', false); speechUntil = now + Math.max(3.4, lasts(text) + .7); }
 // Speech bubbles that follow whoever is talking. at() gives the point above their head.
 const talks = [...$('talks').children].map(p => ({ p, until: 0, who: null, at: null }));
-export function bubble(who, text, at, now, angry) { const b = talks.find(b => b.who === who) ?? talks.reduce((a, b) => b.until < a.until ? b : a); Object.assign(b, { who, at, until: now + Math.max(1.6 + text.length * .055, lasts(text) + .5) }); b.p.textContent = text; b.p.classList.toggle('angry', !!angry); b.p.hidden = false; b.half = b.p.offsetWidth / 2 + 8; }
+export function bubble(who, text, at, now, angry) { const b = talks.find(b => b.who === who) ?? talks.reduce((a, b) => b.until < a.until ? b : a); Object.assign(b, { who, at, until: now + Math.max(1.6 + text.length * .055, lasts(text) + .5) }); b.p.textContent = shown(text); b.p.classList.toggle('angry', !!angry); b.p.hidden = false; b.half = b.p.offsetWidth / 2 + 8; }
 export function placeBubbles(now, project) { for (const b of talks) { const s = b.who && now < b.until ? project(b.at()) : null; b.p.hidden = !s; if (!s) { if (now >= b.until) b.who = null; continue; } const x = Math.max(b.half, Math.min(innerWidth - b.half, s[0])); b.p.style.transform = `translate(${x.toFixed(1)}px,${s[1].toFixed(1)}px) translate(-50%,-100%) scale(${s[2].toFixed(3)})`; b.p.style.transformOrigin = '50% 100%'; } }
-export function chat(name, text) { $('chat').children[0].textContent = `${name}:`; $('chat').children[1].textContent = text; }
+export function chat(name, text) { $('chat').children[0].textContent = `${shown(name)}:`; $('chat').children[1].textContent = shown(text); }
 export function meal(id, left) { $('meal').hidden = left <= 0; if (last.meal !== id) { last.meal = id; $('meal').children[0].textContent = MENU.find(m => m.id === id).name; } $('meal').children[1].firstElementChild.style.transform = `scaleX(${left})`; }
 export function clearHud() { for (const b of talks) { b.who = null; b.until = 0; b.p.hidden = true; } speechUntil = 0; hide('speech', true); $('pop').classList.remove('on'); }
 
 export function hud({ now, hour, left, overtime, rides, hint, dist, prompt, second, vehicle, coarse }) {
-  set('money', rupees(save.bank + (left != null ? rides.earned : 0))); const m = Math.floor(hour * 6) * 10; set('clock', `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`); bar('energy', save.energy, 45, 20);
+  set('money', rupees(save.bank + (left != null ? rides.earned : 0))); const m = Math.floor(hour * 6) * 10; set('clock', `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`); bar('energy', save.energy, 45, 20); bar('health', save.health, 55, 28); set('day', LIFE.day(save.day));
   hide('timer', left == null); if (left != null) { const s = Math.max(0, Math.ceil(overtime ?? left)); set('timer', overtime != null ? `+${s}` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`); $('timer').classList.toggle('low', left < 20); }
   const r = rides.current ?? rides.offer; hide('card', !r); if (r) { set('who', r.type.name); set('trait', r.type.trait); set('where', rides.current ? `${T.to(r.to.name)}, ${T.metres(dist)}` : T.fare(r.to.name, rupees(r.fare))); bar('mood', r.mood, 60, 30); }
   set('hint', hint); if (now > speechUntil) hide('speech', true); hide('prompt', !prompt || coarse); if (prompt) { if (last.prompt !== prompt) { last.prompt = prompt; $('prompt').children[1].textContent = prompt; } } set('act', prompt); set('second', second);
@@ -46,22 +48,25 @@ function base() {
   if (sheet) return sheet; sheet = document.createElement('canvas'); sheet.width = W * K; sheet.height = H * K; const g = sheet.getContext('2d'), rect = (x0, z0, x1, z1, c) => { g.fillStyle = c; g.fillRect(mx(x0), mz(z0), (x1 - x0) * K, (z1 - z0) * K); };
   rect(X0, Z0, 262, 158, '#3c4a3a'); rect(X0, 116, 262, 139, '#8d7d58'); rect(X0, 138, 262, 158, '#1d5266'); for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) rect(-105 + i * 44, -105 + j * 44, -71 + i * 44, -71 + j * 44, '#4b4d4c'); rect(-105, -61, -27, -27, '#4f7a3f'); rect(27, -17, 105, 17, '#6d7f3c'); rect(-218, -57, -134, 3, '#6d7f3c'); rect(134, -77, 218, -37, '#6d7f3c'); rect(-226, 28, -116, 104, '#35513a'); g.fillStyle = '#1d5266'; g.beginPath(); g.arc(mx(172), mz(42), 35 * K, 0, 7); g.fill();
   for (const [c, add] of [['#22262a', 4], ['#c9cbc8', 0]]) { g.strokeStyle = c; g.lineCap = 'round'; for (const e of EDGES) { g.lineWidth = (e.half * 1.7 + add * .6) * K; g.beginPath(); g.moveTo(mx(e.x0), mz(e.z0)); g.lineTo(mx(e.x1), mz(e.z1)); g.stroke(); } }
-  g.strokeStyle = '#8a8d90'; g.lineWidth = 5; g.setLineDash([9, 6]); g.beginPath(); g.moveTo(0, mz(-129)); g.lineTo(W * K, mz(-129)); g.stroke(); return sheet;
+  g.strokeStyle = '#8a8d90'; g.lineWidth = 5; g.setLineDash([9, 6]); g.beginPath(); g.moveTo(0, mz(-129)); g.lineTo(W * K, mz(-129)); g.stroke(); g.setLineDash([]);
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 17px sans-serif'; for (const l of LOTS) { const x = mx(l.x), z = mz(l.z); g.fillStyle = '#2563c9'; g.fillRect(x - 11, z - 11, 22, 22); g.fillStyle = '#fff'; g.fillText('P', x, z + 1); } g.textBaseline = 'alphabetic'; return sheet;
 }
 const spot = p => p.key === 'wadiya' ? WADIYA : p;
 const dot = (g, x, z, r, c, edge = '#14161a') => { g.beginPath(); g.arc(x, z, r, 0, 7); g.fillStyle = c; g.fill(); g.lineWidth = r * .32; g.strokeStyle = edge; g.stroke(); };
 const arrow = (g, s) => { g.beginPath(); g.moveTo(0, -s); g.lineTo(s * .72, s * .8); g.lineTo(0, s * .4); g.lineTo(-s * .72, s * .8); g.closePath(); g.fillStyle = '#fff'; g.fill(); g.lineWidth = s * .16; g.strokeStyle = '#14161a'; g.stroke(); };
 const trail = (g, path, w) => { if (!path || path.length < 2) return; g.strokeStyle = '#2f9bff'; g.lineWidth = w; g.lineJoin = g.lineCap = 'round'; g.beginPath(); path.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](mx(p.x), mz(p.z))); g.stroke(); };
-export function navigator(body, yaw, rides, fleet, path, goal, taxi, spots) {
+export function navigator(body, yaw, rides, fleet, path, goal, taxi, spots, marks = []) {
   const g = $('mini').getContext('2d'), S = 320, z = Math.max(.42, .72 - Math.abs(body.speed) * .011); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#1d5266'; g.fillRect(0, 0, S, S); g.translate(S / 2, S * .6); g.scale(z, z); g.rotate(yaw - Math.PI); g.translate(-mx(body.x), -mz(body.z)); g.drawImage(base(), 0, 0); trail(g, path, 15);
-  for (const s of spots) dot(g, mx(s.x), mz(s.z), 11, s.kind === 'garage' ? '#8fa3b5' : '#c98a4a'); for (const v of fleet) if (v !== body) dot(g, mx(v.x), mz(v.z), 9, '#eef1f2'); if (!rides.current && taxi) for (const s of rides.slots) if (s.ride) dot(g, mx(s.ride.from.x), mz(s.ride.from.z), 17, '#f7b925'); if (goal) dot(g, mx(goal.x), mz(goal.z), 19, '#ff4d7a', '#fff');
+  for (const s of spots) dot(g, mx(s.x), mz(s.z), 11, ({ garage: '#8fa3b5', work: '#5fae6a', house: '#f3efe6', clinic: '#e2503f' })[s.kind] ?? '#c98a4a'); for (const m of marks) call(g, mx(m.x), mz(m.z), 30, m.main, Math.PI - yaw); for (const v of fleet) if (v !== body) dot(g, mx(v.x), mz(v.z), 9, '#eef1f2'); if (!rides.current && taxi) for (const s of rides.slots) if (s.ride) dot(g, mx(s.ride.from.x), mz(s.ride.from.z), 17, '#f7b925'); if (goal) dot(g, mx(goal.x), mz(goal.z), 19, '#ff4d7a', '#fff');
   g.setTransform(1, 0, 0, 1, S / 2, S * .6); g.rotate(yaw - body.h); arrow(g, 19); const a = yaw - Math.PI, nx = Math.sin(a) * 138, ny = -Math.cos(a) * 138; g.setTransform(1, 0, 0, 1, S / 2 + nx, S / 2 + ny); g.fillStyle = '#c8372b'; g.beginPath(); g.moveTo(0, -11); g.lineTo(8, 9); g.lineTo(-8, 9); g.fill();
 }
+// Somebody who wants something
+function call(g, x, z, s, main, turn) { g.save(); g.translate(x, z); g.rotate(turn); g.beginPath(); g.arc(0, 0, s * .62, 0, 7); g.fillStyle = main ? '#ffc22e' : '#59b7ff'; g.fill(); g.lineWidth = s * .13; g.strokeStyle = '#14161a'; g.stroke(); g.fillStyle = '#14161a'; g.font = `800 ${s}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('!', 0, s * .06); g.restore(); }
 let choosePlace = () => {};
-export function bigMap(body, rides, fleet, path, chosen, choose, task) {
+export function bigMap(body, rides, fleet, path, chosen, choose, task, marks = []) {
   choosePlace = choose; const c = $('big'); c.width = W * K; c.height = H * K; const g = c.getContext('2d'); g.drawImage(base(), 0, 0); trail(g, path, 12); for (const v of fleet) if (v !== body) dot(g, mx(v.x), mz(v.z), 8, '#eef1f2');
   g.textAlign = 'center'; const small = c.clientWidth < 600, size = small ? 46 : 27; g.font = `700 ${size}px "Noto Sans Sinhala", "Nirmala UI", sans-serif`; for (const p of PLACES) { const q = spot(p), x = mx(q.x), z = mz(q.z) - (q === p && p.key !== 'station' && p.key !== 'lake' && p.key !== 'estate' ? 48 : 0); dot(g, x, z, 12, p.key === chosen ? '#ff4d7a' : '#f7b925'); if (small && p.key !== chosen) continue; g.lineWidth = 7; g.strokeStyle = 'rgba(16,18,20,.88)'; g.lineJoin = 'round'; const w = g.measureText(p.name).width / 2 + 6, tx = Math.max(w, Math.min(W * K - w, x)); g.strokeText(p.name, tx, z - 22); g.fillStyle = '#fff'; g.fillText(p.name, tx, z - 22); }
-  if (task) dot(g, mx(task.x), mz(task.z), 19, '#ff4d7a', '#fff');
+  for (const m of marks) call(g, mx(m.x), mz(m.z), small ? 44 : 27, m.main, 0); if (task) dot(g, mx(task.x), mz(task.z), 19, '#ff4d7a', '#fff');
   g.save(); g.translate(mx(body.x), mz(body.z)); g.rotate(Math.PI - body.h); arrow(g, 25); g.restore();
   $('places').innerHTML = PLACES.map(p => `<button data-k="${p.key}" class="${p.key === chosen ? 'on' : ''}">${p.name}</button>`).join('');
   $('places').onclick = e => { const k = e.target.closest('button')?.dataset.k; if (k) choosePlace(k); };

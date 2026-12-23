@@ -6,9 +6,16 @@ import { Builder, M, gloss, bake, random } from './builder.js';
 import { drawBody, drawArm, drawHand, drawLeg, WRIST, HOLD } from './people.js';
 
 const thing = b => b.mesh({ material: gloss }), B = () => new Builder(M.plain), P = () => new Builder(M.paint);
-const BLACK = '#17171a', SKIN = ['#7d4e33', '#94603f', '#673f29'], dark = { m: M.matte }, chrome = { m: M.chrome }, glass = { m: M.glass }, light = { m: M.light };
+const BLACK = '#17171a', SKIN = ['#8b5a3c', '#a56e49', '#74492f'], dark = { m: M.matte }, chrome = { m: M.chrome }, glass = { m: M.glass }, light = { m: M.light };
 // One mesh for the body, plus its windows, with places kept for the people inside.
 export function flattened(v) { const m = bake(v.group); v.lean.traverse(o => { if (o.isMesh && o.material !== gloss) { const w = o.clone(); w.castShadow = false; w.renderOrder = 1; m.add(w); } }); m.userData = { driver: v.driver.position.clone(), seat: v.seat.position.clone(), pose: v.pose }; return m; }
+
+// The same with its wheels taken off, so the traffic can turn them. Wheels of one size share a shape.
+const tyres = new Map();
+export function driven(v) {
+  const wheels = v.rolling.map(({ k, r, key }) => { const hold = k.parent, steers = v.front.includes(hold), { x, z } = hold.position; hold.removeFromParent(); if (!tyres.has(key)) { hold.position.set(0, 0, 0); tyres.set(key, bake(k).geometry); } return { key, geometry: tyres.get(key), r, x, z, steers }; });
+  const m = flattened(v); m.geometry.computeBoundingBox(); m.userData.wheels = wheels; m.userData.box = m.geometry.boundingBox; return m;
+}
 
 // People. look: { skin, top, bottom, skirt, hair, female, cap, prop }
 const wardrobe = new Map();
@@ -20,10 +27,10 @@ export function person(look) {
   const torso = thing(body => {
   drawBody(body, look, skin);
   if (look.skirt) body.lathe(0, 0, 0, [[.172, -.84], [.182, -.7], [.168, -.32], [.152, -.13], [.12, .0]], look.bottom, { sz: .73, low: -.84, high: 0 });
-  if (prop === 'tourist') body.cyl(0, .762, .008, .2, .015, '#d9c48e').dome(0, .767, .006, .1, .09, '#d9c48e').round(0, .24, .15, .14, .1, .09, .02, '#1b1b1e').round(0, .06, -.2, .3, .42, .16, .06, '#2b6a63');
-  if (prop === 'bride') body.lathe(0, .545, -.055, [[.19, -.5], [.17, -.2], [.13, .1], [.1, .24]], '#f6efe2', { sz: .5 }).ball(0, .828, .02, .075, .022, .075, '#e2b13c').ball(0, .12, .25, .1, .09, .08, '#d9486b');
-  if (look.helmet) { const o = { m: M.paint, shade: 0 }; body.dome(0, .672, -.006, .131, .152, look.helmet, o).cyl(0, .655, -.006, .131, .018, '#1c1c1f', { shade: 0, m: M.matte }).round(0, .70, .11, .17, .012, .075, .005, '#1c1c1f', { shade: 0, m: M.matte, rx: .15 }); for (const s of [-1, 1]) body.rod([s * .105, .66, .0], [s * .03, .575, .05], .005, '#1c1c1f', { m: M.matte }); }
-  if (prop === 'fish') { body.cyl(0, .824, .01, .2, .11, '#9b6f3c', { top: 1.2 }); for (const i of [-1, 0, 1]) body.ball(i * .09, .944, .01, .035, .03, .17, '#8fb0bd', { ry: i * .3 }); }
+  if (prop === 'tourist') body.cyl(0, .746, .008, .2, .015, '#d9c48e').dome(0, .751, .006, .1, .09, '#d9c48e').round(0, .24, .15, .14, .1, .09, .02, '#1b1b1e').round(0, .06, -.2, .3, .42, .16, .06, '#2b6a63');
+  if (prop === 'bride') body.lathe(0, .545, -.055, [[.19, -.5], [.17, -.2], [.13, .1], [.1, .24]], '#f6efe2', { sz: .5 }).ball(0, .812, .02, .075, .022, .075, '#e2b13c').ball(0, .12, .25, .1, .09, .08, '#d9486b');
+  if (look.helmet) { const o = { m: M.paint, shade: 0 }; body.dome(0, .656, -.006, .131, .152, look.helmet, o).cyl(0, .639, -.006, .131, .018, '#1c1c1f', { shade: 0, m: M.matte }).round(0, .684, .11, .17, .012, .075, .005, '#1c1c1f', { shade: 0, m: M.matte, rx: .15 }); for (const s of [-1, 1]) body.rod([s * .105, .645, .0], [s * .03, .558, .05], .005, '#1c1c1f', { m: M.matte }); }
+  if (prop === 'fish') { body.cyl(0, .808, .01, .2, .11, '#9b6f3c', { top: 1.2 }); for (const i of [-1, 0, 1]) body.ball(i * .09, .928, .01, .035, .03, .17, '#8fb0bd', { ry: i * .3 }); }
   }); hips.add(torso);
   const limb = (x, y, l1, draw) => { const a = new THREE.Group(), k = new THREE.Group(); a.position.set(x, y, 0); k.position.y = -l1; let lower; a.add(thing(b => draw(b, lower = B())), k); k.add(thing(b => { if (!lower) draw(B(), lower = B()); Object.assign(b, { p: lower.p, n: lower.n, c: lower.c, k: lower.k }); })); hips.add(a); return { a, k }; };
   const legs = [-1, 1].map(s => limb(s * .085, -.02, .41, (u, l) => drawLeg(u, l, look, skin))), arms = [-1, 1].map(s => limb(s * .16 * (look.female ? .88 : 1), .402, .26, (u, l) => drawArm(u, l, look, skin, s, look.hold)));

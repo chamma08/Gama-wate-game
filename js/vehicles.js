@@ -1,5 +1,6 @@
 // Every vehicle the player can take, and walking. Heading 0 faces +z; forward is (sin h, cos h).
 import { tuk, motorbike, bicycle, car, van, lorry, bus, tractor, person, pose, settle, seatedLook, HERO } from './models.js';
+import { bayOf } from './parking.js';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = (k, dt) => 1 - Math.exp(-k * dt);
 
 // max and acc in m and s, turn in radians per second, rough: speed kept off the road, lean > 0 rolls outward, < 0 leans into bends.
@@ -13,9 +14,10 @@ export const KINDS = {
   lorry: { make: lorry, max: 17, acc: 5.5, brake: 14, grip: 8, turn: 1.2, rough: .6, lean: .1, circles: [1.8, .4, -1, -1.9], r: 1.1, cam: [11, 4.7], eng: 20, top: 80 },
   tractor: { make: tractor, max: 8.5, acc: 5, brake: 13, grip: 10, turn: 1.7, rough: 1, lean: .04, circles: [.95, -.6], r: .85, cam: [7, 3.3], eng: 18, top: 40 },
 };
+const bay = (key, i) => { const k = bayOf(key, i); return [k.x, k.z, k.h]; };
 export const PARKED = [
-  ['tuk', -31, 107.4, Math.PI / 2, '#b3221b'], ['bike', -36.5, 119.2, 2.4, '#1f4f9e'], ['cycle', -52.4, 119.4, 2.2, '#1c5a35'], ['car', 12, 107.2, Math.PI / 2, '#e2dfd5'], ['bus', 0, 4.8, Math.PI / 2, '#e9e7e1', '#a3170f', 1], ['tractor', 60, 19.4, Math.PI / 2, '#a8261e'],
-  ['tuk', 9, -112.6, -Math.PI / 2, '#20613f'], ['bike', -36, 63.6, Math.PI / 2, '#7a1d1d'], ['car', 98, -69.4, Math.PI / 2, '#6f7f8c', 'hatch'], ['van', -72, 63.6, Math.PI / 2, '#dfe3e2'], ['lorry', 72, 107.2, Math.PI / 2, '#1f6f8f', 1, 1], ['cycle', 160, -17.6, Math.PI / 2, '#7a1d1d'], ['bike', -160, 25.6, Math.PI / 2, '#262a30'], ['tractor', -150, -61.8, Math.PI / 2, '#22528a'], ['cycle', 36, -24.8, Math.PI / 2, '#22528a'],
+  ['tuk', ...bay('wadiya', 0), '#b3221b'], ['bike', -36.5, 119.2, 2.4, '#1f4f9e'], ['cycle', -52.4, 119.4, 2.2, '#1c5a35'], ['car', ...bay('hotel', 0), '#e2dfd5'], ['bus', 0, 4.8, Math.PI / 2, '#e9e7e1', '#a3170f', 1], ['tractor', ...bay('farm'), '#a8261e'],
+  ['tuk', ...bay('station', 0), '#20613f'], ['bike', ...bay('tea', 0), '#7a1d1d'], ['car', ...bay('clinic'), '#6f7f8c', 'hatch'], ['van', ...bay('west'), '#dfe3e2'], ['lorry', ...bay('light'), '#1f6f8f', 1, 1], ['cycle', ...bay('lake', 0), '#7a1d1d'], ['bike', ...bay('estate', 0), '#262a30'], ['tractor', ...bay('field'), '#22528a'], ['cycle', ...bay('school', 0), '#22528a'],
 ];
 
 // Push a circle out of walls, posts and other vehicles. Slides along what it touches.
@@ -37,7 +39,7 @@ export function resolve(o, ends, r, world, self) {
 }
 
 export class Vehicle {
-  constructor(scene, kind, x, z, h, ...look) { Object.assign(this, KINDS[kind], KINDS[kind].make(...look), { kind, home: [x, z, h] }); scene.add(this.group); this.reset(x, z, h); }
+  constructor(scene, kind, x, z, h, ...look) { Object.assign(this, KINDS[kind], KINDS[kind].make(...look), { kind, style: kind === 'car' ? look[1] ?? 'saloon' : null, home: [x, z, h] }); scene.add(this.group); this.reset(x, z, h); }
   reset(x, z, h) { Object.assign(this, { x, z, h, vx: 0, vz: 0, y: 0, vy: 0, steer: 0, speed: 0, roll: 0, pitch: 0, dip: 0, nudge: 0, crashWait: 0, holeWait: 0, surface: 0, slip: 0, yaw: 0, stopped: false, rollV: 0, pitchV: 0, skid: 0 }); this.place(0, 0); }
   update(dt, input, load, up, world, { hit, bump }) {
     const s = this, max0 = s.max * (1 + .1 * up.engine), acc = s.acc * (1 + .15 * up.engine), brake = s.brake * (1 + .15 * up.tyres), grip = s.grip * (1 + .22 * up.tyres);
@@ -83,7 +85,7 @@ export class Walker {
   // dx, dz: wanted direction, length 0 to 1.
   update(dt, dx, dz, run, jump, world) {
     const h0 = this.h, v0 = this.speed, want = run ? 6.4 : 2.7, k = ease(this.air ? 2 : 11, dt); this.vx += (dx * want - this.vx) * k; this.vz += (dz * want - this.vz) * k; this.x += this.vx * dt; this.z += this.vz * dt;
-    resolve(this, this.circles, this.r, world, this); this.speed = Math.hypot(this.vx, this.vz);
+    this.struck = resolve(this, this.circles, this.r, world, this); this.speed = Math.hypot(this.vx, this.vz);
     const floor = world.town.height(this.x, this.z); if (jump && !this.air) { this.vy = 4.6; this.air = true; }
     if (this.air) { this.vy -= 13 * dt; this.y += this.vy * dt; if (this.y <= floor && this.vy < 0) { this.y = floor; this.air = false; this.land = Math.min(1, -this.vy / 5); this.vy = 0; } } else this.y += (floor - this.y) * ease(16, dt);
     if (Math.hypot(dx, dz) > .05) { const t = Math.atan2(dx, dz); this.h += Math.atan2(Math.sin(t - this.h), Math.cos(t - this.h)) * ease(11, dt); }

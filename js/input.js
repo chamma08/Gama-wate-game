@@ -3,10 +3,12 @@ export const input = { x: 0, y: 0, steer: 0, throttle: 0, run: false, lookX: 0, 
 const keys = new Set(), DRIVE = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ShiftLeft', 'ShiftRight', 'KeyE', 'Enter'];
 let stick = null, look = null;
 
-export function setupInput({ playing, action, second, pause, map }) {
+export function setupInput({ playing, action, second, pause, map, life }) {
   addEventListener('keydown', e => {
+    if (e.target.matches?.('input:not([type=range])')) return;
     if (e.code === 'KeyP' || e.code === 'Escape') { if (!e.repeat) pause(); return; }
     if (e.code === 'KeyM') { if (!e.repeat) map(); return; }
+    if (e.code === 'KeyL') { if (!e.repeat) life(); return; }
     if (!playing() || !DRIVE.includes(e.code)) return;
     e.preventDefault(); keys.add(e.code); if (e.repeat) return;
     if (e.code === 'Space') second(); if (e.code === 'KeyE' || e.code === 'Enter') action();

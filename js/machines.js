@@ -68,7 +68,7 @@ function wheel(r, w, look) {
 // parts: { body, panes, labels, wheels: [[x, z, r, w, look, steers]], drive, seat, pose }
 function assemble({ body, panes, labels, wheels, drive, seat, pose, screen, driverLeft }) {
   const group = new THREE.Group(), lean = new THREE.Group(), front = [], rolling = []; lean.add(thing(body)); group.add(lean);
-  for (const [x, z, r, w, look, steers] of wheels) { const hold = new THREE.Group(), k = wheel(r, w, look); hold.position.set(x, r, z); hold.add(k); (typeof look === 'number' ? lean : group).add(hold); rolling.push({ k, r }); if (steers) front.push(hold); }
+  for (const [x, z, r, w, look, steers] of wheels) { const hold = new THREE.Group(), k = wheel(r, w, look); hold.position.set(x, r, z); hold.add(k); (typeof look === 'number' ? lean : group).add(hold); rolling.push({ k, r, key: JSON.stringify([r, w, look]) }); if (steers) front.push(hold); }
   if (panes) lean.add(panes.mesh({ material: tinted, cast: false })); if (screen) lean.add(screen); if (labels) lean.add(labels.mesh());
   const at = p => { const g = new THREE.Group(); if (p) g.position.set(...p); lean.add(g); return g; };
   return { group, lean, front, rolling, driver: at(drive), seat: at(seat), pose, hidden: !drive };

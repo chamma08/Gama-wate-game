@@ -1,8 +1,12 @@
 # ගම වටේ (Gama Wate)
 
-A 3D open-world game set in a small Sri Lankan coastal village, in Sinhala. It runs in the browser on a computer or a phone, with nothing to install.
+A 3D open-world game set in a small Sri Lankan coastal village, in Sinhala or English. It runs in the browser on a computer or a phone, with nothing to install.
 
 Drive a three-wheeler, bus, lorry, tractor, car, motorbike or bicycle, carry passengers, walk the beach, play cricket, volleyball, carrom and Omi, and sit down for a tea at the wadiya.
+
+The game asks for your name and everyone in the village uses it. The story has 14 chapters, and there are 10 smaller village jobs. Take them in your own time: people with something for you have a **!** over their heads.
+
+Save up to build a house by the sea in five stages, buy or rent vehicles, and put money into village businesses that pay you every morning. Look after your health, too.
 
 ## Controls
 
@@ -14,6 +18,7 @@ Drive a three-wheeler, bus, lorry, tractor, car, motorbike or bicycle, carry pas
 | Horn, jump | Space | Blue button |
 | Run | Shift | Push the stick all the way |
 | Map | M | Tap the round map |
+| My life: jobs, house, vehicles, businesses | L | House button |
 
 ## Run it on your own computer
 

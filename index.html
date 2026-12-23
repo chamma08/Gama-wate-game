@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>ගම වටේ</title>
-<meta name="claude:search" content="A 3D open-world village game in Sinhala, for phone and keyboard. The player walks around a Sri Lankan coastal town, drives a three-wheeler, motorbike, bicycle, car, bus or tractor, carries passengers for money, and sits in a beach hut for tea, carrom on a real 3D table with free look, and the card game Omi. The dialogue is spoken aloud in Sinhala, in computer-made voices. Day and night, realistic low-poly look. Also called Gama Wate, formerly Tuk-Tuk Hustle. Like a small, gentle GTA or village life simulator.">
+<meta name="claude:search" content="A 3D open-world village game in Sinhala or English, for phone and keyboard. The player gives a name, walks around a Sri Lankan coastal village and lives there as they like: buy land by the sea and build a house step by step, buy or rent vehicles, put money into businesses that pay every morning, and look after health and energy. A story in fourteen filmed chapters and ten village jobs are there for whoever wants them. The player drives a three-wheeler, motorbike, bicycle, car, van, lorry, bus or tractor, uses marked parking places, and carries passengers for money. Playable cricket, beach volleyball, carrom on a 3D table and the card game Omi, tea in the beach hut, and dogs, cows, goats, cats, monkeys, a buffalo and an elephant to meet. The dialogue is spoken aloud in Sinhala, in computer-made voices. Day and night, a map with a route line, and music that changes with the situation.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#17181a">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%23f6a32b'/%3E%3Ccircle cx='32' cy='27' r='17' fill='%23ffe08a'/%3E%3Cpath d='M0 42h64v7q0 15-15 15H15Q0 64 0 49z' fill='%2312616b'/%3E%3Cpath d='M14 24q1-9 10-9h17q8 0 9 9l3 14v11H11V38z' fill='%23c4281e'/%3E%3Cpath d='M18 27q1-6 7-6h14q6 0 7 6l1 8H17z' fill='%2317333a'/%3E%3Ccircle cx='32' cy='43' r='4.5' fill='%23ffe9b0'/%3E%3Cpath d='M27 49h10v6a5 5 0 0 1-10 0z' fill='%2317171a'/%3E%3C/svg%3E">
@@ -31,22 +31,23 @@
       <g transform="translate(60 64)"><path d="M22 34Q26 4 58 4h34q32 0 36 30l10 44v44H12V78z" fill="#c4281e"/><path d="M22 34Q26 4 58 4h34q32 0 36 30l1 6H21z" fill="#f2b61b"/><path d="M34 46q2-10 14-10h54q12 0 14 10l6 32H28z" fill="#17333a"/><path d="M44 44h20L50 72H36z" fill="#fff" opacity=".2"/><circle cx="75" cy="95" r="12" fill="#ffeeb5"/><circle cx="26" cy="98" r="6" fill="#ffb03a"/><circle cx="124" cy="98" r="6" fill="#ffb03a"/><path d="M12 114h126v10H12z" fill="#8f1a14"/><path d="M64 118h22v18a11 11 0 0 1-22 0z" fill="#17171a"/><path d="M10 122h20v14a10 10 0 0 1-20 0zM120 122h20v14a10 10 0 0 1-20 0z" fill="#17171a"/></g>
       <text x="300" y="296" class="word">ගම වටේ</text>
     </svg></h1>
-    <p class="tag">කරවලපිටියේ දවසක්</p>
-    <p>හයර් දුවන්න, කැමති වාහනයක් එළවන්න, පයින් ඇවිදින්න, වාඩියේ තේ එකක් බොන ගමන් කැරමුයි ඕමියි ගහන්න.</p>
-    <div class="row"><button id="storyGo" class="main" disabled></button><button id="start" class="plain" disabled>ගම සූදානම් වෙනවා…</button><button id="challenge" class="plain" disabled>විනාඩි 3 අභියෝගය</button><button id="garage" class="plain">ගරාජය</button></div>
+    <p class="tag">අපේ ගම, අපේ කතාව</p>
+    <p class="hook">අතේ රු. 500යි. සීයගේ පරණ ත්‍රීවීල් එකයි. මුළු ගමක්ම ඔයා එනකම්!</p><p class="sub">මුහුද අයිනේ ගෙයක් හදනවද, බිස්නස් කරනවද, හොරෙක් පස්සේ එළවනවද? තීරණය ඔයාගේ!</p>
+    <div class="row"><button id="storyGo" class="main" disabled></button><button id="challenge" class="plain" disabled>විනාඩි 3 අභියෝගය</button><button id="garage" class="plain">ගරාජය</button><button id="lang" class="plain" lang="en"></button></div>
     <dl><div><dt>අතේ සල්ලි</dt><dd id="bank"></dd></div><div><dt>අභියෝගයේ හොඳම ගාණ</dt><dd id="best"></dd></div></dl>
-    <p class="how keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> යන්න <kbd>E</kbd> නගින්න, බහින්න, කතා කරන්න <kbd>Space</kbd> හෝන්, පනින්න <kbd>Shift</kbd> දුවන්න <kbd>M</kbd> සිතියම</p>
+    <p class="how keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> යන්න <kbd>E</kbd> නගින්න, බහින්න, කතා කරන්න <kbd>Space</kbd> හෝන්, පනින්න <kbd>Shift</kbd> දුවන්න <kbd>M</kbd> සිතියම <kbd>L</kbd> මගේ ජීවිතය</p>
     <p class="how touch">වම් ඇඟිල්ලෙන් යන්න. දකුණු පැත්ත ඇදලා වටපිට බලන්න. කහ බොත්තමෙන් නගින්න, බහින්න, කතා කරන්න.</p>
   </div>
 </main>
 
 <div id="talks" aria-live="polite"><p hidden></p><p hidden></p><p hidden></p></div>
 <section id="hud">
-  <div id="status"><div><b id="money"></b><span id="clock"></span></div><div id="energy" role="meter" aria-label="පණ" aria-valuemin="0" aria-valuemax="100"><i></i></div></div>
+  <div id="status"><div><b id="money"></b><span id="clock"></span></div><span id="day"></span><div id="health" role="meter" aria-label="සෞඛ්‍යය" aria-valuemin="0" aria-valuemax="100"><i></i></div><div id="energy" role="meter" aria-label="පණ" aria-valuemin="0" aria-valuemax="100"><i></i></div></div>
   <b id="timer" hidden></b>
-  <div id="side"><button id="gps" aria-label="සිතියම"><canvas id="mini" width="320" height="320"></canvas></button><button id="pause" aria-label="නවත්තන්න"><i></i><i></i></button></div>
+  <div id="side"><button id="gps" aria-label="සිතියම"><canvas id="mini" width="320" height="320"></canvas></button><div><button id="pause" aria-label="නවත්තන්න"><i></i><i></i></button><button id="lifeOpen" aria-label="මගේ ජීවිතය"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.6 11h2.7v9.4h5.2v-6h3v6h5.2V11h2.7z" fill="currentColor"/></svg></button></div></div>
   <div id="card" hidden><div><strong id="who"></strong><em id="trait"></em></div><p id="where"></p><div id="mood" role="meter" aria-label="මගියාගේ සතුට" aria-valuemin="0" aria-valuemax="100"><i></i></div></div>
   <div id="task" role="status" hidden><em></em><p></p><div><span></span><b></b></div></div>
+  <div id="tally" hidden><i></i></div>
   <p id="hint"></p>
   <p id="pop" role="status"></p>
   <p id="speech" hidden><b></b> <span></span></p>
@@ -60,7 +61,13 @@
 
 <section id="seated" aria-label="තේ බොනවා"><div class="nook"><p id="chat"><b></b> <span></span></p><div id="meal" hidden><b></b><i><s></s></i></div><div class="row"><button id="more" class="plain">තව මොනවා හරි</button><button id="toCarrom" class="plain">කැරම් ගහමු</button><button id="toOmi" class="plain">ඕමි ගහමු</button><button id="stand" class="main">නැගිටිනවා</button></div></div></section>
 
-<div id="paused" class="screen sheet"><div class="panel narrow" role="dialog" aria-label="නැවැත්තුවා"><h2>මදක් නැවැත්තුවා</h2><button id="resume" class="main">දිගටම යමු</button><button id="toMap" class="plain">සිතියම</button><button id="sound" class="plain"></button><button id="tunes" class="plain"></button><button id="storyQuit" class="plain" hidden></button><button id="quit" class="plain">මුල් පිටුවට</button></div></div>
+<div id="paused" class="screen sheet"><div class="panel narrow" role="dialog" aria-label="නැවැත්තුවා"><h2>මදක් නැවැත්තුවා</h2><button id="resume" class="main">දිගටම යමු</button><button id="toLife" class="plain">මගේ ජීවිතය</button><button id="toMap" class="plain">සිතියම</button><button id="sound" class="plain"></button><button id="tunes" class="plain"></button><button id="lang2" class="plain" lang="en"></button><button id="rename" class="plain"></button><button id="storyQuit" class="plain" hidden></button><button id="quit" class="plain">මුල් පිටුවට</button></div></div>
+
+<div id="whoami" class="screen sheet"><form class="panel narrow" autocomplete="off"><div class="langs"><button type="button" id="whoSi" class="plain" lang="si">සිංහල</button><button type="button" id="whoEn" class="plain" lang="en">English</button></div><label for="name" id="whoTitle"></label><input id="name" type="text" maxlength="16" spellcheck="false" autocapitalize="words" enterkeyhint="done"><p id="whoText"></p><button id="whoOk" class="main"></button></form></div>
+
+<div id="deal" class="screen sheet"><div class="panel narrow" id="dealBox" role="dialog" aria-modal="true"><em></em><h2></h2><p></p><p class="note"></p><div class="stack"></div></div></div>
+
+<div id="life" class="screen sheet"><div class="panel wide" role="dialog" aria-label="මගේ ජීවිතය"><div class="head"><h2>මගේ ජීවිතය</h2><button id="lifeClose" class="plain">වහන්න</button></div><p id="lifeCash"></p><nav id="lifeTabs"></nav><div id="lifeBody"></div></div></div>
 
 <div id="mapScreen" class="screen sheet"><div class="panel wide" role="dialog" aria-label="සිතියම"><div class="head"><h2>කරවලපිටිය</h2><button id="mapClose" class="plain">වහන්න</button></div><p>යන්න ඕන තැන තෝරන්න. පාර සිතියමේ පෙන්නනවා.</p><canvas id="big"></canvas><div id="places"></div></div></div>
 
@@ -90,6 +97,7 @@
   <div id="filmWin" role="status" hidden><h2></h2><p class="sum"></p><p></p><div class="tin"><i></i></div><p class="mine"></p></div>
   <div id="filmLost" class="panel narrow" role="dialog" hidden><h2></h2><button class="main"></button><button class="plain"></button></div>
   <div id="credits" hidden></div><button id="filmSkip" class="plain"></button></section>
+<div id="hurt"></div><div id="flash"></div>
 <div id="filmFade"></div><p id="filmCard"></p>
 
 <script type="module" src="js/main.js"></script>

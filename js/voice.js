@@ -3,7 +3,7 @@ import { VOICES } from './voices.js';
 import { playClip, loadClip, sfx } from './audio.js';
 
 // Women among the named characters. Each of them has a voice of their own, played exactly as recorded.
-const WOMEN = new Set(['aunty', 'tourist', 'bride']);
+const WOMEN = new Set(['aunty', 'tourist', 'bride', 'nurse']);
 const find = (text, sex) => { const v = VOICES[text]; return v && (v[sex] ?? v.m ?? v.f); };
 export const lasts = text => find(text, 'm')?.[3] ?? 0;
 // who: the name of a character, or { female, pitch } for people in the street. near: 0 to 1.
