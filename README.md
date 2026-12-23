@@ -27,6 +27,7 @@ The village has 29 open shops of 14 kinds. Walk up to a counter to buy food, med
 | | Computer | Phone |
 |---|---|---|
 | Move or drive | W A S D | Left thumb |
+| Steer by tilting | | Turn on “Tilt the phone to steer” in the pause menu, then hold the left thumb down to go |
 | Look around | Drag the mouse | Drag on the right side |
 | Get in, get out, talk | E | Yellow button |
 | Horn, jump | Space | Blue button |

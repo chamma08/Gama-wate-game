@@ -1,5 +1,6 @@
 // Keyboard, mouse and touch. The left thumb moves, dragging anywhere else looks around.
-export const input = { x: 0, y: 0, steer: 0, throttle: 0, run: false, hold: false, lookX: 0, lookY: 0 };
+import { tilt } from './tilt.js';
+export const input = { wheel: false, x: 0, y: 0, steer: 0, throttle: 0, run: false, hold: false, lookX: 0, lookY: 0 };
 const keys = new Set(), DRIVE = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ShiftLeft', 'ShiftRight', 'KeyE', 'Enter'];
 let stick = null, look = null, held = null;
 
@@ -36,5 +37,7 @@ export function readInput() {
   input.x = input.steer = on('ArrowRight', 'KeyD') - on('ArrowLeft', 'KeyA'); input.y = input.throttle = on('ArrowUp', 'KeyW') - on('ArrowDown', 'KeyS'); input.run = !!on('ShiftLeft', 'ShiftRight');
   input.hold = held != null || !!on('KeyE', 'Enter', 'Space');
   if (stick) { input.x = input.steer = stick.sx; input.y = Math.abs(stick.sy) < .1 ? 0 : -stick.sy; input.throttle = stick.sy > .55 ? -1 : 1; input.run = stick.far > 1; }
+  // Tilted steering, unless the thumb clearly steers.
+  if (input.wheel && tilt.live && !(stick ? Math.abs(stick.sx) > .35 : input.steer)) input.steer = tilt.steer();
   return input;
 }

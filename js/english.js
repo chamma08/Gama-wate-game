@@ -3,7 +3,7 @@
 const s = n => n === 1 ? '' : 's';
 export const UI = {
   T: {
-    energy: 'Energy', rs: 'Rs', loading: 'Getting the village ready…', start: 'Go to the village', no3d: 'This browser cannot show 3D', sound: 'Sound', langWord: 'Language', tunes: 'Music', lang: 'භාෂාව: English',
+    energy: 'Energy', rs: 'Rs', loading: 'Getting the village ready…', start: 'Go to the village', no3d: 'This browser cannot show 3D', sound: 'Sound', langWord: 'Language', tunes: 'Music', tilt: 'Tilt the phone to steer', tiltTip: 'You can also tilt your phone to steer.\nTurn it on in the pause menu.', noTilt: 'This phone does not allow tilt steering', lang: 'භාෂාව: English',
     steps: ['Fetching the letters…', 'Painting the sky…', 'Building houses, planting trees…', 'Putting vehicles on the road…', 'Here come the cows, goats and dogs…', 'The tea water is boiling…'],
     tips: ['Walk up to a dog and pet it. It may follow you.', 'Sound the horn if a cow is standing in the road.', 'Brake hard in a bend and the vehicle slides.', 'Tired? Have a tea at the beach hut.', 'Drag outside the cards to look around while playing Omi.', 'Talk to people. They know good places to go.', 'Park where you see a blue P.', 'Play a cricket match at the village ground.', 'You can play volleyball on the beach by the hut.', 'A person with a ! over their head needs your help. Say yes or no, as you like.', 'Buy a plot of land and build your own house on it, step by step.', 'A business pays you every morning at six.'],
     enter: { tuk: 'Get in the three-wheeler', bike: 'Get on the motorbike', cycle: 'Get on the bicycle', car: 'Get in the car', bus: 'Get in the bus', tractor: 'Get on the tractor', van: 'Get in the van', lorry: 'Get in the lorry' },
