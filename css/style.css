@@ -191,3 +191,6 @@ input[type=range] { appearance: none; width: 100%; height: 44px; background: tra
 /* Big monitors and televisions: the same picture, larger letters */
 @media (min-width: 2000px) and (min-height: 1050px) { .intro, .panel, .nook, #status, #side, #goals, #card, #hint, #speech, #prompt, #dash, #filmSay, #filmSkip, #filmWin, #filmTitle, #filmLost, #timer, #tally { zoom: 1.3; } #life .panel { height: min(680px, calc(76dvh - 32px)); } }
 @media (min-width: 3000px) and (min-height: 1700px) { .intro, .panel, .nook, #status, #side, #goals, #card, #hint, #speech, #prompt, #dash, #filmSay, #filmSkip, #filmWin, #filmTitle, #filmLost, #timer, #tally { zoom: 1.8; } #life .panel { height: min(680px, calc(55dvh - 32px)); } #omi .head, #call, #omiNote, #omiSay, #omiAgain, .live .strip, .carromHead { zoom: 1.7; } }
+
+/* the pause menu in two columns where the window is low */
+@media (max-height: 760px) and (min-width: 480px) { #paused .panel.narrow { width: min(560px, 100%); grid-template-columns: 1fr 1fr; gap: 10px; } #paused h2, #resume, #storyQuit, #quit { grid-column: 1 / -1; } }

@@ -26,6 +26,7 @@ Save up to build a house by the sea in five stages, buy or rent vehicles, and pu
 | Horn, jump | Space | Blue button |
 | Fishing: cast, hook, reel in (hold) | Space or E | Yellow button |
 | Run | Shift | Push the stick all the way |
+| Hat on or off | H | Button in the pause menu |
 | Map | M | Tap the round map |
 | My life: jobs, friends, farm and fishing, house, vehicles, businesses | L | House button |
 | Open or close the objectives box | J | Tap its title |

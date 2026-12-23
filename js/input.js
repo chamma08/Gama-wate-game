@@ -3,13 +3,13 @@ export const input = { x: 0, y: 0, steer: 0, throttle: 0, run: false, hold: fals
 const keys = new Set(), DRIVE = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ShiftLeft', 'ShiftRight', 'KeyE', 'Enter'];
 let stick = null, look = null, held = null;
 
-export function setupInput({ playing, action, second, pause, map, life, goals, track }) {
+export function setupInput({ playing, action, second, pause, map, life, goals, track, hat }) {
   addEventListener('keydown', e => {
     if (e.target.matches?.('input:not([type=range])')) return;
     if (e.code === 'KeyP' || e.code === 'Escape') { if (!e.repeat) pause(); return; }
     if (e.code === 'KeyM') { if (!e.repeat) map(); return; }
     if (e.code === 'KeyL') { if (!e.repeat) life(); return; }
-    if (playing() && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) { if (e.code === 'KeyJ') return goals(); if (e.code === 'KeyT') return track(); }
+    if (playing() && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) { if (e.code === 'KeyJ') return goals(); if (e.code === 'KeyT') return track(); if (e.code === 'KeyH') return hat(); }
     if (!playing() || !DRIVE.includes(e.code)) return;
     e.preventDefault(); keys.add(e.code); if (e.repeat) return;
     if (e.code === 'Space') second(); if (e.code === 'KeyE' || e.code === 'Enter') action();
@@ -35,6 +35,6 @@ export function readInput() {
   const on = (...c) => c.some(k => keys.has(k)) ? 1 : 0;
   input.x = input.steer = on('ArrowRight', 'KeyD') - on('ArrowLeft', 'KeyA'); input.y = input.throttle = on('ArrowUp', 'KeyW') - on('ArrowDown', 'KeyS'); input.run = !!on('ShiftLeft', 'ShiftRight');
   input.hold = held != null || !!on('KeyE', 'Enter', 'Space');
-  if (stick) { input.x = input.steer = stick.sx; input.y = Math.abs(stick.sy) < .1 ? 0 : -stick.sy; input.throttle = stick.sy > .55 ? -1 : 1; input.run = stick.far > 1.15; }
+  if (stick) { input.x = input.steer = stick.sx; input.y = Math.abs(stick.sy) < .1 ? 0 : -stick.sy; input.throttle = stick.sy > .55 ? -1 : 1; input.run = stick.far > 1; }
   return input;
 }

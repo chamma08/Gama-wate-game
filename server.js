@@ -26,6 +26,10 @@ createServer(async (req, res) => {
   } catch {
     res.writeHead(404).end('Not found');
   }
+}).on('error', e => {
+  if (e.code !== 'EADDRINUSE') throw e;
+  console.log(`The game is already running. Open http://localhost:${port}\n(If something else uses that address, close it and try again.)`);
+  process.exitCode = 1;
 }).listen(port, () => {
   console.log(`ගම වටේ (Gama Wate)\n  This computer:  http://localhost:${port}`);
   for (const list of Object.values(networkInterfaces()))

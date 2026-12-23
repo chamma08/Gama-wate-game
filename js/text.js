@@ -122,6 +122,7 @@ export const LIFE = {
 };
 // Choosing one's looks.
 export const LOOK = {
+  hatOff: 'තොප්පිය ගලවන්න', hatOn: 'තොප්පිය දාන්න',
   title: 'ඔයාගේ පෙනුම', face: 'මුහුණ', clothes: 'ඇඳුම්', any: 'අහඹු ලෙස', ok: 'හරි', tip: 'හරවලා බලන්න රූපය අදින්න', open: 'පෙනුම වෙනස් කරන්න', f: 'ඔයා', skin: 'සමේ පාට', style: 'කොණ්ඩය', hair: 'කොණ්ඩේ පාට', beard: 'රැවුල', specs: 'කණ්ණාඩි', hat: 'තොප්පිය', hatc: 'තොප්පියේ පාට', top: 'කමිසේ පාට', cut: 'මෝස්තරය', wear: 'අඳින්නේ', low: 'කලිසමේ, සරමේ පාට',
   of: { f: ['පිරිමි', 'ගැහැණු'], style: { short: 'කොට', crop: 'ඉතා කොට', curly: 'රැලි', long: 'දිග', knot: 'උඩින් බැඳලා', bald: 'බූ ගාලා', bun: 'බැඳලා', plait: 'ගොතලා', loose: 'කඩා දාලා', bob: 'කොටට කපලා', pony: 'පෝනිටේල්' }, beard: { none: 'නෑ', stubble: 'කොට රැවුල', moustache: 'උඩු රැවුල', goatee: 'යටි රැවුල', full: 'දිග රැවුල' }, specs: { none: 'නෑ', clear: 'කණ්ණාඩි', dark: 'අව් කණ්ණාඩි' }, hat: { none: 'නෑ', cap: 'කැප් එක', brim: 'පන් තොප්පිය' }, cut: { plain: 'තනි පාට', stripe: 'ඉරි' }, wear: { trousers: 'කලිසම', sarong: 'සරම', skirt: 'සාය', saree: 'සාරිය' } },
 };

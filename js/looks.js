@@ -11,7 +11,7 @@ const one = (v, list, or) => list.includes(v) ? v : or, nth = (v, list, or) => N
 // Whatever was stored, a complete set of choices comes out.
 export function choices(s = save.look) {
   const o = { ...FIRST, ...(s && typeof s === 'object' ? s : {}) }, k = o.f ? 'f' : 'm'; o.f = o.f ? 1 : 0;
-  return { f: o.f, skin: nth(o.skin, SKINS, 2), style: one(o.style, STYLES[k], STYLES[k][0]), hair: nth(o.hair, HAIRS, 0), beard: o.f ? 'none' : one(o.beard, BEARDS, 'none'), specs: one(o.specs, SPECS, 'none'), hat: one(o.hat, HATS, 'none'), hatc: nth(o.hatc, CLOTH, 8), top: nth(o.top, CLOTH, 1), cut: one(o.cut, CUTS, 'plain'), wear: one(o.wear, WEAR[k], 'trousers'), low: nth(o.low, LOWER, 0) };
+  return { f: o.f, skin: nth(o.skin, SKINS, 2), style: one(o.style, STYLES[k], STYLES[k][0]), hair: nth(o.hair, HAIRS, 0), beard: o.f ? 'none' : one(o.beard, BEARDS, 'none'), specs: one(o.specs, SPECS, 'none'), hat: one(o.hat, HATS, 'none'), lid: ['cap', 'brim'].includes(o.hat) ? o.hat : one(o.lid, ['cap', 'brim'], 'cap'), hatc: nth(o.hatc, CLOTH, 8), top: nth(o.top, CLOTH, 1), cut: one(o.cut, CUTS, 'plain'), wear: one(o.wear, WEAR[k], 'trousers'), low: nth(o.low, LOWER, 0) };
 }
 const bright = c => { const n = parseInt(c.slice(1), 16); return (n >> 16) * .3 + (n >> 8 & 255) * .59 + (n & 255) * .11; };
 export function dressed(c) {
@@ -19,6 +19,8 @@ export function dressed(c) {
   if (c.f) l.female = true; if (c.beard === 'moustache') l.moustache = true; else if (c.beard !== 'none') { l.beard = c.beard; if (c.beard !== 'stubble') l.moustache = true; } if (c.specs !== 'none') l.glasses = c.specs; if (c.hat === 'cap') l.cap = CLOTH[c.hatc]; if (c.hat === 'brim') l.brim = c.hatc === 8 ? '#d9c48e' : CLOTH[c.hatc]; if (c.cut === 'stripe') l.stripe = bright(top) > 150 ? '#2f4a6f' : '#efe9da'; if (c.wear !== 'trousers') l.skirt = true; if (c.wear === 'saree') l.sash = low; return l;
 }
 export const heroLook = () => save.look ? dressed(choices()) : { ...HERO };
+// Off comes the hat, or the last one worn goes back on.
+export function tip() { const c = choices(); save.look = { ...c, hat: c.hat === 'none' ? c.lid : 'none' }; return dressed(save.look); }
 export const isWoman = () => !!save.look?.f;
 const pick = (l, r) => l[Math.floor(r() * l.length)];
 export function surprise(f = Math.random() < .5 ? 1 : 0, r = Math.random) { const k = f ? 'f' : 'm'; return choices({ f, skin: Math.floor(r() * 6), style: pick(STYLES[k], r), hair: r() < .7 ? 0 : Math.floor(r() * 4), beard: pick(BEARDS, r), specs: r() < .65 ? 'none' : pick(SPECS, r), hat: r() < .5 ? 'none' : pick(HATS, r), hatc: Math.floor(r() * 12), top: Math.floor(r() * 12), cut: r() < .7 ? 'plain' : 'stripe', wear: pick(WEAR[k], r), low: Math.floor(r() * 12) }); }

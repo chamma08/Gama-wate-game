@@ -90,7 +90,7 @@ export class Walker {
   }
   // dx, dz: wanted direction, length 0 to 1.
   update(dt, dx, dz, run, jump, world) {
-    const h0 = this.h, v0 = this.speed, want = run ? 6.4 : 2.7, k = ease(this.air ? 2 : 11, dt); this.vx += (dx * want - this.vx) * k; this.vz += (dz * want - this.vz) * k; this.x += this.vx * dt; this.z += this.vz * dt;
+    const h0 = this.h, v0 = this.speed, want = run === true ? 6.4 : run || 2.7, k = ease(this.air ? 2 : 11, dt); this.vx += (dx * want - this.vx) * k; this.vz += (dz * want - this.vz) * k; this.x += this.vx * dt; this.z += this.vz * dt;
     this.struck = resolve(this, this.circles, this.r, world, this); this.speed = Math.hypot(this.vx, this.vz);
     const floor = world.town.height(this.x, this.z); if (jump && !this.air) { this.vy = 4.6; this.air = true; }
     if (this.air) { this.vy -= 13 * dt; this.y += this.vy * dt; if (this.y <= floor && this.vy < 0) { this.y = floor; this.air = false; this.land = Math.min(1, -this.vy / 5); this.vy = 0; } } else this.y += (floor - this.y) * ease(16, dt);
