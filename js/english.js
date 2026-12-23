@@ -31,6 +31,7 @@ export const UI = {
     how: 'How are you?', tea: 'Where can I get good tea?', see: 'Tell me a nice place to see', joke: 'Tell me a joke', gift: 'Give Rs 50', bye: "I'll be going", where: 'Where are you off to?', lift: 'Can you give me a lift?', go: 'Safe journey!', pet: 'Stroke', biscuit: 'Give a biscuit, Rs 20', grass: 'Give some grass', leaves: 'Give some leaves', call: 'Come with me', stay: 'Stay here', shoo: 'Move it off the road', fish: 'Give a piece of fish, Rs 30', fruit: 'Give a banana, Rs 20', cane: 'Give sugar cane, Rs 60', bow: 'Say ayubowan',
     marked: 'Marked on your map', man: 'Villager', driver: 'Driver',
   },
+  OFFER: { grass: 'You hold out a bunch of fresh grass.', leaves: 'You hold out a leafy twig.', biscuit: 'You hold out a biscuit on your palm.', fish: 'You put the piece of fish on the ground.', fruit: 'You hold out a banana.', cane: 'You lift the bundle of sugar cane and hold it out.' },
   PETS: {
     cat: { names: ['Raththi', 'Poosi', 'Tiger'], near: n => `Pet ${n}`, hello: n => `${n} looks at you and blinks slowly.`, pet: n => `${n} purrs. That must feel good!`, fish: n => `${n} eats the fish and washes its face.`, call: n => `${n} follows you with its tail in the air.`, stay: n => `${n} sits down here.`, bye: n => `${n} turns over to sleep.` },
     buffalo: { names: ['The buffalo'], near: () => 'Go up to the buffalo', hello: n => `${n} turns its horns and looks at you.`, pet: n => `${n} closes its eyes happily.`, grass: n => `${n} chews the grass.`, bye: n => `${n} turns back to the field.` },

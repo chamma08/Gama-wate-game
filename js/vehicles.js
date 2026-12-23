@@ -85,7 +85,7 @@ export class Walker {
   reset(x, z, h) { Object.assign(this, { x, z, h, vx: 0, vz: 0, y: 0, vy: 0, speed: 0, phase: 0, air: false, idle: 0, mix: 1, kind: '', land: 0, turn: 0, push: 0 }); }
   // Three figures: standing, at the wheel and with a glass in hand. New clothes take the place of the old ones wherever they are.
   dress(l) {
-    const old = [this.up, this.down, this.glass], now = [person(l), person(seatedLook(l)), person({ ...seatedLook(l), hold: true })]; now.forEach((p, i) => { const o = old[i], home = o ? o.parent : i === 1 ? null : this.scene; p.visible = o ? o.visible : i === 0; if (o) { p.position.copy(o.position); p.rotation.copy(o.rotation); o.removeFromParent(); } home?.add(p); });
+    const old = [this.up, this.down, this.glass], now = [person({ ...l, hold: 'free' }), person(seatedLook(l)), person({ ...seatedLook(l), hold: true })]; now.forEach((p, i) => { const o = old[i], home = o ? o.parent : i === 1 ? null : this.scene; p.visible = o ? o.visible : i === 0; if (o) { p.position.copy(o.position); p.rotation.copy(o.rotation); o.removeFromParent(); } home?.add(p); });
     [this.up, this.down, this.glass] = now; this.look = l; pose(this.up, 'idle', 0); pose(this.down, this.ride ?? 'tuk'); pose(this.glass, 'sit', 0);
   }
   // dx, dz: wanted direction, length 0 to 1.

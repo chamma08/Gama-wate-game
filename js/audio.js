@@ -105,6 +105,7 @@ export const sfx = {
   bark(calm) {
     if (!ctx) return; const t0 = ctx.currentTime; for (const d of calm ? [0] : [0, .24]) { const t = t0 + d, o = ctx.createOscillator(), r = ctx.createOscillator(), rg = ctx.createGain(), f = ctx.createBiquadFilter(), g = ctx.createGain(), p = calm ? 210 : 330; o.type = 'sawtooth'; o.frequency.setValueAtTime(p * .8, t); o.frequency.linearRampToValueAtTime(p * 1.5, t + .035); o.frequency.exponentialRampToValueAtTime(p * .7, t + .15); r.frequency.value = 74; rg.gain.value = p * .3; r.connect(rg); rg.connect(o.frequency); f.type = 'bandpass'; f.Q.value = 1.6; f.frequency.setValueAtTime(620, t); f.frequency.linearRampToValueAtTime(1250, t + .04); f.frequency.exponentialRampToValueAtTime(520, t + .16); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(calm ? .2 : .34, t + .012); g.gain.exponentialRampToValueAtTime(.001, t + .19); o.connect(f); f.connect(g); g.connect(out); o.start(t); r.start(t); o.stop(t + .22); r.stop(t + .22); } noise(.05, .08, 2200);
   },
+  rustle() { for (const d of [0, 70, 150]) setTimeout(() => noise(.09, .07, 4200 + d * 6), d); },
   munch() { for (const d of [0, 230, 470, 720]) setTimeout(() => noise(.07, .11, 1300), d); },
   crash() { noise(.32, .6, 1100); tone('square', 120, 45, .18, .16, 0, 600); },
   bump() { noise(.12, .35, 500); tone('sine', 110, 55, .14, .3); },

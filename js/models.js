@@ -81,13 +81,14 @@ export function reach(p, i, target, tip = .284, pole = [i ? .75 : -.75, -1, -.35
   return v3([0, -1, 0]).applyQuaternion(k.quaternion).applyQuaternion(a.quaternion);
 }
 // Put a spot on the hand at a point, thumb side along thumb, and let the wrist turn no more than it has to.
-function lay(p, i, spot, target, thumb) {
+export function lay(p, i, spot, target, thumb) {
   const h = p.userData.hands[i], A = v3(thumb).normalize(), T = v3(target), F = v3([0, 0, 1]), m = new THREE.Matrix4(); let dir = F.clone();
   for (let n = 0; n < 5; n++) { F.copy(dir).addScaledVector(A, -dir.dot(A)).normalize(); m.makeBasis(v3().crossVectors(A, F), F.clone().negate(), A); dir = reach(p, i, T.clone().sub(v3(spot).applyMatrix4(m)), WRIST); }
   F.copy(dir).addScaledVector(A, -dir.dot(A)).normalize(); m.makeBasis(v3().crossVectors(A, F), F.clone().negate(), A); const { a, k } = p.userData.arms[i]; h.w.quaternion.copy(tq.copy(a.quaternion).multiply(k.quaternion).invert().multiply(new THREE.Quaternion().setFromRotationMatrix(m)));
 }
 const show = (h, grip) => { h.open.visible = !grip; for (const g of h.grips) g.visible = g.userData.r === grip; };
 const hold = (p, i, at, up, r) => { show(p.userData.hands[i], r); lay(p, i, [(i ? -1 : 1) * HOLD(r), -.055, 0], at, up); };
+export const grasp = hold, openHand = (p, i) => { if (p.userData.hands) show(p.userData.hands[i], 0); };
 // A hand resting on its thigh.
 function rest(p, i, bend = 0) { const s = i ? 1 : -1; if (p.userData.hands) { show(p.userData.hands[i], 0); lay(p, i, [i ? -.0145 : .0145, -.034, .004], [s * .118, .056 + bend, .245], [-s, 0, .25]); } else reach(p, i, v3([s * .118, .075, .26])); }
 
@@ -102,9 +103,9 @@ export const FOOD = {
 };
 function handy(p, thing, skin) {
   const { arms, hips, look } = p.userData, group = (parent, ...m) => { const g = new THREE.Group(); if (m.length) g.add(...m); g.visible = false; parent.add(g); return g; }, glassy = pts => new THREE.Mesh(new THREE.LatheGeometry(pts.map(q => new THREE.Vector2(...q)), 24), clear), items = {};
-  p.userData.hands = arms.map(({ k }, i) => { const w = new THREE.Group(), s = i ? 1 : -1; w.position.y = -WRIST; k.add(w); const open = thing(b => drawHand(b, look, skin, s, WRIST)), grips = [.03, .012].map(r => { const g = thing(b => drawHand(b, look, skin, s, WRIST, r)); g.userData.r = r; g.visible = false; return g; }); w.add(open, ...grips); return { w, open, grips }; });
+  p.userData.hands = arms.map(({ k }, i) => { const w = new THREE.Group(), s = i ? 1 : -1; w.position.y = -WRIST; k.add(w); const open = thing(b => drawHand(b, look, skin, s, WRIST)), grips = (look.hold === 'free' ? [.03, .017] : [.03, .012]).map(r => { const g = thing(b => drawHand(b, look, skin, s, WRIST, r)); g.userData.r = r; g.visible = false; return g; }); w.add(open, ...grips); return { w, open, grips }; });
   if (look.hold === 'cards') { const m = thing(b => { for (let k = 0; k < 5; k++) b.box((k - 2) * .021, -.045 - Math.abs(k - 2) * .004, -k * .0012, .056, .088, .001, '#f3eee0', { rz: (2 - k) * .16, shade: 0 }).box((k - 2) * .021, -.04 - Math.abs(k - 2) * .004, .0008 - k * .0012, .046, .078, .0006, '#a02c22', { rz: (2 - k) * .16, shade: 0 }); }); m.position.set(0, .315, .275); m.rotation.x = -.3; hips.add(m); return; }
-  if (!look.fine) return;
+  if (!look.fine || look.hold === 'free') return;
   for (const [id, f] of Object.entries(FOOD)) {
     if (f.both) { const g = group(hips, thing(b => { b.lathe(0, 0, 0, [[0, -.1], [.045, -.093], [.074, -.05], [.082, 0], [.072, .05], [.05, .08]], '#d5792a').cyl(0, .078, 0, .052, .009, '#efe3bd', { shade: 0 }).cyl(0, .0835, 0, .027, .004, '#4a3a22', { shade: 0 }).rod([.004, .03, 0], [0, .162, -.036], .0036, '#d8362c'); })); items[id] = { g }; continue; }
     const g = group(p.userData.hands[0].w), parts = []; g.position.set(HOLD(f.r), WRIST - .305, 0); g.rotation.x = Math.PI / 2;
