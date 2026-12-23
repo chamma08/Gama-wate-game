@@ -4,14 +4,14 @@ import { buildTown, route, PLACES, WADIYA } from './town.js';
 import { Vehicle, Walker, PARKED, resolve } from './vehicles.js';
 import { savour, mouthfuls, tinted, clear, pose, settle, reach } from './models.js';
 import { Traffic } from './traffic.js';
-import { setDown } from './parking.js';
+import { setDown, park } from './parking.js';
 import { Folk } from './folk.js';
 import { Rides } from './rides.js';
 import { shared, gloss, paint, paintTwoSided } from './builder.js';
 import { setupInput, readInput, releaseAll, input } from './input.js';
 import { Film, UNFILM, unfilm, onFilm } from './film.js';
 import { save, store, COSTS } from './save.js';
-import { startAudio, setMuted, pauseAudio, engineSound, ambience, sfx, hush, rainSound } from './audio.js';
+import { startAudio, setMuted, pauseAudio, engineSound, ambience, sfx, hush, rainSound, trainSound } from './audio.js';
 import { say, ready, lasts } from './voice.js';
 import { music, setMusic } from './music.js';
 import { Pets } from './animals.js';
@@ -24,6 +24,7 @@ import { openCricket, CricketGround } from './cricket.js';
 import { openVolley, VolleyCourt } from './volley.js';
 import { Story } from './story.js';
 import { SAY, NAMES } from './script.js';
+import { garland } from './machines.js';
 import { shown, readPage, setLang, changeLang, renamed, onLang } from './lang.js';
 import { Boarding } from './doors.js';
 import { Estate } from './estate.js';
@@ -221,7 +222,7 @@ function step(dt) {
     const fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw), l = Math.max(1, Math.hypot(input.x, input.y)), dx = (fx * input.y - fz * input.x) / l, dz = (fz * input.y + fx * input.x) / l; if (walker.update(dt, dx, dz, input.run && save.energy > 8, wantJump, world)) sfx.step(); wantJump = false; { const hit = walker.struck; if (left == null && hit && hit.power > 3.2 && hit.what && hit.what !== 'parked') { life.hurt(Math.min(42, hit.power * 4.2)); sfx.crash(); shake = .12; if (state !== 'play') return; } } moved += walker.speed * dt;
   }
   save.energy = Math.max(0, save.energy - dt * (v ? .06 : walker.speed > 4 ? .32 : .09)); if (save.energy < 15 && now > tiredSaid) { tiredSaid = now + 60; popup(T.tired); }
-  traffic.update(dt, b, street, v ? fleet : [walker, ...fleet]); town.update(dt, now, b); people.update(dt, now, b, { fast: !!v && Math.abs(v.speed) > 1.5 || !v && walker.speed > 5, say: folk, night: shared.night.value }); puffs.update(dt); petStep(dt);
+  traffic.update(dt, b, street, v ? fleet : [walker, ...fleet]); town.update(dt, now, b); railSounds(b); people.update(dt, now, b, { fast: !!v && Math.abs(v.speed) > 1.5 || !v && walker.speed > 5, say: folk, night: shared.night.value }); puffs.update(dt); petStep(dt);
   const e = rides.update(dt, now, overtime == null && !story.busy); story.tick(dt); if (state !== 'play') return;
   if (e?.type === 'board') { sfx.board(); ready(Object.values(rides.current.type.say).flat(), rides.current.type.look.female ? 'f' : 'm'); goalKey = null; pathWait = 0; } if (e?.type === 'goat') { sfx.goat(); popup(T.goat); } if (e?.type === 'quit') { sfx.sad(); popup(T.left(e.ride.type.name)); pathWait = 0; }
   if (e?.type === 'paid') { sfx.pay(); popup(`+${rupees(e.pay)}\n${'★'.repeat(e.stars)}${e.streak > 1 ? `\n${T.streak(e.streak)}` : ''}`); pathWait = 0; if (left == null) { wallet(e.pay); store(); } }
@@ -229,15 +230,19 @@ function step(dt) {
     if (overtime == null) { left -= dt; const s = Math.ceil(left); if (s <= 5 && s > 0 && s !== ticked) { ticked = s; sfx.tick(); } if (left <= 0) { if (rides.current) { overtime = OVERTIME; popup(T.last); } else finish(); } } else { overtime -= dt; if (overtime <= 0 || !rides.current) finish(); }
   } else if ((saveWait -= dt) <= 0) { saveWait = 8; remember(); store(); }
 }
-const remember = () => { if (mode === 'open' && left == null) { save.hour = hour; if (!story.busy) save.at = [walker.x, walker.z, walker.h].map((v, i) => +(me.vehicle ? [me.vehicle.x + Math.cos(me.vehicle.h) * 1.9, me.vehicle.z - Math.sin(me.vehicle.h) * 1.9, me.vehicle.h][i] : v).toFixed(2)); } };
-const goal = () => rides.current?.to ?? (goalKey?.x != null ? goalKey : goalKey ? PLACES.find(p => p.key === goalKey) : story.goal ? story.goal.live ?? story.goal : rides.target), onTask = () => !!story.goal && !rides.current && !goalKey;
+// The player's own vehicles wait where they were left. Grandpa's has its own mark on the map, and wears flowers once it is repaired.
+let abroad = false; const keeps = i => life.mine(i) || save.rent.includes(i), flowers = garland();
+function badges() { fleet.forEach((v, i) => { v.own = keeps(i); }); const t = fleet[6]; t.dear = SAY.myTuk; const on = save.jobs.includes('tuk') || !!story.dressed; if (on !== !!flowers.parent) { if (on) t.lean.add(flowers); else flowers.removeFromParent(); } }
+function fetchCars() { for (const i in save.cars) if (fleet[i] && !fleet[i].npc && keeps(+i)) setDown(fleet[i], fleet, ...save.cars[i]); if (!save.cars[6] && save.story > 0) park(fleet[6], fleet, 'wadiya'); }
+const remember = () => { if (abroad && mode === 'open' && left == null) { save.hour = hour; if (!story.busy) { save.cars = {}; fleet.forEach((v, i) => { if (keeps(i)) save.cars[i] = [v.x, v.z, v.h].map(n => +n.toFixed(2)); }); } badges(); if (!story.busy) save.at = [walker.x, walker.z, walker.h].map((v, i) => +(me.vehicle ? [me.vehicle.x + Math.cos(me.vehicle.h) * 1.9, me.vehicle.z - Math.sin(me.vehicle.h) * 1.9, me.vehicle.h][i] : v).toFixed(2)); } };
+const goal = () => rides.current?.to ?? (goalKey?.x != null ? goalKey : goalKey ? PLACES.find(p => p.key === goalKey) : story.goal && !story.blind ? story.goal.live ?? story.goal : rides.target), onTask = () => !!story.goal && !story.blind && !rides.current && !goalKey;
 function navigate(dt) {
   const g = goal(), b = me.body; if (!g) { path = null; return; } if ((pathWait -= dt) <= 0 || path?.goal !== g) { pathWait = .4; path = route(b, g); path.goal = g; }
   if (goalKey && !rides.current && Math.hypot(g.x - b.x, g.z - b.z) < (g.key ? 9 : 4)) { if (!g.quiet) popup(T.arrived(g.name)); goalKey = null; path = null; }
 }
 function hintText() {
   const r = rides.current, b = me.body; if (r) return Math.hypot(r.to.x - b.x, r.to.z - b.z) < 14 ? T.hintDrop : rides.done.length ? '' : T.hintGo(r.to.name);
-  if (story.hintSay) return story.hintSay; if (story.goal && !rides.offer) return moved < 3 && !rode ? T.hintWalk[touch] : ''; if (rides.offer) return T.hintPick; if (rides.done.length || rides.lost) return ''; if (me.vehicle) return me.taxi && !goalKey && moved < 700 ? T.hintFind : ''; return rode ? '' : moved < 3 ? T.hintWalk[touch] : moved < 90 ? T.hintRide[touch] : '';
+  if (story.hintSay) return story.hintSay; if (story.goal && !rides.offer) return moved < 3 && !rode ? T.hintWalk[touch] : ''; if (rides.offer) return T.hintPick; if (rides.done.length || rides.lost) return ''; if (me.vehicle) return me.taxi && !goalKey && moved < 700 ? T.hintFind : ''; return rode ? '' : moved < 3 ? T.hintWalk[touch] : !option && fleet.some(v => !v.npc && life.free(v) && Math.hypot(v.x - b.x, v.z - b.z) < 9) ? T.hintRide[touch] : '';
 }
 
 // The camera is placed from the player's exact position each frame, so only its angle is smoothed and nothing judders.
@@ -285,7 +290,7 @@ function draw(dt) {
     if (path) { let i = 1; while (i < path.length - 1 && Math.hypot(path[i].x - b.x, path[i].z - b.z) < 9) i++; const p = path[i], d = Math.hypot(g.x - b.x, g.z - b.z); arrow.visible = d > 7 && !onTask() && (!!me.vehicle || !!goalKey); arrow.position.set(b.x, b.y + (me.vehicle ? me.vehicle.kind === 'bus' ? 3.9 : 2.6 : 2.25), b.z); const a = Math.atan2(p.x - b.x, p.z - b.z); arrow.head = (arrow.head ?? a) + turnTo(arrow.head ?? a, a) * ease(9, dt); arrow.quaternion.setFromAxisAngle(side.set(1, 0, 0).applyQuaternion(camera.quaternion), .8).multiply(turn.setFromAxisAngle(UP, arrow.head)); arrow.material.color.set(rides.current || goalKey ? '#ff4d7a' : '#f7b925'); }
     let dist = 0; if (path) { let q = b; for (const p of path.slice(1)) { dist += Math.hypot(p.x - q.x, p.z - q.z); q = p; } }
     hud({ now, hour, left, overtime, rides, hint: hintText(), dist, prompt: option?.text ?? '', second: me.vehicle ? T.horn : T.jump, vehicle: me.vehicle, coarse }); if (navTick++ % 2 === 0) drawNav(b, cam.yaw, rides, fleet, path, rides.current || goalKey || onTask() ? g : null, me.taxi, town.spots, story.marks()); story.measure(dist); }
-  story.guide(path, now, play && onTask());
+  story.guide(path, now, play && !!story.goal && !rides.current && !goalKey);
   camera.updateMatrixWorld(); if (play || state === 'carrom' || state === 'omi' || state === 'talk' || state === 'sport') placeBubbles(now, project); if (state === 'omi') table.tags(spot);
   const c = state === 'title' || state === 'who' || seat ? WADIYA : b; if (seat) shadowAt(walker.glass.position.x, walker.glass.position.z); else if (state === 'sport') shadowAt(table.focus.x, table.focus.z); else if (state === 'film' && story.focus) shadowAt(story.focus.x, story.focus.z); else shadowAt(c.x, c.z); if (me.vehicle) { const v = me.vehicle, s = Math.sin(v.h), k = Math.cos(v.h), n = Math.max(...v.circles) + .5; lamp.position.set(v.x + s * n, 1, v.z + k * n); lamp.target.position.set(v.x + s * 18, 0, v.z + k * 18); }
   for (const v of fleet) v.group.visible = !v.away && Math.hypot(v.x - camera.position.x, v.z - camera.position.z) < 210; if (chunks) for (const [m, s] of chunks) m.visible = Math.hypot(s.center.x - camera.position.x, s.center.z - camera.position.z) - s.radius < 215; sky.position.copy(camera.position); shared.time.value = now; town.turf.update(camera.position); film.render(scene, camera, { sunDir, dusk, night: shared.night.value, now });
@@ -299,7 +304,7 @@ function frame(ms) {
   requestAnimationFrame(frame); let dt = Math.min(.1, (ms - previous) / 1000 || 0); previous = ms;
   smooth += (dt - smooth) * (Math.abs(dt - smooth) > .012 ? 1 : .15); dt = Math.min(.1, smooth); readInput();
   if (state === 'play') { const n = Math.max(1, Math.ceil(dt * 60 - .1)); for (let i = 0; i < n; i++) step(dt / n); if (++frames > 90) { slow = dt > .0225 ? slow + 1 : Math.max(0, slow - 2); if (slow > 45 && (film.on || scale > .55 || !chunks)) { if (film.ease()) { town.turf.mesh.visible = false; /* the extras go first */ } else if (scale < .75 && !chunks) shortenView(); else { scale *= .85; resize(); } slow = 0; frames = 30; } } }
-  else if (state !== 'paused' && state !== 'map' && state !== 'loading' && state !== 'life' && state !== 'deal' && state !== 'who') { now += dt; traffic.update(dt, me.body, { traffic() {} }, state === 'talk' ? [walker, ...fleet] : state === 'film' && story.focus ? [{ ...story.focus, h: 0, speed: 1, vx: 0, vz: 0, r: 9, circles: [0] }, ...fleet] : fleet); if (state === 'talk') { conversing(dt); puffs.update(dt); } petStep(dt); { const b = seat ? walker.glass.position : state === 'title' ? WADIYA : state === 'film' && story.focus || me.body; town.update(dt, now, b); people.update(dt, now, { x: b.x, z: b.z, speed: state === 'talk' ? 0 : 9 }, { night: shared.night.value, keep: state === 'film' && story.focus ? { ...story.focus, r: 7.5 } : state === 'sport' ? { x: me.body.x, z: me.body.z, r: 9 } : null }); } if (state === 'sit') sitting(dt); if (state === 'carrom' || state === 'omi') table.tick(dt, shared.night.value); if (state === 'sport') { const n = Math.max(1, Math.ceil(dt * 60 - .1)); for (let i = 0; i < n && state === 'sport'; i++) table.tick(dt / n); } if (state === 'film' || state === 'sport') story.tick(dt); }
+  else if (state !== 'paused' && state !== 'map' && state !== 'loading' && state !== 'life' && state !== 'deal' && state !== 'who') { now += dt; traffic.update(dt, me.body, { traffic() {} }, state === 'talk' ? [walker, ...fleet] : state === 'film' && story.focus ? [{ ...story.focus, h: 0, speed: 1, vx: 0, vz: 0, r: 9, circles: [0] }, ...fleet] : fleet); if (state === 'talk') { conversing(dt); puffs.update(dt); } petStep(dt); { const b = seat ? walker.glass.position : state === 'title' ? WADIYA : state === 'film' && story.focus || me.body; town.update(dt, now, b); railSounds(b); people.update(dt, now, { x: b.x, z: b.z, speed: state === 'talk' ? 0 : 9 }, { night: shared.night.value, keep: state === 'film' && story.focus ? { ...story.focus, r: 7.5 } : state === 'sport' ? { x: me.body.x, z: me.body.z, r: 9 } : null }); } if (state === 'sit') sitting(dt); if (state === 'carrom' || state === 'omi') table.tick(dt, shared.night.value); if (state === 'sport') { const n = Math.max(1, Math.ceil(dt * 60 - .1)); for (let i = 0; i < n && state === 'sport'; i++) table.tick(dt / n); } if (state === 'film' || state === 'sport') story.tick(dt); }
   daylight(state === 'title' || state === 'who' && whoFrom === 'title' || shopFrom === 'title' && state === 'shop' ? 17.2 : left != null ? 15.6 + 2.6 * (1 - Math.max(0, left) / SHIFT) : hour);
   const b = me.body; engineSound(Math.abs(b.speed), input.throttle, state === 'play' && me.vehicle ? me.vehicle.eng : 0); ambience(clamp(1 - (126 - b.z) / 60, 0, 1), shared.night.value); rainSound(state === 'play' || state === 'film' ? story.wet : 0); music(tune()); cameraStep(dt); if (state === 'play') easeBack(dt); rain.update(state === 'paused' ? 0 : dt, story.wet, camera.position, () => sfx.thunder()); draw(dt);
 }
@@ -310,16 +315,16 @@ function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRati
 function enter(kind) {
   story.reset();   chatting = null; hushed(); pets.home();   startAudio(); pauseAudio(false); setMuted(save.muted); document.activeElement?.blur(); releaseAll(); clearHud(); mode = kind; stand(); hop = null; skids.clear(); cam.sx = cam.sy = cam.sz = 0; if (me.vehicle) { walker.down.removeFromParent(); me.vehicle = null; }
   fleet.forEach(v => v.reset(...v.home)); traffic.reset(); rides.reset(); goalKey = null; path = null; overtime = null; shake = 0; moved = 0; rode = false; ticked = 99; now = Math.max(now, 1); tiredSaid = now + 5;
-  if (kind === 'shift') { left = SHIFT; setDown(fleet[0], fleet, -9, 107.4, Math.PI / 2); takeSeat(fleet[0]); cam.sx = cam.sy = cam.sz = 0; } else { left = null; hour = save.hour; const [x, z, h] = save.at ?? [-39.5, 116, 2.9]; walker.reset(x, z, h); resolve(walker, [0], walker.r, world, walker); walker.y = town.height(walker.x, walker.z); walker.up.visible = true; cam.yaw = save.at ? h : 2.75; } cam.pitch = 0; cam.off = 0; state = 'play'; show('play'); cameraStep(0, true);
+  if (kind === 'shift') { left = SHIFT; setDown(fleet[0], fleet, -9, 107.4, Math.PI / 2); takeSeat(fleet[0]); cam.sx = cam.sy = cam.sz = 0; } else { left = null; hour = save.hour; fetchCars(); const [x, z, h] = save.at ?? [-39.5, 116, 2.9]; walker.reset(x, z, h); resolve(walker, [0], walker.r, world, walker); walker.y = town.height(walker.x, walker.z); walker.up.visible = true; cam.yaw = save.at ? h : 2.75; } cam.pitch = 0; cam.off = 0; abroad = kind === 'open'; badges(); state = 'play'; show('play'); cameraStep(0, true);
 }
-function home() { remember(); story.reset(); hush(); stand(); hop = null; if (me.vehicle) { walker.down.removeFromParent(); me.vehicle = null; } walker.up.visible = false; fleet.forEach(v => v.reset(...v.home)); rides.reset(); left = null; goalKey = null; shopFrom = 'title'; state = 'title'; engineSound(0, 0, 0); store(); titleNumbers(); labels(); show('title'); $('storyGo').focus({ preventScroll: true }); }
+function home() { remember(); abroad = false; story.reset(); hush(); stand(); hop = null; if (me.vehicle) { walker.down.removeFromParent(); me.vehicle = null; } walker.up.visible = false; fleet.forEach(v => v.reset(...v.home)); rides.reset(); left = null; goalKey = null; shopFrom = 'title'; state = 'title'; engineSound(0, 0, 0); store(); titleNumbers(); labels(); show('title'); $('storyGo').focus({ preventScroll: true }); }
 function finish() { const best = rides.earned > save.best; save.best = Math.max(save.best, rides.earned); wallet(rides.earned); save.shifts++; store(); clearHud(); results(rides, best); sfx.over(); state = 'over'; show('over'); $('again').focus({ preventScroll: true }); }
 function togglePause() {
   $('storyQuit').hidden = !story.busy; if (state === 'life') return closeLife(); if (state === 'deal') return dealt(null); if (state === 'who') return save.name && whoDone();
   if (state === 'play') { state = 'paused'; releaseAll(); show('paused'); $('resume').focus({ preventScroll: true }); pauseAudio(true); }
   else if (state === 'paused') { document.activeElement?.blur(); state = 'play'; show('play'); pauseAudio(false); } else if (state === 'map') closeMap(); else if (state === 'menu') closeMenu(); else if (state === 'sit') stand(true); else if (state === 'carrom' || state === 'omi') closeTable(); else if (state === 'sport') leaveSport(); else if (state === 'talk') part(); else if (state === 'film') story.skip();
 }
-function openMap() { if (state === 'map') return closeMap(); if (state !== 'play' && state !== 'paused') return; pauseAudio(true); releaseAll(); state = 'map'; show('map'); const redraw = () => bigMap(me.body, rides, fleet, path, goalKey, k => { goalKey = goalKey === k ? null : k; path = goal() ? route(me.body, goal()) : null; pathWait = 0; redraw(); }, onTask() ? goal() : null, story.marks()); redraw(); }
+function openMap() { badges(); if (state === 'map') return closeMap(); if (state !== 'play' && state !== 'paused') return; pauseAudio(true); releaseAll(); state = 'map'; show('map'); const redraw = () => bigMap(me.body, rides, fleet, path, goalKey, k => { goalKey = goalKey === k ? null : k; path = goal() ? route(me.body, goal()) : null; pathWait = 0; redraw(); }, onTask() ? goal() : null, story.marks()); redraw(); }
 function closeMap() { document.activeElement?.blur(); state = 'play'; show('play'); pauseAudio(false); }
 
 // Tea and tables
@@ -344,12 +349,20 @@ const sport_done = (key, won) => { if (won) story.won = key; };
 // What the story may do with the game: film a scene, or hand the player back their legs.
 const filming = {
   state: () => state, hour: () => hour, setHour, look: h => { hour = h; }, toFilm() { releaseAll(); clearHud(); hop = null; if (me.vehicle) alight(); walker.up.visible = true; engineSound(0, 0, 0); state = 'film'; show('film'); },
+  badges: () => badges(),
   toPlay(x, z, h) { if (x != null) { walker.reset(x, z, h); walker.y = town.height(x, z); cam.yaw = h; cam.pitch = 0; } cam.sx = cam.sy = cam.sz = 0; walker.up.visible = !me.vehicle; releaseAll(); document.activeElement?.blur(); state = 'play'; show('play'); pathWait = 0; cameraStep(0, true); },
   ride(v) { hop = null; takeSeat(v); }, clearRoad(x, z) { traffic.clear(x, z, 24); }, unride() { if (me.vehicle) alight(); }, playSport: kind => playSport(kind), quietRoads: on => traffic.quiet(on, me.body.x, me.body.z), shout: t => popup(t), deal: o => openDeal(o), caption: (n, t) => speech(n, t, now),
 };
 function alight() { const v = me.vehicle; v.vx = v.vz = v.speed = 0; walker.down.removeFromParent(); me.vehicle = null; walker.reset(v.x + Math.cos(v.h) * 1.6, v.z - Math.sin(v.h) * 1.6, v.h); walker.up.visible = true; }
 // A later scene may be on another hour. Going back in time means a night has passed.
 function setHour(h, slept) { if (h < hour - 1 || slept && hour < 6 && h >= 6) life.morning(); hour = h; }
+// What is heard and seen of the train: the engine, the rail joints, the horn and its smoke.
+let beats = 0, smoke = 0;
+function railSounds(b) {
+  const t = town.train, shown = t.group.visible, near = shown ? clamp(1 - t.far(b.x, b.z) / 150, 0, 1) ** 1.6 : 0; trainSound(near, t.v, t.pulling ? 1 : 0);
+  for (const e of t.events) { if (e === 'beat') { if (near > .03 && now > beats) { beats = now + .05; sfx.beat(near); } } else if (e === 'horn') { if (shown) sfx.trainHorn(Math.max(.12, near)); } else if (e === 'brake' && near > .05) sfx.squeal(near); }
+  if (shown && near > .02 && now > smoke) { smoke = now + (t.pulling ? .13 : .5); const [x, y, z] = t.stack; puffs.burst(x, y, z, 1, t.pulling ? '#4b4a4a' : '#8d8b88', t.pulling ? 1.5 : .8, t.pulling ? 1.9 : 1.2); }
+}
 // Into the village: the first time by train, later where the player was.
 function playOpen() { enter('open'); story.begin(); if (save.seen && save.intro) return; opening(!save.seen); }
 // The letter, and for somebody new the train as well.
@@ -384,7 +397,7 @@ $('pause').onclick = $('resume').onclick = togglePause; $('gps').onclick = $('to
 $('menuClose').onclick = closeMenu; $('more').onclick = () => openMenu(seat.s); $('toCarrom').onclick = $('carromAgain').onclick = playCarrom; $('toOmi').onclick = $('omiAgain').onclick = playOmi; $('stand').onclick = () => stand(true); $('carromClose').onclick = $('omiClose').onclick = closeTable;
 const soundLabel = () => { $('sound').textContent = T.sound(!save.muted); }; $('sound').onclick = () => { save.muted = !save.muted; setMuted(save.muted); store(); soundLabel(); }; onLang(soundLabel); const tuneLabel = () => { $('tunes').textContent = T.tunes(save.music); setMusic(save.music); }; $('tunes').onclick = () => { save.music = !save.music; store(); tuneLabel(); }; onLang(tuneLabel); onLang(labels); onLang(titleNumbers);
 $('spLeave').onclick = leaveSport;
-setupInput({ playing: () => state === 'play' || state === 'sport', action, second, pause: togglePause, map: openMap, life: openLife });
+setupInput({ playing: () => state === 'play' || state === 'sport', action, second, pause: togglePause, map: openMap, life: openLife, goals: () => story.fold(), track: () => story.nextGoal() });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { store(); if (state === 'play') togglePause(); } }); addEventListener('pagehide', () => { if (town) remember(); store(); }); addEventListener('contextmenu', e => e.preventDefault()); addEventListener('resize', resize);
 
 // Each step is shown before its work starts, because building the village keeps the page busy.

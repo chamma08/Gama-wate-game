@@ -14,6 +14,13 @@ import { park, setDown } from './parking.js';
 import { rupees } from './text.js';
 import { LINES, SAY, TITLES, NAMES, VOICE, FUND, GAIN, CREDITS, ABOUT, JOBS } from './script.js';
 
+// A sheet of old paper with somebody's words on it.
+function letter(text, from) {
+  const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 720; c.height = 520; const r = (a, b) => a + Math.random() * (b - a); g.fillStyle = '#eaddb8'; g.fillRect(0, 0, 720, 520); for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(120,84,36,${r(.01, .05)})`; g.beginPath(); g.arc(r(0, 720), r(0, 520), r(2, 26), 0, 7); g.fill(); } const e = g.createRadialGradient(360, 260, 200, 360, 260, 450); e.addColorStop(0, 'rgba(110,74,30,0)'); e.addColorStop(1, 'rgba(110,74,30,.42)'); g.fillStyle = e; g.fillRect(0, 0, 720, 520); g.fillStyle = 'rgba(90,60,25,.16)'; g.fillRect(0, 259, 720, 3); g.fillRect(359, 0, 3, 520);
+  g.strokeStyle = 'rgba(70,90,130,.22)'; g.lineWidth = 1.5; for (let y = 118; y < 500; y += 68) { g.beginPath(); g.moveTo(40, y); g.lineTo(680, y); g.stroke(); } g.fillStyle = '#23305c'; g.font = 'italic 500 44px "Gemunu Libre", "Noto Sans Sinhala", serif'; let line = '', y = 106; const put = () => { g.save(); g.translate(62 + r(-4, 4), y); g.rotate(r(-.008, .008)); g.fillText(line.trim(), 0, 0); g.restore(); y += 68; line = ''; };
+  for (const w of text.replace(/["“”]/g, '').split(' ')) { if (line && g.measureText(line + w).width > 590) put(); line += w + ' '; } put(); g.textAlign = 'right'; g.font = g.font.replace('44px', '50px'); g.fillText(from, 640, 446); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return new THREE.Mesh(new THREE.PlaneGeometry(.36, .26, 1, 1), new THREE.MeshStandardMaterial({ map: t, roughness: .95, side: THREE.DoubleSide, emissive: '#fff', emissiveMap: t, emissiveIntensity: .25 }));
+}
+
 const $ = id => document.getElementById(id), STOP = Symbol('stopped'), v3 = (...a) => new THREE.Vector3(...a), WOMEN = ['cook', 'achchi', 'dilini', 'nurse', 'emma', 'teacher'];
 const LOOKS = {
   siri: { skin: 2, top: '#e9e2d0', bottom: '#4a5a3c', hair: '#a9a49a', moustache: true, skirt: true, fine: true }, mudalali: { skin: 0, top: '#efe7d4', bottom: '#6b2a2a', hair: '#5a5650', moustache: true, skirt: true, fine: true },
@@ -33,7 +40,7 @@ const main = (n, who, hour, pay, post = POST[who]) => ({ id: `m${n}`, n: n - 1, 
 export const MISSIONS = [
   main(1, 'siri', 7.2, 500), main(2, 'bandu', 8.6, 700), main(3, 'sandun', 15.2, 600), main(4, 'sandun', 15.8, 900), main(5, 'mahout', 9.4, 800), main(6, 'chaminda', 16.4, 1000), main(7, 'mudalali', 16.9, 1500),
   main(8, 'mudalali', 8.2, 1000), main(9, 'siri', 17.9, 1200, [4.4, 15.7, .1]), main(10, 'chaminda', 9.5, 1800), main(11, 'achchi', 10, 1500), main(12, 'bandu', 16.6, 2500), main(13, 'silva', 15, 5000, [1.4, 104.5, .1]), main(14, 'mahout', 19.2, 8000, [-78.4, 104.5, .1]),
-  side('pills', 'achchi', POST.achchi, 1, 500), side('flowers', 'dilini', [39.4, 59.8, .1], 1, 800), side('school', 'teacher', [31.6, -27.7, .1], 1, 700), side('nuts', 'gardener', [-168, 28.5, Math.PI], 1, 800), side('duel', 'chaminda', [-49.6, 59.6, .1], 2, 2000), side('photos', 'emma', [-4, 104.5, .1], 2, 1200), side('teas', 'mudalali', POST.mudalali, 2, 600, { again: true }), side('recipe', 'cook', [-75, -71.9, .1], 3, 1000), side('thief', 'emma', [-70.2, -71.9, .1], 4, 700), side('nightrace', 'kasun', [-5.4, 15.7, .1], 3, 900, { again: true, night: true }),
+  side('tuk', 'siri', [-35.4, 115.2, 2.9], 1, 600), side('pills', 'achchi', POST.achchi, 1, 500), side('flowers', 'dilini', [39.4, 59.8, .1], 1, 800), side('school', 'teacher', [31.6, -27.7, .1], 1, 700), side('nuts', 'gardener', [-168, 28.5, Math.PI], 1, 800), side('duel', 'chaminda', [-49.6, 59.6, .1], 2, 2000), side('photos', 'emma', [-4, 104.5, .1], 2, 1200), side('teas', 'mudalali', POST.mudalali, 2, 600, { again: true }), side('recipe', 'cook', [-75, -71.9, .1], 3, 1000), side('thief', 'emma', [-70.2, -71.9, .1], 4, 700), side('nightrace', 'kasun', [-5.4, 15.7, .1], 3, 900, { again: true, night: true }),
 ];
 const CANE = [[146, 10], [131, 34], [203, 14], [212, 46]], FOLKS = [[-44, 63.4, 'achchi'], [-88, -24.6, 'sandun'], [0, 19.4, 'mahout']];
 
@@ -42,7 +49,8 @@ export class Story {
   constructor(o) {
     Object.assign(this, o); this.on = false; this.busy = false; this.goal = null; this.task = ''; this.timer = null; this.waits = []; this.cast = {}; this.t = 0; this.cam = null; this.offer = null; this.hintSay = ''; this.portrait = false; this.quick = false; this.riders = []; this.chat = []; this.lent = new Set(); this.waiting = new Map(); this.wet = 0; this.rain = 0; this.props = [];
     this.ring = mark(this.scene, '#ffb52e', 1.5, .16); this.pole = new THREE.Mesh(new THREE.CylinderGeometry(.09, .09, 26, 8, 1, true), new THREE.MeshBasicMaterial({ color: '#ffb52e', transparent: true, opacity: .34, depthWrite: false, fog: false, toneMapped: false })); this.pole.position.y = 14; this.ring.add(this.pole);
-    this.signs = chevrons(this.scene); this.sparks = new Sparks(this.scene); this.lights = null; this.bangs = { main: bang('#ffc22e'), side: bang('#59b7ff') }; this.reset(); $('filmSkip').onclick = e => { e.stopPropagation(); this.skip(); }; $('film').onclick = () => this.next(); onLang(() => { $('filmSkip').textContent = SAY.skip; this.panel(); }); addEventListener('keydown', e => { if (this.state() === 'film' && !e.repeat && ['Space', 'Enter', 'KeyE'].includes(e.code) && e.target.tagName !== 'BUTTON') { e.preventDefault(); this.next(); } });
+    this.signs = chevrons(this.scene); this.sparks = new Sparks(this.scene); this.lights = null; this.bangs = { main: bang('#ffc22e'), side: bang('#59b7ff') }; this.reset(); $('filmSkip').onclick = e => { e.stopPropagation(); this.skip(); }; $('film').onclick = () => this.next(); onLang(() => { $('filmSkip').textContent = SAY.skip; this.panel(); });
+    this.steps = []; this.blind = false; $('goalsHead').onclick = e => { e.currentTarget.blur(); this.fold(); }; $('pin').onclick = e => { e.currentTarget.blur(); this.unpin(); }; const hud = $('hud'), box = $('goals'); new ResizeObserver(() => hud.style.setProperty('--g', `${box.offsetHeight}px`)).observe(box); addEventListener('keydown', e => { if (this.state() === 'film' && !e.repeat && ['Space', 'Enter', 'KeyE'].includes(e.code) && e.target.tagName !== 'BUTTON') { e.preventDefault(); this.next(); } });
   }
   get chapter() { return Math.min(save.story, TITLES.length); }
   get over() { return save.story >= TITLES.length; }
@@ -54,7 +62,14 @@ export class Story {
   title_(m) { return m.main ? TITLES[m.n] : JOBS[m.id]; }
   dark() { const h = this.hour(); return h > 18.4 || h < 5; }
   now_(m) { return !m.night || this.dark(); }
-  track(id) { save.track = save.track === id ? '' : id; store(); this.follow(); }
+  track(id) { save.track = save.track === id ? '' : id; store(); this.follow(); this.panel(); }
+  // The box of things to do: open or folded, and what it leads the way to.
+  get wide() { return save.goals ?? !matchMedia('(pointer: coarse)').matches; }
+  fold() { save.goals = !this.wide; store(); this.panel(); }
+  // In a mission this only hides the route. Otherwise it drops the job that was being followed.
+  unpin() { if (this.busy) { this.blind = !this.blind; this.panel(); } else if (save.track) this.track(save.track); }
+  // The next job in the list, and after the last one nothing.
+  nextGoal() { if (!this.on) return; if (this.busy) return this.unpin(); const l = this.open_(), i = l.findIndex(m => m.id === save.track), n = l[i + 1]; save.track = n ? n.id : ''; store(); this.follow(); this.panel(); }
   // The way to somebody is only shown when the player asked for it.
   follow() { if (this.busy) return; const m = save.track && this.open_().find(m => m.id === save.track); if (!m) { if (save.track) { save.track = ''; store(); } this.aim('', null); return; } this.aim(SAY.talk(NAMES[m.who]), { x: m.post[0], z: m.post[1], r: 2.6 }); }
   marks() { return !this.on || this.busy ? [] : this.open_().filter(m => this.now_(m)).map(m => ({ x: m.post[0], z: m.post[1], main: m.main, m })); }
@@ -75,9 +90,10 @@ export class Story {
   pause(s) { const end = this.t + s; return this.wait(() => this.t >= end); }
   begin() { this.on = true; this.follow(); }
   reset() { // forget everything that is going on
-    this.on = this.busy = false; this.mission = this.run = null; for (const w of this.waits.splice(0)) w.no(STOP); this.tidy(); this.panel();
+    this.on = this.busy = false; this.steps = []; this.blind = false; this.mission = this.run = null; for (const w of this.waits.splice(0)) w.no(STOP); this.tidy(); this.panel();
   }
   tidy() { // take away whatever a mission brought along
+    this.dressed = false;
     this.goal = this.offer = this.timer = this.cam = this.speaker = this.railTo = null; this.task = this.hintSay = ''; this.quick = false; this.chat = []; for (const k in this.cast) this.dismiss(k); this.waiting.clear(); this.alone = false; this.unload(); for (const p of this.props.splice(0)) p.removeFromParent(); this.canes?.removeFromParent(); this.canes = null; for (const r of [...(this.runners ?? [])]) this.gone(r); this.runners = []; this.march = null; this.torch?.removeFromParent(); this.torch = null; this.tallyOff(); if (this.lights) this.lights.visible = false; this.town.rail(null); this.sparks.stop(); this.rain = 0; this.quietRoads(false); for (const d of [this.dog, this.tusker]) if (d) { d.loyal = false; d.lead = null; if (d.mode === 'stay' || d.mode === 'follow') d.mode = 'back'; } this.dog = this.tusker = null; this.lent.clear(); document.body.classList.remove('filming', 'past'); $('filmWin').hidden = $('credits').hidden = true; $('filmFade').className = $('filmCard').className = ''; $('filmSay').hidden = true; $('filmTitle').className = '';
   }
   async start(m) {
@@ -89,7 +105,7 @@ export class Story {
     } catch (e) { if (e !== STOP) { this.end(run); throw e; } }
   }
   // Back to doing whatever one likes.
-  end(run) { if (run !== this.run) return; this.run = this.mission = null; this.busy = false; this.tidy(); this.follow(); this.panel(); }
+  end(run) { if (run !== this.run) return; this.run = this.mission = null; this.busy = false; this.steps = []; this.blind = false; this.tidy(); this.follow(); this.panel(); }
   abandon() { const on = this.on; this.reset(); if (on) this.begin(); }
   // A short scene that belongs to no mission.
   async playScene(f) { if (this.busy) return; const run = this.run = {}; this.busy = true; for (const k of this.waiting.keys()) this.dismiss(k); this.waiting.clear(); try { await f(this); this.end(run); } catch (e) { if (e !== STOP) { this.end(run); throw e; } } }
@@ -205,7 +221,8 @@ export class Story {
     await this.mount(SAY.tuk, t); this.dismiss('siri'); this.load('siri', t); this.talkOver('ride1', 5);
     await this.reach(SAY.wadiya, -44, 112.4, { v: t, ride: SAY.tuk }); this.chat = []; await this.open('threat', X, Z); this.unride(); this.unload(); park(t, this.fleet, 'wadiya');
     this.place('mudalali', X - .5, Z + 1.7, Math.PI); this.place('wickrama', X - .2, Z, 0); this.place('hero', X - 3.4, Z - 2.6, .9); this.place('siri', X - 4.3, Z - 1.7, 1.2); this.fade(false); this.shot([X + 5.5, 2.3, Z - 6.2], [X, 1.2, Z + 1.5], { to: [X + 3.4, 1.75, Z - 4], fov: 42, time: 4 }); await this.hold(2.4);
-    await this.talk('threat', { to: 3, wide: 1 }); this.person('hero').go(X - 1.6, Z + .7, 2.4); this.person('siri').go(X - 2.5, Z + 1.2, 2); await this.talk('threat', { from: 3 }); await this.close(X - 2.2, Z - 1.4, 0);
+    await this.talk('threat', { to: 3, wide: 1 }); this.person('hero').go(X - 1.6, Z + .7, 2.4); this.person('siri').go(X - 2.5, Z + 1.2, 2); await this.talk('threat', { from: 3 });
+    this.preload('keys'); this.clearSay(); this.shot([t.x - 2.9, 1.35, t.z - 5.4], [t.x + .2, .95, t.z], { to: [t.x - 1.7, 1.5, t.z - 4.7], fov: 42, time: 6 }); await this.talk('keys', { wide: 'keep' }); await this.close(X - 2.2, Z - 1.4, 0);
   }
   async part2(again) {
     const L = this.fleet[10], x = -81, z = 103.4; this.lent.add(L); if (!again) { await this.open('fish', x, z); this.unride(); this.place('bandu', x, z, -1.4); this.place('hero', x - 1.6, z + .2, 1.4); this.fade(false); await this.talk('fish'); await this.close(x - 1.8, z + 1.2, .6); }
@@ -300,6 +317,15 @@ export class Story {
   post(id) { return MISSIONS.find(m => m.id === id).post; }
   async flowers() {
     const at = this.post('flowers'); await this.chat_('flowers', 'dilini', at); const spots = [[163.4, -17.2], [-96.6, -71.9], [-15, 104.6]]; for (const [i, p] of spots.entries()) await this.pick([p], () => SAY.flower(SAY.flowers[i]), () => thingOf.flower(i)); this.place('dilini', ...at).greets = true; await this.reach(SAY.toBride, at[0], at[1], { r: 3.2, foot: true }); await this.chat_('flowersEnd', 'dilini', at, { go: false });
+  }
+  // Grandpa's old three-wheeler: it coughs, and it has kept something safe all these years.
+  async tuk() {
+    const at = this.post('tuk'), t = this.fleet[6], S = [-29.5, 112.6], G = [1.2, 62], E = Math.PI / 2; this.lent.add(t);
+    await this.chat_('tuk', 'siri', at, { sit: [() => { if (Math.hypot(t.x - at[0], t.z - at[1]) > 60) park(t, this.fleet, 'wadiya'); }] }); await this.mount(SAY.tuk, t); this.preload('tukNote'); await this.reach(SAY.toGarage, 0, 63.6, { v: t, ride: SAY.tuk, r: 5 });
+    await this.open('tukNote', ...G); this.unride(); setDown(t, this.fleet, -1.6, 63.6, E); const b = this.place('baas', G[0] + .3, G[1] - .4, -1.3); this.place('hero', G[0] + 2.1, G[1] - .2, -E); this.fade(false); sfx.clack(900); this.shot([4.6, 1.9, 67.4], [-.6, 1, 63], { to: [3.6, 1.7, 66.4], fov: 44, time: 3 }); await this.hold(2.2); b.face = E;
+    await this.talk('tukNote', { to: 2 }); if (!this.quick) { const p = letter(shown(LINES.tukNote[2][1]), NAMES.seeya), y = this.town.height(...G), X = G[0] + 2.1, Z = G[1] + 1.2; p.position.set(X, y + 1.2, Z + .5); p.rotation.set(-.5, Math.PI, 0, 'YXZ'); this.scene.add(p); this.props.push(p); const n = v3(0, 0, 1).applyEuler(p.rotation), c = p.position, d = Math.max(.56, .56 * innerHeight / innerWidth); for (const k of ['hero', 'baas']) this.person(k).shown = false; this.shot([c.x + n.x * d, c.y + n.y * d, c.z + n.z * d], [c.x, c.y - .028, c.z], { to: [c.x + n.x * d * .86, c.y + n.y * d * .86, c.z + n.z * d * .86], fov: 40, time: 7, own: true }); await this.talk('tukNote', { from: 2, to: 3, wide: 'keep' }); p.removeFromParent(); for (const k of ['hero', 'baas']) this.person(k).shown = true; }
+    await this.talk('tukNote', { from: 3, wide: 1 }); await this.close(G[0] + 1.6, G[1] - .4, -E); this.person('baas').greets = true; await this.reach(SAY.showSiri, ...S, { v: t, ride: SAY.tuk, r: 5 });
+    await this.open('tukEnd', ...at); this.unride(); setDown(t, this.fleet, S[0], 107.4, -E); this.dismiss('baas'); this.place('siri', S[0] - 3.4, 109.6, 1.2); this.place('hero', S[0] - 2, 110.2, -1.9); this.fade(false); await this.talk('tukEnd', { to: 1 }); this.dressed = true; this.badges(); sfx.pay(); this.shot([S[0] - 5.4, 1.5, 105.4], [S[0] - .5, .95, 107.5], { to: [S[0] - 4, 1.3, 105.9], fov: 40, time: 5 }); await this.talk('tukEnd', { from: 1, wide: 'keep' }); await this.hold(1.4); this.clearSay();
   }
   async pills(again) {
     const at = POST.achchi, N = [87.4, -71.9, .1]; if (!again) await this.chat_('pills', 'achchi', at); this.place('nurse', ...N).greets = true; await this.reach(SAY.nurse, N[0], N[1], { r: 3, foot: true }); await this.chat_('pillsGet', 'nurse', N); this.place('achchi', ...at).greets = true;
@@ -400,11 +426,21 @@ export class Story {
   }
   // Arrows on the ground and the ring at the goal.
   guide(path, now, show) {
-    const g = show && this.goal, b = this.me.body; this.ring.visible = !!g; if (g) { const p = g.live ?? g; this.ring.position.set(p.x, this.town.height(p.x, p.z) + .05, p.z); const s = (g.r > 3 ? 2.6 : 1) * (1 + Math.sin(now * 3) * .04); this.ring.scale.set(s, 1, s); }
-    this.signs.lay(g ? path : null, b, g, now, (x, z) => this.town.height(x, z));
+    const g = show && this.goal, b = this.me.body; this.ring.visible = !!g; this.pole.visible = !this.blind; if (g) { const p = g.live ?? g; this.ring.position.set(p.x, this.town.height(p.x, p.z) + .05, p.z); const s = (g.r > 3 ? 2.6 : 1) * (1 + Math.sin(now * 3) * .04); this.ring.scale.set(s, 1, s); }
+    this.signs.lay(g && !this.blind ? path : null, b, g, now, (x, z) => this.town.height(x, z));
   }
-  panel() { const t = $('task'); t.hidden = !this.on || !this.task; if (t.hidden) return; const m = this.mission ?? this.open_().find(m => m.id === save.track); t.children[0].textContent = !m ? '' : m.main ? SAY.chapter(m.n + 1) + ': ' + TITLES[m.n] : this.title_(m); t.children[1].textContent = this.task; }
-  measure(dist) { if ($('task').hidden) return; const a = this.goal ? `${Math.round(dist)} m` : '', s = this.timer != null ? Math.max(0, Math.ceil(this.timer)) : null, b = s == null ? '' : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, t = $('task').children[2]; if (t.dataset.v !== a + b) { t.dataset.v = a + b; t.children[0].textContent = a; t.children[1].textContent = b; t.children[1].className = s != null && s < 15 ? 'low' : ''; } }
+  // Steps already done stay in the box with a tick. Counts such as 1/3 belong to the same step.
+  step() { const key = this.task.replace(/\d+/g, ''), at = this.steps.findIndex(s => s.key === key), text = this.task.replace(/[\s:]*\d+\s*\/\s*\d+/, ''); if (at >= 0) this.steps.length = at + 1; else this.steps.push({ key }); this.steps.at(-1).text = text; }
+  panel() {
+    const box = $('goals'), list = $('goalList'), t = $('task'), head = $('goalsHead'), open = this.on ? this.open_() : [], rest = this.busy ? [] : open.filter(m => m.id !== save.track); box.hidden = !this.on || !this.task && !open.length; t.hidden = !this.on || !this.task; if (box.hidden) return;
+    head.hidden = this.busy; head.children[0].textContent = SAY.goals; head.children[1].textContent = open.length; head.setAttribute('aria-expanded', this.wide); box.classList.toggle('shut', !this.wide); list.hidden = !this.wide || !rest.length;
+    list.replaceChildren(...rest.slice(0, 5).map(m => { const li = document.createElement('li'), b = document.createElement('b'), s = document.createElement('span'), k = document.createElement('button'); li.className = m.main ? 'main' : ''; b.textContent = m.main ? `${SAY.chapter(m.n + 1)}: ${TITLES[m.n]}` : this.title_(m); s.dataset.x = m.post[0]; s.dataset.z = m.post[1]; s.dataset.note = `${NAMES[m.who]}${this.now_(m) ? '' : `, ${SAY.night}`}`; s.textContent = s.dataset.note; k.type = 'button'; k.textContent = SAY.pin; k.setAttribute('aria-label', `${SAY.track}: ${b.textContent}`); k.onclick = () => { k.blur(); this.track(m.id); }; const d = document.createElement('div'); d.append(b, s); li.append(d, k); return li; })); this.nearAt = 0;
+    if (t.hidden) return; if (this.busy && this.task) this.step(); const old = this.busy ? this.steps.slice(0, -1).slice(-2) : []; $('steps').replaceChildren(...old.map(s => { const li = document.createElement('li'); li.textContent = s.text; return li; })); $('pin').textContent = !this.busy || !this.blind ? SAY.unpin : SAY.pin; $('pin').hidden = !this.goal && !this.blind; t.classList.toggle('blind', this.busy && this.blind);
+    const m = this.mission ?? this.open_().find(m => m.id === save.track); t.children[0].textContent = !m ? '' : m.main ? SAY.chapter(m.n + 1) + ': ' + TITLES[m.n] : this.title_(m); const p = t.querySelector('p'); if (p.textContent !== this.task) { p.textContent = this.task; p.classList.remove('new'); void p.offsetWidth; p.classList.add('new'); }
+  }
+  measure(dist) {
+    if (this.t > (this.nearAt ?? 0) && !$('goals').hidden) { this.nearAt = this.t + .5; const me = this.me.body; for (const s of $('goalList').querySelectorAll('span')) s.textContent = `${Math.round(Math.hypot(s.dataset.x - me.x, s.dataset.z - me.z))} m · ${s.dataset.note}`; }
+    if ($('task').hidden) return; const a = this.goal && !this.blind ? `${Math.round(dist)} m` : '', s = this.timer != null ? Math.max(0, Math.ceil(this.timer)) : null, b = s == null ? '' : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, t = $('task').querySelector('div'); if (t.dataset.v !== a + b) { t.dataset.v = a + b; t.children[0].textContent = a; t.children[1].textContent = b; t.children[1].className = s != null && s < 15 ? 'low' : ''; } }
 }
 
 // The mark over somebody who needs help.

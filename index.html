@@ -13,7 +13,7 @@
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/" } }</script>
 </head>
 <body data-screen="loading">
-<canvas id="view" aria-label="කරවලපිටිය ගම"></canvas>
+<canvas id="view" aria-label="රන්වැල්ල ගම"></canvas>
 
 <div id="loading" role="status">
   <svg viewBox="0 0 200 150" aria-hidden="true"><defs><linearGradient id="lSun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd257"/><stop offset="1" stop-color="#f0742c"/></linearGradient><clipPath id="lDisc"><circle cx="100" cy="70" r="58"/></clipPath></defs><circle cx="100" cy="70" r="58" fill="url(#lSun)"/><g clip-path="url(#lDisc)"><path class="hills" d="M0 96q24-26 50-8t48-6 46 4 56-10v60H0z" fill="#a83a4c"/><path d="M0 108h200v50H0z" fill="#2b2430"/></g><path class="dash" d="M20 121h160" stroke="#f7e3ae" stroke-width="3" stroke-dasharray="16 12" stroke-linecap="round"/><g class="tuk"><path d="M66 76q2-22 20-22h26q18 0 20 18l5 24v14H61V98z" fill="#c4281e"/><path d="M66 76q2-22 20-22h26q18 0 20 18l1 5H65z" fill="#f2b61b"/><path d="M74 82q1-6 8-6h33q7 0 8 6l3 15H71z" fill="#17333a"/><path d="M80 80h12l-8 15H73z" fill="#fff" opacity=".2"/><path d="M61 104h76v6H61z" fill="#8f1a14"/><circle cx="130" cy="100" r="3.6" fill="#ffeeb5"/></g><g class="wheel"><circle cx="76" cy="112" r="9" fill="#17181a"/><path d="M76 105v14M69 112h14" stroke="#9aa3a4" stroke-width="2.4"/></g><g class="wheel two"><circle cx="124" cy="112" r="9" fill="#17181a"/><path d="M124 105v14M117 112h14" stroke="#9aa3a4" stroke-width="2.4"/></g></svg>
@@ -35,7 +35,7 @@
     <p class="hook">අතේ රු. 500යි. සීයගේ පරණ ත්‍රීවීල් එකයි. මුළු ගමක්ම ඔයා එනකම්!</p><p class="sub">මුහුද අයිනේ ගෙයක් හදනවද, බිස්නස් කරනවද, හොරෙක් පස්සේ එළවනවද? තීරණය ඔයාගේ!</p>
     <div class="row"><button id="storyGo" class="main" disabled></button><button id="challenge" class="plain" disabled>විනාඩි 3 අභියෝගය</button><button id="garage" class="plain">ගරාජය</button><button id="lang" class="plain" lang="en"></button></div>
     <dl><div><dt>අතේ සල්ලි</dt><dd id="bank"></dd></div><div><dt>අභියෝගයේ හොඳම ගාණ</dt><dd id="best"></dd></div></dl>
-    <p class="how keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> යන්න <kbd>E</kbd> නගින්න, බහින්න, කතා කරන්න <kbd>Space</kbd> හෝන්, පනින්න <kbd>Shift</kbd> දුවන්න <kbd>M</kbd> සිතියම <kbd>L</kbd> මගේ ජීවිතය</p>
+    <p class="how keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> යන්න <kbd>E</kbd> නගින්න, බහින්න, කතා කරන්න <kbd>Space</kbd> හෝන්, පනින්න <kbd>Shift</kbd> දුවන්න <kbd>M</kbd> සිතියම <kbd>L</kbd> මගේ ජීවිතය <kbd>J</kbd> කරන්න තියෙන දේවල් <kbd>T</kbd> පාර පෙන්නන්න</p>
     <p class="how touch">වම් ඇඟිල්ලෙන් යන්න. දකුණු පැත්ත ඇදලා වටපිට බලන්න. කහ බොත්තමෙන් නගින්න, බහින්න, කතා කරන්න.</p>
   </div>
 </main>
@@ -46,7 +46,11 @@
   <b id="timer" hidden></b>
   <div id="side"><button id="gps" aria-label="සිතියම"><canvas id="mini" width="320" height="320"></canvas></button><div><button id="pause" aria-label="නවත්තන්න"><i></i><i></i></button><button id="lifeOpen" aria-label="මගේ ජීවිතය"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.6 11h2.7v9.4h5.2v-6h3v6h5.2V11h2.7z" fill="currentColor"/></svg></button></div></div>
   <div id="card" hidden><div><strong id="who"></strong><em id="trait"></em></div><p id="where"></p><div id="mood" role="meter" aria-label="මගියාගේ සතුට" aria-valuemin="0" aria-valuemax="100"><i></i></div></div>
-  <div id="task" role="status" hidden><em></em><p></p><div><span></span><b></b></div></div>
+  <section id="goals" hidden>
+    <button id="goalsHead" type="button" aria-expanded="true" aria-controls="goalList"><span></span><i></i><kbd>J</kbd></button>
+    <div id="task" role="status" hidden><em></em><ol id="steps"></ol><p></p><div><span></span><b></b><button id="pin" type="button"></button></div></div>
+    <ul id="goalList"></ul>
+  </section>
   <div id="tally" hidden><i></i></div>
   <p id="hint"></p>
   <p id="pop" role="status"></p>
@@ -69,7 +73,7 @@
 
 <div id="life" class="screen sheet"><div class="panel wide" role="dialog" aria-label="මගේ ජීවිතය"><div class="head"><h2>මගේ ජීවිතය</h2><button id="lifeClose" class="plain">වහන්න</button></div><p id="lifeCash"></p><nav id="lifeTabs"></nav><div id="lifeBody"></div></div></div>
 
-<div id="mapScreen" class="screen sheet"><div class="panel wide" role="dialog" aria-label="සිතියම"><div class="head"><h2>කරවලපිටිය</h2><button id="mapClose" class="plain">වහන්න</button></div><p>යන්න ඕන තැන තෝරන්න. පාර සිතියමේ පෙන්නනවා.</p><canvas id="big"></canvas><div id="places"></div></div></div>
+<div id="mapScreen" class="screen sheet"><div class="panel wide" role="dialog" aria-label="සිතියම"><div class="head"><h2>රන්වැල්ල</h2><button id="mapClose" class="plain">වහන්න</button></div><p>යන්න ඕන තැන තෝරන්න. පාර සිතියමේ පෙන්නනවා.</p><canvas id="big"></canvas><div id="places"></div></div></div>
 
 <div id="menu" class="screen sheet"><div class="panel board" role="dialog" aria-label="තේ කඩේ"><h2 id="menuName"></h2><p>අතේ සල්ලි <b id="menuCash"></b></p><ul id="items"></ul><button id="menuClose" class="plain">එපා, පස්සේ</button></div></div>
 

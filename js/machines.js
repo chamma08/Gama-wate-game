@@ -78,6 +78,13 @@ function lamp(b, x, y, z, r, { tilt = 0, turn = 0, flatten = .45, ring = STEEL, 
 const plateNo = c => { let h = 7; for (const k of c) h = h * 31 + k.charCodeAt(0) >>> 0; return h % 8; }, pickOf = (c, list, salt = 0) => list[(plateNo(c) + salt) % list.length];
 
 // The three-wheeler: rounded cowl, upright screen, canvas hood stretched over hoops, engine cover at the back.
+// A garland of marigolds and jasmine over the nose of a three-wheeler.
+export function garland() {
+  const N = 46, m = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ roughness: .9 }), N * 2 + 14), o = new THREE.Object3D(), c = new THREE.Color(); let k = 0; const put = (x, y, z, r, col) => { o.position.set(x, y, z); o.scale.set(r, r * .92, r); o.rotation.set(k, k * 2.3, 0); o.updateMatrix(); m.setMatrixAt(k, o.matrix); m.setColorAt(k++, c.set(col)); };
+  for (let i = 0; i < N; i++) { const u = i / (N - 1) * 2 - 1, x = u * .53, y = .885 + .11 * u * u, z = .985 - (y - .88) * .75 - .16 * Math.abs(u) ** 5; for (const s of [-1, 1]) put(x + s * .004, y + s * .017, z + .03 + (i + s) % 3 * .004, .024, (i + (s > 0)) % 5 === 0 ? '#f7f2e2' : i % 3 ? '#f08a12' : '#f7b71c'); }
+  for (let i = 0; i < 14; i++) { const s = i < 7 ? -1 : 1, j = i % 7; put(s * .53, .97 - j * .04, .83 + j * .006, .026 - j * .0012, j === 6 ? '#c62f2f' : j % 2 ? '#f7b71c' : '#f08a12'); }
+  m.castShadow = true; m.frustumCulled = false; return m;
+}
 export function tuk(c = '#c4201a', trim = '#f2b61b') {
   const b = P(), L = new Labels(), no = plateNo(c), rear = '#1e1d20', W = .645;
   const low = track([-1.42, .46], [-1.3, .36], [-.4, .33]), belt = track([-1.44, .9], [-1.36, .99], [-1.1, 1.0], [-.8, 1.0], [-.62, .84], [-.5, .6], [-.36, .5]), wide = track([-1.45, .5], [-1.41, .57], [-1.33, .625], [-1.1, W], [-.36, W]);

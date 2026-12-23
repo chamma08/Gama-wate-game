@@ -1,9 +1,10 @@
-// කරවලපිටිය: a 5 x 5 grid of town blocks with villages, a lake and an estate around it.
+// රන්වැල්ල: a 5 x 5 grid of town blocks with villages, a lake and an estate around it.
 // x runs east, z runs south, and the sea is to the south.
 import * as THREE from 'three';
 import { UNFILM, onFilm } from './film.js';
 import { Builder, M, random, pick, paint, paintTwoSided, gloss, shared, bake, still } from './builder.js';
-import { CROWD, HERO, person, pose, settle, statue, train, bus } from './models.js';
+import { CROWD, HERO, person, pose, settle, statue, bus } from './models.js';
+import { Train, railway, platform } from './train.js';
 import { Board } from './board.js';
 import { CardTable } from './cards.js';
 import { MENU } from './text.js';
@@ -62,7 +63,7 @@ export function route(from, to) {
 const WALLS = ['#f6d9a0', '#f2b5a0', '#a8d8cf', '#fbf0d6', '#f7c65b', '#9cc3dd', '#e98d72', '#cfe0a4', '#e9b9cf'];
 const ROOFS = ['#b4502f', '#a3442b', '#c0623a', '#93402c'], LEAF = ['#4f8f3a', '#5fa044', '#3f7d3a', '#76ad48'];
 const SIGNS = [
-  ['කරවලපිටිය දුම්රිය පොළ', '#6d1a20', '#f6edd8'], ['රෝහල', '#1d567c', '#ffffff'], ['කරවලපිටිය විදුහල', '#1f4585', '#f5dc8a'], ['බස් නැවතුම', '#e2ab22', '#1c1512'],
+  ['රන්වැල්ල දුම්රිය පොළ', '#6d1a20', '#f6edd8'], ['රෝහල', '#1d567c', '#ffffff'], ['රන්වැල්ල විදුහල', '#1f4585', '#f5dc8a'], ['බස් නැවතුම', '#e2ab22', '#1c1512'],
   ['තේ කඩේ', '#2b6b4b', '#f6edd8'], ['මංගල ශාලාව', '#9c2f58', '#f6edd8'], ['මාළු මාකට් එක', '#17697a', '#ffffff'], ['වෙරළ හෝටලය', '#f3ead6', '#a3241c'],
   ['තැපැල් කාර්යාලය', '#a3241c', '#f6edd8'], ['බේකරිය', '#d58a2c', '#1c1512'], ['සිරි ස්ටෝර්ස්', '#285f98', '#f5dc8a'], ['ලකී ටේලර්ස්', '#66296f', '#f5e3ee'],
   ['බත් සහ කරි', '#a3241c', '#f5dc8a'], ['ෆෝන් රිපෙයාර්', '#1c1c1f', '#7fd3c6'], ['නිමල් සැලූන්', '#10766c', '#ffffff'], ['කොත්තු කඩේ', '#e2ab22', '#a3241c'],
@@ -279,7 +280,7 @@ export function buildTown(scene) {
   // Railway: station north of the ring road
   { const b = new Builder(), z = -120.4; b.box(0, -.1, z, 34, .4, 8, '#cdbfa5').box(0, .3, z, 26, 4.2, 5, '#fbf0d6').at(0, 4.3, z, Math.PI / 2, () => b.gable(0, 0, 0, 7.4, 2.6, 29, '#7c1f24')).box(0, .3, z + 2.5, 3, 2.7, .1, '#33272a');
     for (const k of [-10, -7, -4, 4, 7, 10]) window3(b, k, 1.5, z + 2.5, 1.2, 1.5); sign(0, 0, 3.72, z + 3.82, 7.4); solid(0, z, 26, 6);
-    for (const y of [-.72, .72]) b.box(0, .05, -129 + y, 700, .14, .1, '#9a938c', flatOpt); for (let x = -170; x < 170; x += 1.5) b.box(x, -.05, -129, .35, .12, 2.5, '#5f4634', flatOpt);
+    railway(b, -129); platform(b, scene, -129);
     for (let x = -134; x <= 134; x += 3) if (Math.abs(x) > 16) b.box(x, 0, -119, .14, 1.1, .14, '#fff6e0'); b.box(-75, .7, -119, 118, .1, .06, '#fff6e0').box(75, .7, -119, 118, .1, .06, '#fff6e0'); add(b); }
 
   // Edges of town: beach, boats, trees and hills
@@ -300,7 +301,7 @@ export function buildTown(scene) {
     for (const [x, z, t] of [[128, -33, 0], [148, -33, 0], [190, -33, 0], [212, -33, 0], [128, 98, 0], [150, 98, 0], [196, 98, 0], [216, 98, 0], [-132, 11, 0], [-215, 13, 0], [-150, -77, 0], [-175, -77, 0], [-205, -77, 0], [-130, -77, 0], [-242, -20, Math.PI / 2], [-242, 60, Math.PI / 2], [242, 20, -Math.PI / 2], [242, 60, -Math.PI / 2]]) house(b, x, z, t);
     [[LAKE.x - 6, LAKE.z - 37, 0], [LAKE.x + 3, LAKE.z - 37, 0]].forEach(([x, z, t], k) => { const p = statue(CROWD[k * 2], 'idle'); p.position.set(x, 0, z); still2.push(p); b.rod([x - .2, 1.1, z + .3], [x - .2, 2.6, z + 3.4], .02, '#6a4a32'); post(x, z, .3); });
     add(b); }
-  for (let k = 0; k < 330; k++) { const x = R(-330, 330), z = R(-250, 114), far = Math.abs(x) > 250 || z < -136; if (Math.abs(x) < 118 && z > -136 || !offRoad(x, z, 6.5) || Math.hypot(x - LAKE.x, z - LAKE.z) < 39 || !far && (Math.abs(x + 176) < 48 && z > -58 && z < 5 || Math.abs(x - 176) < 44 && z > -78 && z < -40) || boxes.some(b => x > b.x0 - 3 && x < b.x1 + 3 && z > b.z0 - 3 && z < b.z1 + 3)) continue; const o = { x, z, s: R(.9, 1.7), r: R(0, 6) }; (rnd() < .4 ? palms : trees).push(o); if (!far) post(x, z, .45); }
+  for (let k = 0; k < 330; k++) { const x = R(-330, 330), z = R(-250, 114), far = Math.abs(x) > 250 || z < -136; if (Math.abs(x) < 118 && z > -136 || !offRoad(x, z, 6.5) || Math.hypot(x - LAKE.x, z - LAKE.z) < 39 || !far && (Math.abs(x + 176) < 48 && z > -58 && z < 5 || Math.abs(x - 176) < 44 && z > -78 && z < -40) || boxes.some(b => x > b.x0 - 3 && x < b.x1 + 3 && z > b.z0 - 3 && z < b.z1 + 3)) continue; const o = { x, z, s: R(.9, 1.7), r: R(0, 6) }; const kind = rnd() < .4 ? palms : trees; if (Math.abs(z + 129) < 5.5) continue; kind.push(o); if (!far) post(x, z, .45); }
 
   for (const q of [-1, 1]) post(COURT.x, COURT.z + q * (COURT.wide + .55), .14); for (const [dx, dz] of [[-3, -6.1], [3.2, -6.2]]) solid(COURT.x + dx, COURT.z + dz, 2.3, .4, .5);
   spots.push({ kind: 'cricket', x: PITCH.x - 7, z: PITCH.z + 9.5, r: 2.2 }, { kind: 'volley', x: COURT.x + 1, z: COURT.z - 7.6, r: 2 });
@@ -393,8 +394,7 @@ export function buildTown(scene) {
     const g = pools.geometry; g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeBoundingSphere(); scene.add(pools);
   };
 
-  let halt = null;
-  const loco = train(); loco.rotation.y = Math.PI / 2; loco.position.set(-400, .1, -129); scene.add(loco);
+  const loco = new Train(scene, -129);
   const water = sea(); scene.add(still(water)); const lake = pond(scene, LAKE, water.material.uniforms);
 
   const plot = SOLIDS.map(s => ({ ...s })); boxes.push(...plot);
@@ -407,7 +407,7 @@ export function buildTown(scene) {
   // Where grass grows and how tall: kept short on the cricket field, none in the paddies or on bare earth.
   const lawn = (x, z) => {
     let y = -.04, tall = .19 + .17 * Math.sin(x * .21 + Math.sin(z * .13) * 2) ** 2; if (Math.abs(x) < 110 && Math.abs(z) < 110) { if (!lawns.some(l => x > l.x0 && x < l.x1 && z > l.z0 && z < l.z1)) return null; y = .16; tall *= .75; const dx = (x - PITCH.x) / PITCH.rx, dz = (z - PITCH.z) / PITCH.rz; if (dx * dx + dz * dz < 1.1) { if (Math.abs(x - PITCH.x) < 12 && Math.abs(z - PITCH.z) < 2.1) return null; tall = .085; } }
-    else if (z > 115.6 || Math.hypot(x - LAKE.x, z - LAKE.z) < 36 || x > -218.5 && x < -133.5 && z > -57.5 && z < 3 || x > 133.5 && x < 218.5 && z > -77.5 && z < -36.5 || Math.abs(z + 129) < 2.2 || EDGES.some(e => toEdge(e, x, z).d < e.half + .5)) return null;
+    else if (z > 115.6 || Math.hypot(x - LAKE.x, z - LAKE.z) < 36 || x > -218.5 && x < -133.5 && z > -57.5 && z < 3 || x > 133.5 && x < 218.5 && z > -77.5 && z < -36.5 || Math.abs(z + 129) < 3 || Math.abs(x) < 41 && z < -122 && z > -129 || EDGES.some(e => toEdge(e, x, z).d < e.half + .5)) return null;
     if (lotAt(x, z, .3)) return null; for (const b of near(x, z).boxes) if (x > b.x0 - .9 && x < b.x1 + .9 && z > b.z0 - 1.4 && z < b.z1 + 1.4) return null; return [y, tall];
   };
   const small = matchMedia('(pointer: coarse)').matches, turf = new Turf(scene, lawn, small ? { count: 1700, reach: 14 } : {});
@@ -418,14 +418,14 @@ export function buildTown(scene) {
     surface(x, z) { let kind = lotAt(x, z) ? 1 : 2; for (const e of EDGES) { const d = toEdge(e, x, z).d; if (d < e.half) return 0; if (d < ROAD + WALK && e.half === ROAD) kind = 1; } return kind; },
     height(x, z, s) { const u = s ?? this.surface(x, z); return u === 0 ? 0 : u === 1 ? lotAt(x, z)?.y ?? .14 : Math.abs(x) < 104 && Math.abs(z) < 104 ? .17 : Math.abs(x - WADIYA.x) < 6.5 && Math.abs(z - WADIYA.z) < 4.3 ? .1 : z > 131 ? -.04 - (z - 131) * .05 : -.04; },
     // Hold the train at a place on the line, or let it run again with null.
-    rail(x) { halt = x; if (x != null) loco.position.x = x; },
+    rail(x) { loco.hold(x); }, train: loco,
     setNight(n) { if (pour) { pour(this); pour = null; } boards.sea.glow(n); pools.material.opacity = n * .62; pools.visible = n > .02; },
     // The same people never appear twice: whoever is acting in the story leaves their seat at the tables and behind the counter.
     double(who) { const { sea, seaCards, keeper } = boards; keeper.visible = !who.has('mudalali'); if (!sea.busy) sea.guest.visible = !who.has('chaminda'); if (!seaCards.busy) seaCards.others.visible = !who.has('siri') && !who.has('bandu'); },
     update(dt, t, body) {
       for (const b of [boards.sea, boards.shop]) b.idle(dt, Math.hypot(b.group.position.x - body.x, b.group.position.z - body.z));
       for (const b of [boards.seaCards, boards.shopCards]) b.idle(Math.hypot(b.group.position.x - body.x, b.group.position.z - body.z));
-      if (halt != null) loco.position.x = halt; else { loco.position.x += 24 * dt; if (loco.position.x > 420) loco.position.x = -620; } water.material.uniforms.t.value = t;
+      loco.update(dt, t, body); water.material.uniforms.t.value = t;
     },
   };
 }

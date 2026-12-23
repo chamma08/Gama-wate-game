@@ -143,9 +143,3 @@ export function riders(places, seed, inside) { const g = new THREE.Group(), r = 
 // Shaking an arm out of the window at whoever is in the way.
 export function shake(p, t, side = 0) { const { arms, torso } = p.userData; arms[side].a.rotation.set(-.5, 0, (side ? 1 : -1) * (1.75 + Math.sin(t * 11) * .3)); arms[side].k.rotation.set(-.35 - Math.sin(t * 11) * .3, 0, 0); torso.rotation.y = (side ? 1 : -1) * .3; }
 export const HERO = { skin: 1, top: '#7f9fbd', bottom: '#2f3a4b', hair: '#13100e', cap: '#b3271f', fine: true };
-
-export function train() {
-  const g = new THREE.Group();
-  for (let i = 0; i < 6; i++) { const b = P(), c = i ? '#8c2226' : '#1f4f73'; b.round(0, .7, 0, 2.6, 1.3, 11, .12, c).round(0, 1.9, 0, 2.5, 1.05, 10.9, .06, '#1b252a', glass).round(0, 2.85, 0, 2.6, .5, 11, .2, c).box(0, 1.55, 0, 2.63, .1, 11.02, '#e0ab22').box(0, .3, 0, 1.8, .4, 9.6, '#1f1d1f', dark); for (let z = -5; z <= 5; z += 1.25) for (const s of [-1, 1]) b.box(s * 1.24, 1.98, z, .08, .9, .3, c); const m = thing(b); m.position.z = -i * 11.8; g.add(m); }
-  return g;
-}

@@ -3,13 +3,14 @@ import * as THREE from 'three';
 
 const S = 2048, FONT = '"Noto Sans Sinhala", sans-serif', HEAD = '"Gemunu Libre", "Noto Sans Sinhala", sans-serif';
 const PLATES = ['WP ABH-4127', 'SP QR-7031', 'WP BDC-2286', 'SG CAK-9540', 'WP AAF-6618', 'CP KV-1395', 'WP BGN-8072', 'NW GF-5463'];
-const ROUTES = [['17', 'වෙරළ – පන්සල'], ['100', 'ප්‍රදීපාගාරය – රෝහල'], ['138', 'කරවලපිටිය – ටවුම'], ['22', 'වාඩිය – පාසල'], ['4', 'වත්ත – මාළු මාකට්'], ['48', 'වැව – දුම්රිය පොළ']];
+const ROUTES = [['17', 'වෙරළ – පන්සල'], ['100', 'ප්‍රදීපාගාරය – රෝහල'], ['138', 'රන්වැල්ල – ටවුම'], ['22', 'වාඩිය – පාසල'], ['4', 'වත්ත – මාළු මාකට්'], ['48', 'වැව – දුම්රිය පොළ']];
 const BACKS = ['හෙමින් යමු මල්ලි', 'අම්මගේ ආශිර්වාදය', 'සුබ ගමන්', 'ගම වටේ රවුමක්'], TOPS = ['සුදු මල්ලි', 'රජ්ජුරුවෝ', 'සිංහ පැටියා', 'සඳ කුමාරි'], SIDES = ['මීටර් ටැක්සි', 'ටැක්සි', 'ගම වටේ'];
 const NAMES = ['සිහින කුමාරි', 'රන් මැණිකේ', 'මුහුදු රජ'];
 
 // Where each picture sits: [x, y, w, h] in pixels.
 const spots = {}, row = (name, n, x, y, w, h, across) => { for (let i = 0; i < n; i++) spots[`${name}${i}`] = [x + (i % across) * w, y + Math.floor(i / across) * h, w, h]; };
 row('plateF', 8, 0, 0, 256, 60, 8); row('plateB', 8, 0, 60, 128, 56, 8); row('school', 1, 1024, 60, 768, 100, 1); row('board', 6, 0, 170, 680, 90, 3); row('tukBack', 4, 0, 350, 512, 72, 4); row('tukTop', 4, 0, 422, 512, 56, 4); row('tukSide', 3, 0, 480, 256, 128, 3); row('busName', 3, 768, 480, 426, 64, 3); row('depot', 1, 768, 548, 900, 100, 1);
+row('railName', 1, 0, 1796, 900, 100, 1); row('railNo', 4, 904, 1796, 280, 100, 4); row('railTo', 1, 0, 1900, 900, 86, 1); row('railClass', 1, 904, 1900, 100, 100, 1);
 row('busArt', 3, 0, 660, 1024, 200, 2); row('lorryArt', 3, 0, 1070, 1024, 200, 2); row('lorryBack', 3, 0, 1480, 540, 176, 3); row('lorryTop', 3, 0, 1670, 660, 122, 3);
 
 let sheet = null;
@@ -24,7 +25,10 @@ function draw() {
   TOPS.forEach((t, i) => on('tukTop' + i, (w, h) => { const k = g.createLinearGradient(0, 0, w, 0), [a, b] = [['#b3170f', '#f29a1f'], ['#12407a', '#2aa3b8'], ['#14532d', '#9ac23c'], ['#5a1b6b', '#e2568a']][i]; k.addColorStop(0, a); k.addColorStop(.5, b); k.addColorStop(1, a); box(0, 0, w, h, 0, k); edged(t, w / 2, h / 2 + 3, w - 130, 44, '#fffaf0', 'rgba(0,0,0,.65)', 6); for (const x of [40, w - 40]) flower(x, h / 2, 21, '#fff0c4', '#e2902c'); }));
   SIDES.forEach((t, i) => on('tukSide' + i, (w, h) => { if (i === 2) { flower(w / 2, h * .36, 40, '#ffd257', '#fff6da', 10); edged(t, w / 2, h * .82, w - 20, 36, '#fffaf0', '#17171a', 6); return; } box(20, 24, w - 40, h - 48, 14, '#f6c21f'); g.strokeStyle = '#17171a'; g.lineWidth = 5; g.beginPath(); g.roundRect(28, 32, w - 56, h - 64, 9); g.stroke(); g.fillStyle = '#17171a'; fit(t, w / 2, h / 2 + 3, w - 76, 42); }));
   on('school0', (w, h) => { box(0, 0, w, h, 0, '#f2b61b'); g.fillStyle = '#17171a'; fit('පාසල් සේවය', w / 2, h / 2 + 3, w - 80, 66); });
-  on('depot0', (w, h) => { g.fillStyle = '#fff3cf'; fit('කරවලපිටිය ඩිපෝව', w / 2, h / 2 + 3, w - 30, 74); });
+  on('railName0', (w, h) => { g.fillStyle = '#f0d27a'; fit('ශ්‍රී ලංකා දුම්රිය', w / 2, h / 2 + 3, w - 60, 78); });
+  ['M6 792', 'TC 1734', 'TC 1752', 'TC 1768'].forEach((t, i) => on('railNo' + i, (w, h) => { g.fillStyle = '#f0d27a'; fit(t, w / 2, h / 2 + 3, w - 16, 74, 'Arial, sans-serif'); }));
+  on('railTo0', (w, h) => { box(0, 0, w, h, 0, '#f3efe2'); g.fillStyle = '#17171a'; fit('කොළඹ කොටුව – මාතර', w / 2, h / 2 + 3, w - 40, 62); }); on('railClass0', (w, h) => { box(4, 4, w - 8, h - 8, 8, '#f0d27a'); g.fillStyle = '#4a1210'; fit('III', w / 2, h / 2 + 4, w - 20, 74, 'Georgia, serif'); });
+  on('depot0', (w, h) => { g.fillStyle = '#fff3cf'; fit('රන්වැල්ල ඩිපෝව', w / 2, h / 2 + 3, w - 30, 74); });
   NAMES.forEach((t, i) => on('busName' + i, (w, h) => edged(t, w / 2, h / 2 + 3, w - 20, 50, ['#fff6da', '#ffe08a', '#e7fbff'][i], ['#a3178a', '#a3170f', '#12407a'][i], 9)));
   // Private buses: ribbons of colour sweeping back along the side, with the name of the bus on top.
   const swirl = [['#e2368a', '#7a2bc4', '#ffb52e', '#35c4e8'], ['#f29a1f', '#c1221a', '#ffe08a', '#7a1410'], ['#1f7fd1', '#19b8a6', '#ffffff', '#12305f']];

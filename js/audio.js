@@ -1,5 +1,5 @@
 // Effects are synthesised. Only speech comes from recordings, fetched as they are needed.
-let ctx, out, engine, surf, fall, muted = false;
+let ctx, out, engine, surf, fall, rails, muted = false;
 
 export function startAudio() {
   if (ctx) { ctx.resume(); return; }
@@ -16,6 +16,7 @@ export function startAudio() {
   for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; s.buffer = buf; s.loop = true; sl.type = 'lowpass'; sl.frequency.value = 380; sg.gain.value = 0; swell.frequency.value = .13; sd.gain.value = 0;
   s.connect(sl); sl.connect(sg); sg.connect(out); swell.connect(sd); sd.connect(sg.gain); s.start(); swell.start(); surf = { sg, sd };
   const rl = ctx.createBiquadFilter(); fall = ctx.createGain(); rl.type = 'bandpass'; rl.frequency.value = 2400; rl.Q.value = .4; fall.gain.value = 0; s.connect(rl); rl.connect(fall); fall.connect(out);
+  const tl = ctx.createBiquadFilter(), hum = ctx.createOscillator(), hl = ctx.createGain(), hf = ctx.createBiquadFilter(); rails = ctx.createGain(); rails.gain.value = 0; tl.type = hf.type = 'lowpass'; tl.frequency.value = 170; hf.frequency.value = 240; hum.type = 'sawtooth'; hum.frequency.value = 38; hl.gain.value = .22; s.connect(tl); tl.connect(rails); hum.connect(hf); hf.connect(hl); hl.connect(rails); hum.start(); rails.connect(out); rails.hum = hum;
 }
 export const isMuted = () => muted, sharedAudio = () => ctx && { ctx, out };
 export function setMuted(m) { muted = m; if (ctx) out.gain.setTargetAtTime(m ? 0 : .5, ctx.currentTime, .03); }
@@ -34,6 +35,9 @@ export function ambience(near, night) {
 }
 
 export function rainSound(wet) { if (fall) fall.gain.setTargetAtTime(wet * .16, ctx.currentTime, .5); }
+
+// The train's engine and the roll of its wheels. near: 0 to 1; pull: how hard the engine works.
+export function trainSound(near, speed, pull) { if (!rails) return; const t = ctx.currentTime; rails.gain.setTargetAtTime(near * (.14 + .3 * Math.min(1, speed / 14) + .16 * pull), t, .25); rails.hum.frequency.setTargetAtTime(38 + 26 * pull + speed * .5, t, .5); }
 
 function tone(type, from, to, length, vol, delay = 0, cutoff = 6000) {
   if (!ctx) return;
@@ -119,6 +123,8 @@ export const sfx = {
   card() { noise(.06, .22, 4200); },
   sip() { noise(.34, .1, 2900); tone('sine', 300, 180, .09, .05, .4); },
   bite() { noise(.07, .22, 1700); setTimeout(() => noise(.06, .1, 900), 260); setTimeout(() => noise(.06, .09, 900), 520); },
+  beat(v) { noise(.07, .42 * v, 520); tone('sine', 120, 62, .07, .22 * v); }, squeal(v) { tone('sine', 2100, 1650, 1.5, .03 * v); noise(1.3, .16 * v, 3600); },
+  trainHorn(v) { for (const [d, l] of [[0, .95], [1.25, .4]]) for (const f of [277, 349, 415]) tone('sawtooth', f, f * .995, l, .085 * v, d, 700 + 1500 * v); },
   door() { noise(.09, .3, 800); tone('sine', 130, 70, .1, .2); },
   open() { noise(.05, .2, 1800); tone('sine', 240, 160, .06, .12); }, sit() { noise(.14, .14, 500); }, snap() { noise(.03, .3, 4200); setTimeout(() => noise(.05, .22, 2600), 70); }, bell() { for (let i = 0; i < 6; i++) { tone('sine', 1320, 1310, .3, .09, i * .17); tone('sine', 2650, 2630, .18, .04, i * .17); } },
   drum(v = 1) { tone('sine', 190, 74, .2, .3 * v); noise(.04, .13 * v, 900); }, thunder() { noise(2.6, .8, 170); setTimeout(() => noise(1.8, .5, 110), 500); }, hurt() { noise(.12, .3, 600); tone('triangle', 220, 120, .2, .16); },
