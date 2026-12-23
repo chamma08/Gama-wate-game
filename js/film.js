@@ -13,7 +13,8 @@ export const UNFILM = `uniform float onFilm;
     return max(vec3(0.),${glsl(IN1)}*((-b-sqrt(max(vec3(0.),b*b-4.*a*k)))/(2.*a)))/${GAIN.toFixed(5)}+max(c-.93,0.)*5.; }`;
 
 const VERT = 'varying vec2 u; void main(){ u=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.); }';
-const pass = (fragmentShader, uniforms, defines = {}) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: `varying vec2 u;\n${fragmentShader}`, uniforms: Object.fromEntries(Object.entries(uniforms).map(([k, value]) => [k, { value }])), defines, depthTest: false, depthWrite: false, toneMapped: false });
+// One broken pixel (not a number) would be spread into a dark block by every blur, so ok() leaves it out.
+const pass = (fragmentShader, uniforms, defines = {}) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: `varying vec2 u; vec3 ok(vec3 c){ return c.r+c.g+c.b<2e5&&c.r>-1e3&&c.g>-1e3&&c.b>-1e3?c:vec3(0.); }\n${fragmentShader}`, uniforms: Object.fromEntries(Object.entries(uniforms).map(([k, value]) => [k, { value }])), defines, depthTest: false, depthWrite: false, toneMapped: false });
 const target = (w, h, type = THREE.HalfFloatType, more = {}) => new THREE.WebGLRenderTarget(w, h, { type, depthBuffer: false, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, ...more });
 
 export class Film {
@@ -24,9 +25,9 @@ export class Film {
     this.mips = Array.from({ length: 5 }, () => target(4, 4)); this.ups = Array.from({ length: 4 }, () => target(4, 4)); this.shade = target(4, 4, THREE.UnsignedByteType); this.soft = target(4, 4, THREE.UnsignedByteType); this.rays = target(4, 4); this.far = [target(4, 4), target(4, 4), target(4, 4)];
     const px = () => new THREE.Vector2(), T = null;
     // Averaging bright pixels by their brightness stops small sparkles from flickering.
-    this.bright = pass(`uniform sampler2D t; uniform vec2 px; uniform float cut; vec3 g(vec2 o){ vec3 c=min(texture2D(t,u+o*px).rgb,vec3(24.)); float l=max(c.r,max(c.g,c.b)); return c*smoothstep(cut,cut*2.2,l)/(1.+l*.35); }
+    this.bright = pass(`uniform sampler2D t; uniform vec2 px; uniform float cut; vec3 g(vec2 o){ vec3 c=min(ok(texture2D(t,u+o*px).rgb),vec3(24.)); float l=max(c.r,max(c.g,c.b)); return c*smoothstep(cut,cut*2.2,l)/(1.+l*.35); }
       void main(){ gl_FragColor=vec4((g(vec2(0.))*2.+g(vec2(1.,1.))+g(vec2(-1.,1.))+g(vec2(1.,-1.))+g(vec2(-1.,-1.)))/6.,1.); }`, { t: T, px: px(), cut: 1.2 });
-    this.down = pass(`uniform sampler2D t; uniform vec2 px; vec3 s(float x,float y){ return texture2D(t,u+vec2(x,y)*px).rgb; }
+    this.down = pass(`uniform sampler2D t; uniform vec2 px; vec3 s(float x,float y){ return ok(texture2D(t,u+vec2(x,y)*px).rgb); }
       void main(){ gl_FragColor=vec4(s(0.,0.)*.25+(s(1.,1.)+s(-1.,1.)+s(1.,-1.)+s(-1.,-1.))*.125+(s(2.,0.)+s(-2.,0.)+s(0.,2.)+s(0.,-2.))*.0625,1.); }`, { t: T, px: px() });
     this.up = pass(`uniform sampler2D t, own; uniform vec2 px; vec3 s(float x,float y){ return texture2D(t,u+vec2(x,y)*px).rgb; }
       void main(){ gl_FragColor=vec4(texture2D(own,u).rgb+(s(0.,0.)*4.+(s(1.,0.)+s(-1.,0.)+s(0.,1.)+s(0.,-1.))*2.+s(1.,1.)+s(-1.,1.)+s(1.,-1.)+s(-1.,-1.))/16.,1.); }`, { t: T, own: T, px: px() });
@@ -44,7 +45,7 @@ export class Film {
     }
     this.print = pass(`uniform sampler2D t, glow, shade, rays, away, depth; uniform mat4 inv; uniform vec2 size; uniform vec3 focus; uniform float bloom, dusk, night, tick;
       vec3 film(vec3 c){ c=${glsl(IN)}*(c*${GAIN.toFixed(5)}); c=(c*(c+.0245786)-.000090537)/(c*(.983729*c+.432951)+.238081); return clamp(${glsl(OUT)}*c,0.,1.); }
-      void main(){ vec3 c=texture2D(t,u).rgb;
+      void main(){ vec3 c=ok(texture2D(t,u).rgb);
         #ifdef RICH
           float a=mix(1.,texture2D(shade,u).r,focus.z);
           if(focus.y>0.){ vec4 p=inv*vec4(u*2.-1.,texture2D(depth,u).r*2.-1.,1.); float k=smoothstep(focus.x,focus.x*2.3,-p.z/p.w)*focus.y; c=mix(c,texture2D(away,u).rgb,k); a=mix(a,1.,k); }

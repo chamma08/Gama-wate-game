@@ -28,7 +28,7 @@ const mid = i => -88 + 44 * i;
 const stop = (key, name, i, j, dx = 0) => ({ key, name, x: mid(i) + dx, z: mid(j) + 22 - 2.6 });
 export const WADIYA = { x: -44, z: 125.5 };
 // The middle of the cricket pitch, and of the volleyball court. The pitch runs along x, and so does the court.
-export const PITCH = { x: -66, z: -43.4, y: .22, end: 8.2, rx: 31, rz: 13.2 }, COURT = { x: -68, z: 122.4, y: -.04, long: 8, wide: 4.2, net: 2.25 };
+export const PITCH = { x: -66, z: -43.4, y: .22, end: 8.2, rx: 31, rz: 13.2 }, COURT = { x: -68, z: 123.6, y: -.04, long: 8, wide: 4.2, net: 2.25 };
 
 export const PLACES = [
   { key: 'station', name: 'දුම්රිය පොළ', x: 0, z: -112.6 },
@@ -108,7 +108,6 @@ function courtside(b) {
   for (const q of [-1, 1]) { b.box(x, y + .005, z + q * wide, long * 2, .012, .06, '#2f6fb3', o).box(x + q * long, y + .005, z, .06, .012, wide * 2, '#2f6fb3', o); const pz = z + q * (wide + .55); b.cyl(x, y, pz, .055, net + .12, '#7a5c43', { seg: 9 }).rod([x, y + net, pz], [x - .02, y, pz + q * 1.1], .008, '#e9e2cf').box(x, y, pz + q * 1.1, .08, .16, .08, '#6a4a32'); b.rod([x, y + net - .92, z + q * wide], [x, y + net + .55, z + q * wide], .012, q > 0 ? '#d8281c' : '#f6efe2'); }
   const w = wide + .5; for (let k = 0; k <= 36; k++) b.box(x, y + net - .86, z - w + k * w / 18, .009, .82, .009, '#d8d2c2', o); for (let k = 0; k <= 6; k++) b.box(x, y + net - .86 + k * .135, z, .009, .009, w * 2, '#d8d2c2', o);
   b.box(x, y + net - .055, z, .03, .07, w * 2, '#f6efe2', o).box(x, y + net - .88, z, .025, .05, w * 2, '#f6efe2', o);
-  for (const [dx, dz, t] of [[-3, -6.1, 0], [3.2, -6.2, .1]]) b.at(x + dx, y, z + dz, t, () => { b.rod([-1.1, .36, 0], [1.1, .38, 0], .15, '#8a6238'); for (const k of [-.8, .8]) b.box(k, 0, 0, .2, .26, .34, '#6a4a32'); });
 }
 
 export function buildTown(scene) {
@@ -321,8 +320,8 @@ export function buildTown(scene) {
     add(b); }
   for (let k = 0; k < 330; k++) { const x = R(-330, 330), z = R(-250, 114), far = Math.abs(x) > 250 || z < -136; if (Math.abs(x) < 118 && z > -136 || !offRoad(x, z, 6.5) || Math.hypot(x - LAKE.x, z - LAKE.z) < 39 || !far && (Math.abs(x + 176) < 48 && z > -58 && z < 5 || Math.abs(x - 176) < 44 && z > -78 && z < -40) || boxes.some(b => x > b.x0 - 3 && x < b.x1 + 3 && z > b.z0 - 3 && z < b.z1 + 3)) continue; const o = { x, z, s: R(.9, 1.7), r: R(0, 6) }; const kind = rnd() < .4 ? palms : trees; if (Math.abs(z + 129) < 5.5) continue; kind.push(o); if (!far) post(x, z, .45); }
 
-  for (const q of [-1, 1]) post(COURT.x, COURT.z + q * (COURT.wide + .55), .14); for (const [dx, dz] of [[-3, -6.1], [3.2, -6.2]]) solid(COURT.x + dx, COURT.z + dz, 2.3, .4, .5);
-  spots.push({ kind: 'cricket', x: PITCH.x - 7, z: PITCH.z + 9.5, r: 2.2 }, { kind: 'volley', x: COURT.x + 1, z: COURT.z - 7.6, r: 2 });
+  for (const q of [-1, 1]) post(COURT.x, COURT.z + q * (COURT.wide + .55), .14);
+  spots.push({ kind: 'cricket', x: PITCH.x - 7, z: PITCH.z + 9.5, r: 2.2 }, { kind: 'volley', x: COURT.x - 8.6, z: COURT.z - 6.8, r: 2.1 });
   const players = []; // the card players between games
   // The wadiya: a thatched hut on the beach with a tea counter, a carrom board and a card table
   { const { x, z } = WADIYA, b = new Builder(), fl = .12;

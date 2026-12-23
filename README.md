@@ -4,7 +4,7 @@ A 3D open-world game set in a small Sri Lankan coastal village, in Sinhala or En
 
 The village is called Ranwella (රන්වැල්ල). A diesel train stops at its station all day.
 
-Drive a three-wheeler, bus, lorry, tractor, car, motorbike or bicycle, carry passengers, walk the beach, play cricket, volleyball, carrom and Omi, and sit down for a tea at the wadiya.
+Drive a three-wheeler, bus, lorry, tractor, car, motorbike or bicycle, carry passengers, walk the beach, play cricket, two-a-side beach volleyball (with a short lesson, a cup and slow-motion replays), carrom and Omi, and sit down for a tea at the wadiya.
 
 The game asks for your name and everyone in the village uses it. The story has 14 chapters, and there are 11 smaller village jobs, one of them about Grandpa's old three-wheeler. Take them in your own time: people with something for you have a **!** over their heads.
 

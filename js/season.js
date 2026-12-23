@@ -19,7 +19,7 @@ import { sfx } from './audio.js';
 
 export const TREE = { x: -16, z: 127 }, SANTA = { x: -13.3, z: 124.7 };
 const CAKE = { x: -20.1, z: 124.8 }, FIRE = { x: -14, z: 131.6 }, SLED = { x: -9.9, z: 126.6 }, $ = id => document.getElementById(id), PI = Math.PI, COLS = ['#ff3b2f', '#ffc31f', '#35d06a', '#3fa2ff', '#ff6fb5', '#fff0c4'];
-const LOST = [[34, 144], [170.5, 3.5], [-16, -104], [72, 104], [-104, 60], [-28, 16], [60, -28], [28, -72], [-72, -60], [104, 16], [-139, 28], [-80, 122]]; // where the presents fell off
+const LOST = [[34, 144], [170.5, 3.5], [-16, -104], [72, 104], [-104, 60], [-28, 16], [60, -28], [28, -72], [-72, -60], [104, 16], [-139, 28], [-93, 124]]; // where the presents fell off
 const PRIZE = 3000, FOUND = 100, DAILY = 250, FIREWORK = { string: 50, fountain: 80, rocket: 100 };
 const COAT = { skin: '#c08a62', top: '#b3201a', bottom: '#b3201a', hair: '#f1efe8', style: 'long', beard: 'full', moustache: true, glasses: 'clear', santa: true, sleeves: true, shoes: '#17171a', prop: 'santa', fine: true };
 

@@ -116,7 +116,7 @@ export const sfx = {
   skid(v) { noise(.24, .11 * v, 2600); tone('sawtooth', 620 + Math.random() * 90, 540, .2, .018 * v, 0, 1500); },
   step() { noise(.05, .1, 700); },
   bat(q) { noise(.05, .25 + .35 * q, 2600); tone('triangle', 520 + 260 * q, 240, .07, .18 + .25 * q, 0, 3800); }, swish() { noise(.12, .07, 1500); }, throw() { noise(.1, .05, 1200); }, bounce(v) { noise(.05, .22 * v, 700); tone('sine', 190, 90, .07, .25 * v); },
-  stumps() { noise(.09, .4, 3000); [620, 840, 510].forEach((f, i) => tone('triangle', f, f * .7, .09, .2, i * .045)); }, pop(v) { noise(.045, .18 + .22 * v, 1500); tone('sine', 250 + 90 * v, 120, .09, .22 + .25 * v); }, net() { noise(.16, .16, 1400); }, sand() { noise(.18, .3, 800); },
+  stumps() { noise(.09, .4, 3000); [620, 840, 510].forEach((f, i) => tone('triangle', f, f * .7, .09, .2, i * .045)); }, pop(v) { noise(.045, .18 + .22 * v, 1500); tone('sine', 250 + 90 * v, 120, .09, .22 + .25 * v); }, net() { noise(.16, .16, 1400); }, whistle(l = .34) { tone('sine', 2350, 2290, l, .05); tone('sine', 2480, 2400, l, .035, .01); noise(l, .02, 5000); }, sand() { noise(.18, .3, 800); },
   // A small crowd: clapping, with a few whistles when it is a big moment.
   cheer(v = 1) { for (let i = 0; i < 26 * v + 8; i++) setTimeout(() => noise(.035, (.05 + Math.random() * .07) * v, 2300 + Math.random() * 1500), 60 + Math.random() * 1500 + i * 12); if (v > .7) for (const d of [.1, .7]) tone('sine', 1900, 2600, .28, .035, d); },
   clack(v) { noise(.03, Math.min(.5, v / 2600), 3200); tone('sine', 1500, 900, .025, Math.min(.2, v / 6000)); },
