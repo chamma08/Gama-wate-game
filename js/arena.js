@@ -51,7 +51,7 @@ export const arena = {
   // ---- before the match
   // o: title, lead, art, switches: [{ key, label, value, items: [[value, text]] }], step: { label, value, min, max, by, text }, cards: [[icon, title, more]], keys, go: [[big, small, run]], tiles: [[icon, title, more, run, done]], ranks: { title, rows: [[name, value, me]] }, goods: { title, rows: [{ name, note, color, on, run }] }, leave: [text, run], pick(key, value)
   lobby(o) {
-    const keep = this.part('arBody')?.scrollTop ?? 0; for (const k of ['arFinal', 'arBlur', 'arBar', 'arShots', 'arCoach', 'arToast', 'arSplit', 'arSplash', 'arKeys', 'arExit', 'arTag', 'arMap', 'arGauge', 'arTurn', 'arFast']) this.swap(k, null); bar = {}; sig = ''; root.dataset.at = 'lobby';
+    const keep = this.part('arBody')?.scrollTop ?? 0; for (const k of ['arFinal', 'arBlur', 'arBar', 'arShots', 'arCoach', 'arToast', 'arSplit', 'arSplash', 'arKeys', 'arExit', 'arCard', 'arTag', 'arMap', 'arGauge', 'arTurn', 'arFast']) this.swap(k, null); bar = {}; sig = ''; root.dataset.at = 'lobby';
     const seg = s => el('div', 'arSeg', el('b', '', s.label), (() => { const r = el('div', 'arChoices'); r.setAttribute('role', 'group'); r.setAttribute('aria-label', s.label); for (const [v, t] of s.items) { const b = press(el('button', v === s.value ? 'on' : '', t), () => o.pick(s.key, v)); b.setAttribute('aria-pressed', v === s.value); r.append(b); } return r; })());
     const step = o.step && el('div', 'arSeg', el('b', '', o.step.label), (() => { const s = o.step, less = press(el('button', '', '−'), () => o.pick(s.key, Math.max(s.min, s.value - s.by))), more = press(el('button', '', '+'), () => o.pick(s.key, Math.min(s.max, s.value + s.by))); less.disabled = s.value <= s.min; more.disabled = s.value >= s.max; less.setAttribute('aria-label', T.less); more.setAttribute('aria-label', T.more); return el('div', 'arStep', less, el('output', '', s.text), more); })());
     const cards = el('ul', 'arCards', ...o.cards.map(([i, t, more]) => el('li', '', icon(i), el('p', '', el('b', '', t), more && el('span', '', more)))));
@@ -86,6 +86,8 @@ export const arena = {
   toast(t, ms = 2400) { if (!root) return; this.swap('arToast', el('p', 'arToast', t)); clearTimeout(toastOff); toastOff = setTimeout(() => this.swap('arToast', null), ms); },
   // A small sign in the corner, such as the one for a replay.
   tag(t) { if (!root || (this.part('arTag')?.textContent ?? '') === t) return; this.swap('arTag', t ? el('p', 'arTag', t) : null); },
+  // Who somebody is. o: { tag, name, role, line }, or { title, sub } for both teams. null takes it away.
+  card(o) { if (!root) return; this.swap('arCard', o ? el('div', `arCard${o.title ? ' wide' : ''}`, o.tag && el('i', '', o.tag), el('b', '', o.title ?? o.name), el('span', '', o.sub ?? o.role), o.line && el('p', '', o.line)) : null); },
   // A big word over the whole picture. kind: bad or good.
   splash(title, sub = '', kind = 'bad', ms = 1250) { if (!root) return; const rays = Array.from({ length: 26 }, (_, i) => { const a = i / 26 * 6.283 + (i % 3) * .07, r = 34 + i * 7 % 13, w = .5 + i % 4 * .32, c = Math.cos(a), s = Math.sin(a), p = (d, o) => `${50 + c * d - s * o},${50 + s * d + c * o}`; return `<path class="${i % 3 ? '' : 'c'}" d="M${p(r, 0)}L${p(92, w)}L${p(92, -w)}Z"/>`; }).join(''), e = el('div', `arSplash ${kind}`), l = el('div', 'arLines'); l.innerHTML = `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${rays}</svg>`; e.append(l, el('div', 'arBand', el('b', '', title)), sub ? el('p', '', sub) : ''); e.setAttribute('role', 'status'); this.swap('arSplash', e); clearTimeout(splashOff); splashOff = setTimeout(() => this.swap('arSplash', null), ms); },
   // A panel sweeps across while the picture changes behind it.
@@ -97,7 +99,7 @@ export const arena = {
   // ---- afterwards
   // o: title, kind: good or bad, line, best: [label, value, fresh], stats: [[label, value]], prize, again: [text, run], share: text, menu: [text, run], leave: [text, run]
   final(o) {
-    for (const k of ['arLobby', 'arBar', 'arShots', 'arCoach', 'arToast', 'arExit', 'arSplit', 'arSplash', 'arTag', 'arMap', 'arGauge', 'arTurn', 'arFast']) this.swap(k, null); bar = {}; sig = ''; root.dataset.at = 'final'; this.swap('arBlur', el('div', 'arBlur'));
+    for (const k of ['arLobby', 'arBar', 'arShots', 'arCoach', 'arToast', 'arExit', 'arSplit', 'arSplash', 'arCard', 'arTag', 'arMap', 'arGauge', 'arTurn', 'arFast']) this.swap(k, null); bar = {}; sig = ''; root.dataset.at = 'final'; this.swap('arBlur', el('div', 'arBlur'));
     const again = press(el('button', 'arAgain', o.again[0]), o.again[1]), share = press(el('button', 'arShare plain', icon('share'), T.share), () => this.share(o.share)), row = el('div', 'arRow', share, press(el('button', 'plain', o.menu[0]), o.menu[1]), press(el('button', 'plain', o.leave[0]), o.leave[1]));
     this.swap('arFinal', el('div', `arFinal ${o.kind}`, el('h2', '', o.title), el('p', 'arLine', o.line), o.stats?.length ? el('dl', '', ...o.stats.map(([k, v]) => el('div', '', el('dt', '', k), el('dd', '', v)))) : null, o.prize && el('p', 'arPrize', o.prize), el('p', `arBest${o.best[2] ? ' fresh' : ''}`, el('span', '', o.best[2] ? T.newBest : o.best[0]), el('b', '', o.best[1])), again, row)); if (!touch) again.focus({ preventScroll: true });
   },

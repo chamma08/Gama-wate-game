@@ -1,17 +1,17 @@
-// The weather over the open village. It changes by itself, a few minutes at a time, and leaves the sky to the story whenever the story needs it.
+// The weather over the open village. It changes by itself, sometimes after a minute and sometimes after half a day, and leaves the sky to the story whenever the story needs it.
 import * as THREE from 'three';
 import { shared, gloss, Builder, M } from './builder.js';
 import { reach } from './models.js';
 
 const KINDS = { sun: [0, 0, 0], cloud: [.92, 0, 0], mist: [.35, 0, 1], shower: [.95, .55, 0], storm: [1, 1, 0] }; // cloud, rain, mist
 const NEXT = { // what may follow, and how likely
-  sun: { cloud: .5, shower: .35, storm: .15 }, cloud: { sun: .35, shower: .45, storm: .2 }, mist: { sun: .7, cloud: .3 }, shower: { sun: .6, cloud: .3, storm: .1 }, storm: { shower: .45, sun: .3, cloud: .25 },
+  sun: { cloud: .66, shower: .24, storm: .1 }, cloud: { sun: .55, shower: .33, storm: .12 }, mist: { sun: .7, cloud: .3 }, shower: { sun: .5, cloud: .4, storm: .1 }, storm: { shower: .35, sun: .3, cloud: .35 },
 };
-const TIME = { sun: [90, 170], cloud: [50, 100], mist: [60, 90], shower: [60, 110], storm: [55, 85] };
+const TIME = { sun: [170, 560], cloud: [110, 380], mist: [70, 130], shower: [70, 230], storm: [50, 140] }; // seconds, and a day in the village has 720
 const ease = (k, dt) => 1 - Math.exp(-k * dt);
 
 export class Weather {
-  constructor() { this.kind = 'sun'; this.left = 70 + Math.random() * 40; this.cloud = this.mist = this.damp = this.bow = 0; this.given = 0; this.calm = true; this.news = ''; }
+  constructor() { this.kind = Math.random() < .7 ? 'sun' : 'cloud'; this.left = 120 + Math.random() * 300; this.cloud = this.mist = this.damp = this.bow = 0; this.given = 0; this.calm = true; this.news = ''; }
   get raining() { return this.kind === 'shower' || this.kind === 'storm'; }
   set(kind, left) { const [a, b] = TIME[kind], was = this.raining; this.kind = kind; this.left = left ?? a + Math.random() * (b - a); this.news = this.raining && !was || kind === 'mist' ? kind : was && !this.raining ? 'dry' : ''; }
   // What the newspaper says will come next, and so it does.
@@ -24,7 +24,7 @@ export class Weather {
   tick(dt, story, hour, free, atOnce) {
     if (free && !story.busy) { this.calm = false; if ((this.left -= dt) < 0) this.change(hour); if (this.kind === 'mist' && hour > 9 && hour < 20) this.set('sun'); story.rain = this.given = KINDS[this.kind][1]; }
     else if (!this.calm) { this.calm = true; if (story.rain === this.given) story.rain = 0; this.given = -1; }
-    const [cloud, , mist] = this.calm ? [story.rain > 0 ? .9 : 0, 0, 0] : KINDS[this.kind], k = atOnce ? 1 : ease(.32, dt), wet = story.wet; if (atOnce) { story.wet = story.rain = 0; this.damp = 0; }
+    const [cloud, , mist] = this.calm ? [story.rain > 0 ? .9 : 0, 0, 0] : KINDS[this.kind], k = atOnce ? 1 : ease(this.calm ? .32 : .11, dt), wet = story.wet; if (atOnce) { story.wet = story.rain = 0; this.damp = 0; }
     this.cloud += (cloud - this.cloud) * k; this.mist += (mist - this.mist) * k; this.damp = wet > this.damp ? Math.min(wet, this.damp + dt * .16) : Math.max(wet, this.damp - dt * .018); this.bow += ((this.damp > .3 && wet < .25 && this.cloud < .97 && !this.calm ? 1 : 0) - this.bow) * ease(.4, dt); shared.wet.value = this.damp; shared.rain.value = wet;
   }
   // What the little picture beside the clock shows.

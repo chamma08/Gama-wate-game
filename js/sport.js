@@ -16,7 +16,18 @@ const MOVES = {
   pick: [[0, .85, 0, -1.05, 1.15, -.6, 1.05, -.95, .02, -.1, -.95, -.02, -.1, .12, .55], [.2, .9, 0, -1.1, 1.2, -.65, 1.1, -1.0, .06, -.08, -1.0, -.06, -.08, .12, .6]],
   catch: [[0, -.05, 0, -.2, .35, -.15, .35, -2.35, .22, -.75, -2.35, -.22, -.75, .1, -.12], [.18, .05, 0, -.4, .7, -.35, .7, -1.5, .22, -1.35, -1.5, -.22, -1.35, .1, .05]],
   // The arm comes over from behind while the front leg braces.
-  bowl: [[0, .05, -.7, -.3, .6, .2, .4, .5, -.1, -.3, -2.6, .1, -.4, .05, 0], [.14, -.12, -.8, .3, .35, -.8, .4, 1.8, -.15, -.12, -2.75, .1, -.1, .06, -.08], [.25, .05, -.1, .4, .4, -.6, .12, 3.2, -.1, 0, -1.2, .15, -.5, .06, .05], [.36, .4, .45, .3, .7, -.55, .2, 4.9, .1, -.05, .2, .2, -.8, .06, .2], [.6, .45, .5, -.35, .9, -.2, .35, 5.6, .1, -.2, .4, .2, -.6, .06, .2]],
+  bowl: [[0, .02, -.25, -.75, 1.1, -.1, .3, -.6, -.1, -1.5, -1.0, .1, -1.3, .05, .02], [.1, -.1, -.8, .15, .6, -.6, .6, .35, -.1, -.25, -2.6, .1, -.2, .06, -.05], [.19, -.1, -.7, .35, .3, -.85, .15, 1.6, -.12, -.08, -1.7, .12, -.25, .06, -.05], [.27, .08, -.1, .45, .45, -.5, .08, 3.0, -.1, 0, -.5, .15, -.7, .06, .05], [.36, .35, .35, .2, .8, -.5, .12, 4.5, -.05, -.1, .4, .2, -.9, .06, .18], [.6, .42, .5, -.4, .9, -.15, .3, 5.5, .15, -.3, .5, .2, -.7, .06, .2]],
+  // After a good moment, and after a bad one: arms out like an aeroplane, a slide on one knee, round and round together, up on two shoulders, clapping, a hand to shake, the lonely walk, down on the grass, and a hand on a friend's shoulder.
+  plane: [[0, .22, .06, -1.05, .75, .5, 1.1, -.35, -1.42, -.08, -.35, 1.1, -.08, .04, .02], [.17, .22, 0, -.2, .5, -.2, 1.5, -.35, -1.25, -.08, -.35, 1.25, -.08, .04, .02], [.34, .22, -.06, .5, 1.1, -1.05, .75, -.35, -1.1, -.08, -.35, 1.42, -.08, .04, .02], [.51, .22, 0, -.2, 1.5, -.2, .5, -.35, -1.25, -.08, -.35, 1.25, -.08, .04, .02], [.68, .22, .06, -1.05, .75, .5, 1.1, -.35, -1.42, -.08, -.35, 1.1, -.08, .04, .02]],
+  knee: [[0, .05, 0, .12, 1.72, -1.5, 1.5, -2.5, -.3, -.9, -.5, .5, -1.7, .08, -.05], [.28, -.06, 0, .14, 1.72, -1.5, 1.5, -2.95, -.25, -.12, -.5, .5, -1.7, .08, -.14], [.56, .05, 0, .12, 1.72, -1.5, 1.5, -2.5, -.3, -.9, -.5, .5, -1.7, .08, -.05]],
+  huddle: [[0, .2, 0, -.5, .85, -.5, .85, -1.45, -1.0, -.35, -1.45, 1.0, -.35, .1, .12], [.2, .12, 0, -.05, .1, -.05, .1, -1.5, -1.0, -.3, -1.5, 1.0, -.3, .1, .08], [.4, .2, 0, -.5, .85, -.5, .85, -1.45, -1.0, -.35, -1.45, 1.0, -.35, .1, .12]],
+  ride: [[0, 0, 0, -1.45, 1.4, -1.45, 1.4, -2.75, -.3, -.5, -2.75, .3, -.5, .16, -.05], [.3, 0, .1, -1.45, 1.3, -1.45, 1.5, -3.0, -.4, -.1, -3.0, .4, -.1, .16, -.12], [.6, 0, 0, -1.45, 1.4, -1.45, 1.4, -2.75, -.3, -.5, -2.75, .3, -.5, .16, -.05]],
+  lift: [[0, .04, 0, -.15, .28, -.1, .2, -2.3, -.1, -.95, -2.3, .1, -.95, .1, 0], [.3, .02, 0, -.08, .14, -.16, .3, -2.3, -.1, -.95, -2.3, .1, -.95, .1, 0], [.6, .04, 0, -.15, .28, -.1, .2, -2.3, -.1, -.95, -2.3, .1, -.95, .1, 0]],
+  clap: [[0, .02, 0, -.02, .06, .02, .06, -1.0, -.12, -.9, -1.0, .12, -.9, .06, .02], [.12, .02, 0, -.02, .06, .02, .06, -1.0, .14, -.9, -1.0, -.14, -.9, .06, .02], [.24, .02, 0, -.02, .06, .02, .06, -1.0, -.12, -.9, -1.0, .12, -.9, .06, .02]],
+  shake: [[0, .06, .1, -.12, .15, .08, .1, -1.0, -.02, -.5, .05, .1, -.25, .06, .02], [.16, .06, .1, -.12, .15, .08, .1, -1.14, -.02, -.4, .05, .1, -.25, .06, .02], [.32, .06, .1, -.12, .15, .08, .1, -1.0, -.02, -.5, .05, .1, -.25, .06, .02]],
+  trudge: [[0, .1, 0, -.3, .12, .28, .3, .1, -.06, -.12, -.05, .06, -.12, .03, .34], [.42, .12, 0, 0, .1, -.02, .55, .02, -.06, -.12, .02, .06, -.12, .03, .36], [.84, .1, 0, .28, .3, -.3, .12, -.05, -.06, -.12, .1, .06, -.12, .03, .34], [1.26, .12, 0, -.02, .55, 0, .1, .02, -.06, -.12, .02, .06, -.12, .03, .36], [1.68, .1, 0, -.3, .12, .28, .3, .1, -.06, -.12, -.05, .06, -.12, .03, .34]],
+  slump: [[0, .22, 0, -2.45, 1.95, -2.4, 1.9, -1.25, .12, -.55, -1.25, -.12, -.55, .14, .42]],
+  console: [[0, .16, .12, -.2, .3, -.05, .2, -.9, .3, -.12, .05, .1, -.4, .05, .12]],
   chop: [[0, .16, .06, -.1, .15, -.16, .2, -2.1, -.12, -1.3, -.8, .1, -.5, .12, .06], [.5, .16, .1, -.1, .15, -.16, .2, -2.35, -.12, -1.45, -.8, .1, -.5, .12, .02], [.64, .24, -.04, -.12, .2, -.2, .26, -.95, -.05, -.4, -.8, .1, -.5, .12, .2], [.9, .16, .06, -.1, .15, -.16, .2, -2.1, -.12, -1.3, -.8, .1, -.5, .12, .06]],
   bump: [[0, .35, 0, -.95, 1.35, -.95, 1.35, -.7, .3, -.05, -.7, -.3, -.05, .2, .1], [.14, .2, 0, -.6, .85, -.6, .85, -1.15, .32, 0, -1.15, -.32, 0, .2, .05], [.34, .08, 0, -.25, .4, -.25, .4, -1.45, .32, 0, -1.45, -.32, 0, .16, 0]],
   set: [[0, .02, 0, -.5, .8, -.5, .8, -2.3, .12, -1.35, -2.3, -.12, -1.35, .12, -.12], [.14, 0, 0, -.1, .15, -.1, .15, -2.72, .1, -.55, -2.72, -.1, -.55, .1, -.12], [.32, .02, 0, 0, .05, 0, .05, -2.95, .05, -.12, -2.95, -.05, -.12, .08, -.08]],
@@ -43,13 +54,16 @@ const MOVES = {
   bat: [[0, .22, 0, -.42, .62, -.42, .62, 0, 0, 0, 0, 0, 0, .2, .1]], hit: [[0, .22, 0, -.42, .62, -.42, .62, 0, 0, 0, 0, 0, 0, .2, .1], [.14, .2, .1, .1, .45, -.62, .62, 0, 0, 0, 0, 0, 0, .3, .1], [.4, .05, .25, .2, .35, -.45, .4, 0, 0, 0, 0, 0, 0, .28, 0]],
 };
 const frame = new Array(15);
-function between(keys, t) { let i = 0; while (i < keys.length - 1 && keys[i + 1][0] <= t) i++; const a = keys[i], b = keys[i + 1] ?? a, k = b === a ? 0 : smooth(clamp((t - a[0]) / (b[0] - a[0]), 0, 1)); for (let j = 0; j < a.length; j++) frame[j] = mix(a[j], b[j], k); return frame; }
+function between(keys, t, even = false) { let i = 0; while (i < keys.length - 1 && keys[i + 1][0] <= t) i++; const a = keys[i], b = keys[i + 1] ?? a, u = b === a ? 0 : clamp((t - a[0]) / (b[0] - a[0]), 0, 1), k = even ? u : smooth(u); for (let j = 0; j < a.length; j++) frame[j] = mix(a[j], b[j], k); return frame; }
 // The lower foot is on the ground, whatever the knees do.
-function strike(p, f, air) {
+// round: the arms swing past the ear, straight down the pitch, however far the body is turned.
+const ARM = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
+function strike(p, f, air, round = false) {
   const { hips, legs, arms, torso } = p.userData, down = (l, k) => .02 * Math.cos(f[1]) + .41 * Math.cos(f[1] + l) + .47 * Math.cos(f[1] + l + k);
   hips.rotation.set(f[1], f[2], 0, 'YXZ'); hips.position.y = air ? .9 : Math.max(down(f[3], f[4]), down(f[5], f[6])); torso.scale.set(1, 1, 1); torso.rotation.set(f[14], f[2] * .3, 0);
   legs[0].a.rotation.set(f[3], 0, -f[13]); legs[0].k.rotation.set(f[4], 0, 0); legs[1].a.rotation.set(f[5], 0, f[13]); legs[1].k.rotation.set(f[6], 0, 0);
   arms[0].a.rotation.set(f[7], 0, f[8]); arms[0].k.rotation.set(f[9], 0, 0); arms[1].a.rotation.set(f[10], 0, f[11]); arms[1].k.rotation.set(f[12], 0, 0);
+  if (round) for (const a of arms) a.a.quaternion.premultiply(ARM.setFromAxisAngle(UP, -f[2] * 1.3));
 }
 
 // A bat held in both hands. Each key: [seconds, handle x, y, z, blade direction x, y, z, face x, y, z], measured from the hips of a right-hander who faces +z with the bowler on the left.
@@ -60,10 +74,11 @@ const SWINGS = {
   block: [[0, .1, .1, .46, -.05, -.97, -.2, 1, 0, .12]],
   scoop: [[0, -.2, .2, .33, -.72, .62, -.12, .6, .7, .2], [.07, .02, 0, .42, .3, -.72, .62, .2, .62, .7], [.14, .08, .06, .46, .5, -.35, .79, -.1, .9, .42], [.24, .1, .4, .36, .1, .85, .5, 0, -.5, .85], [.5, .02, .5, .2, -.3, .8, -.5, -.7, -.3, .5]],
   rest: [[0, -.31, .24, .17, -.06, .74, -.67, .8, .3, .3]], lean: [[0, -.36, -.06, .1, -.1, -.99, .08, .3, 0, 1]],
+  raise: [[0, -.3, 1.02, .16, -.08, .98, .16, .2, 0, 1]], drag: [[0, -.3, -.06, -.1, -.12, -.72, -.68, .3, .6, -.7]],
 };
 // Hands that rest on something: right, left, measured from the hips. The third: elbows out.
 const HELD = { fold: [[.15, .34, .23], [-.15, .29, .26]], hips: [[-.2, .1, .03], [.2, .1, .03], 1], head: [[-.1, .8, .1], [.1, .8, .1], 1] };
-const TIMED = { hit: 1, scoop: 1 }, ONE = { run: .1, rest: .1, lean: .02 };
+const TIMED = { hit: 1, scoop: 1 }, ONE = { run: .1, rest: .1, lean: .02, raise: .1, drag: .06 };
 // The bats: what they look like, what they cost and how much further the ball goes.
 export const BATS = [{ id: 'village', cost: 0, color: '#a3241c', grip: '#23262b', wood: '#dcbd80', power: 0 }, { id: 'sea', cost: 800, color: '#1f6f9e', grip: '#e9e2d2', wood: '#e3c891', power: .04 }, { id: 'lion', cost: 2000, color: '#8c1d3f', grip: '#e0a52c', wood: '#d9b36c', power: .07 }, { id: 'fire', cost: 4500, color: '#e8641b', grip: '#b3221b', wood: '#e9d3a0', power: .1 }];
 const batShape = B => { const b = new Builder(M.plain); b.rod([0, 0, 0], [0, -.28, 0], .0155, B.grip).round(0, -.84, .004, .108, .56, .034, .014, B.wood, { m: M.matte }).box(0, -.5, .0215, .07, .13, .002, B.color).box(0, -.62, .0215, .07, .05, .002, B.power ? B.grip : '#1f4585').box(0, -.42, -.018, .05, .16, .002, B.color); return b.geometry(); };
@@ -88,7 +103,7 @@ export class Athlete {
     let wx = 0, wz = 0; if (this.to) { const dx = this.to.x - this.x, dz = this.to.z - this.z, d = Math.hypot(dx, dz); if (d < .06) this.to = null; else { const s = Math.min(this.top, d * 6); wx = dx / d * s; wz = dz / d * s; } } else if (this.steer) { wx = this.steer.x * this.top; wz = this.steer.z * this.top; }
     const air = this.y > this.floor + .005 || this.vy > 0, k = ease(air ? 1.2 : 10, dt); this.vx += (wx - this.vx) * k; this.vz += (wz - this.vz) * k; this.x += this.vx * dt; this.z += this.vz * dt; this.speed = Math.hypot(this.vx, this.vz); if (air) { this.vy -= 11 * dt; this.y += this.vy * dt; if (this.y <= this.floor) { this.y = this.floor; this.vy = 0; } }
     const run = this.speed > .5 && !air && !(this.act && !this.act.moving), want = run && this.speed > 1 && this.back !== true ? Math.atan2(this.vx, this.vz) : this.face; if (want != null) this.h += turnTo(this.h, want) * ease(run ? 12 : 9, dt); this.t += dt; const a = this.act; let id = 'idle';
-    if (a) { a.t += dt * a.rate; const keys = MOVES[a.name], end = keys.at(-1)[0]; if (a.loop && a.t > end) a.t %= end; strike(this.p, between(keys, a.t), air); id = a.name; if (!a.hold && !a.loop && a.t > end + .12) this.act = null; }
+    if (a) { a.t += dt * a.rate; const keys = MOVES[a.name], end = keys.at(-1)[0]; if (a.loop && a.t > end) a.t %= end; strike(this.p, between(keys, a.t, a.name === 'bowl'), air, a.name === 'bowl'); id = a.name; if (!a.hold && !a.loop && a.t > end + .12) this.act = null; }
     else if (run) { this.phase += dt * (3.1 + this.speed * 1.5); pose(this.p, 'walk', this.phase, clamp((this.speed - 2.7) / 3.2, 0, 1)); id = 'walk'; } else if (MOVES[this.rest]) { const f = between(MOVES[this.rest], 0); f[14] += Math.sin(this.t * 1.7) * .02; strike(this.p, f, air); id = this.rest; } else pose(this.p, this.rest, this.t);
     if (id !== this.last) { this.last = id; this.blend = 0; } this.blend = Math.min(1, this.blend + dt * 5); settle(this.p, this.blend < 1 ? ease(id === 'walk' ? 14 : 20, dt) + this.blend * .3 : 1);
     const held = HELD[id]; if (held) for (const i of [0, 1]) if (!(this.bat && i === 0 && this.grip)) reach(this.p, i, hX.set(...held[i]), .3, held[2] ? [i ? 1 : -1, .1, -.3] : undefined);
