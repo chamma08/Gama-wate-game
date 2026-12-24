@@ -89,7 +89,7 @@ export class Story {
   // ---- running a mission: plain async steps, stopped all at once by throwing STOP into whatever they wait for
   wait(test) { const p = new Promise((ok, no) => this.waits.push({ test, ok, no })); p.catch(() => {}); return p; }
   pause(s) { const end = this.t + s; return this.wait(() => this.t >= end); }
-  begin() { this.on = true; this.follow(); }
+  begin() { this.on = true; this.follow(); this.panel(); }
   reset() { // forget everything that is going on
     this.on = this.busy = false; this.steps = []; this.blind = false; this.mission = this.run = null; for (const w of this.waits.splice(0)) w.no(STOP); this.tidy(); this.panel();
   }
@@ -441,10 +441,15 @@ export class Story {
   step() { const key = this.task.replace(/\d+/g, ''), at = this.steps.findIndex(s => s.key === key), text = this.task.replace(/[\s:]*\d+\s*\/\s*\d+/, ''); if (at >= 0) this.steps.length = at + 1; else this.steps.push({ key }); this.steps.at(-1).text = text; }
   panel() {
     const box = $('goals'), list = $('goalList'), t = $('task'), head = $('goalsHead'), open = this.on ? this.open_() : [], rest = this.busy ? [] : open.filter(m => m.id !== save.track); box.hidden = !this.on || !this.task && !open.length; t.hidden = !this.on || !this.task; if (box.hidden) return;
-    head.hidden = this.busy; head.children[0].textContent = SAY.goals; head.children[1].textContent = open.length; head.setAttribute('aria-expanded', this.wide); box.classList.toggle('shut', !this.wide); list.hidden = !this.wide || !rest.length;
+    this.saga($('saga')); head.hidden = this.busy; head.children[0].textContent = SAY.goals; head.children[1].textContent = open.length; head.setAttribute('aria-expanded', this.wide); box.classList.toggle('shut', !this.wide); list.hidden = !this.wide || !rest.length;
     list.replaceChildren(...rest.slice(0, 5).map(m => { const li = document.createElement('li'), b = document.createElement('b'), s = document.createElement('span'), k = document.createElement('button'); li.className = m.main ? 'main' : ''; b.textContent = m.main ? `${SAY.chapter(m.n + 1)}: ${TITLES[m.n]}` : this.title_(m); s.dataset.x = m.post[0]; s.dataset.z = m.post[1]; s.dataset.note = `${NAMES[m.who]}${this.now_(m) ? '' : `, ${SAY.night}`}`; s.textContent = s.dataset.note; k.type = 'button'; k.textContent = SAY.pin; k.setAttribute('aria-label', `${SAY.track}: ${b.textContent}`); k.onclick = () => { k.blur(); this.track(m.id); }; const d = document.createElement('div'); d.append(b, s); li.append(d, k); return li; })); this.nearAt = 0;
     if (t.hidden) return; if (this.busy && this.task) this.step(); const old = this.busy ? this.steps.slice(0, -1).slice(-2) : []; $('steps').replaceChildren(...old.map(s => { const li = document.createElement('li'); li.textContent = s.text; return li; })); $('pin').textContent = !this.busy || !this.blind ? SAY.unpin : SAY.pin; $('pin').hidden = !this.goal && !this.blind; t.classList.toggle('blind', this.busy && this.blind);
     const m = this.mission ?? this.open_().find(m => m.id === save.track); t.children[0].textContent = !m ? '' : m.main ? SAY.chapter(m.n + 1) + ': ' + TITLES[m.n] : this.title_(m); const p = t.querySelector('p'); if (p.textContent !== this.task) { p.textContent = this.task; p.classList.remove('new'); void p.offsetWidth; p.classList.add('new'); }
+  }
+  // How far the main story has come: one mark for every chapter, and the name of the one that is on.
+  saga(box) {
+    const all = MISSIONS.filter(m => m.main), n = Math.min(save.story, all.length), now = this.mission?.main ? this.mission.n : n, k = `${n},${now},${this.mission?.id ?? ''},${save.lang}`; if (box.dataset.k === k) return; box.dataset.k = k; const [p, bar] = box.children;
+    p.children[0].textContent = `${SAY.story} ${n}/${all.length}`; p.children[1].textContent = n >= all.length ? SAY.allDone : TITLES[now]; bar.setAttribute('role', 'img'); bar.setAttribute('aria-label', `${SAY.story} ${n}/${all.length}`); bar.replaceChildren(...all.map((_, i) => { const u = document.createElement('u'); u.className = i < n ? 'on' : i === now ? 'now' : ''; return u; }));
   }
   measure(dist) {
     if (this.t > (this.nearAt ?? 0) && !$('goals').hidden) { this.nearAt = this.t + .5; const me = this.me.body; for (const s of $('goalList').querySelectorAll('span')) s.textContent = `${Math.round(Math.hypot(s.dataset.x - me.x, s.dataset.z - me.z))} m · ${s.dataset.note}`; }

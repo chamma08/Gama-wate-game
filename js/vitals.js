@@ -27,7 +27,7 @@ export class Vitals {
   constructor(o) {
     Object.assign(this, o); this.breath = 100; this.rest = 0; this.winded = false; this.told = {}; this.t = 0; this.on = {}; const model = stand(), sign = board(), plate = new THREE.PlaneGeometry(.96, .21);
     this.pots = POTS.map(([x, z, h]) => { const g = model.clone(), p = new THREE.Mesh(plate, sign); p.position.set(0, 1.66, .335); g.add(p); g.position.set(x, o.town.height(x, z), z); g.rotation.y = h; o.scene.add(g); o.solid(x, z, .5); const s = { kind: 'pot', x: x + Math.sin(h) * .85, z: z + Math.cos(h) * .85, r: 1, quiet: true, label: () => N.pot, use: () => o.toil('drink', () => { this.feed(0, 0, 60); o.popup(S.water(60)); }) }; o.town.spots.push(s); return s; });
-    const box = $('vitals'); for (const k of ['food', 'water']) $(k).onclick = () => this.find(k); const names = () => { for (const k of IDS) { const e = $(k); e.querySelector('span').textContent = N[k]; e.querySelector('[role=meter]').setAttribute('aria-label', N[k]); } }; names(); onLang(names); this.box = box;
+    const box = $('vitals'); box.onclick = () => { box.blur(); this.find(save.energy < save.water ? 'food' : 'water'); }; const names = () => { for (const k of IDS) { const e = $(k); e.querySelector('span').textContent = N[k]; e.querySelector('[role=meter]').setAttribute('aria-label', N[k]); } }; names(); onLang(names); this.box = box;
   }
   value(k) { return k === 'health' ? save.health : k === 'breath' ? this.breath : k === 'food' ? save.energy : save.water; }
   feed(food = 0, health = 0, water = 0) { save.energy = clamp(save.energy + food, 0, 100); save.health = clamp(save.health + health, 0, 100); save.water = clamp(save.water + water, 0, 100); store(); }

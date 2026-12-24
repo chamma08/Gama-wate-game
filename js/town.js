@@ -1,5 +1,6 @@
 // රන්වැල්ල: a 5 x 5 grid of town blocks with villages, a lake and an estate around it.
 // x runs east, z runs south, and the sea is to the south.
+import { dressRow, dressHouse, advertMesh, halos, pane, door, cooler, pipe } from './facade.js';
 import * as THREE from 'three';
 import { UNFILM, onFilm } from './film.js';
 import { Builder, M, random, pick, paint, paintTwoSided, gloss, shared, bake, still } from './builder.js';
@@ -112,12 +113,13 @@ function courtside(b) {
 
 export function buildTown(scene) {
   const rnd = random(77), R = (a, b) => a + rnd() * (b - a);
-  const spots = [], lamps = [], still2 = [], boards = {}; let clinic;
+  const ads = [], spots = [], lamps = [], still2 = [], boards = {}; let clinic;
   const boxes = [], shades = [], posts = [], palms = [], rice = [], trees = [], signs = [], flags = new Builder();
   const solid = (x, z, w, d, h = 6) => boxes.push({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, h });
   const post = (x, z, r) => posts.push({ x, z, r });
   const sign = (id, x, y, z, w, turn = 0) => signs.push({ id, x, y, z, w, turn });
   const palm = (x, z, s = R(.85, 1.25)) => { if (lotAt(x, z, 1.1)) return R(0, 6.28); palms.push({ x, z, s, r: R(0, 6.28) }); post(x, z, .35); };
+  const bushes = [], bush = (x, y, z, a, h, c, color) => bushes.push({ x, y, z, a, h, c, color });
   const tree = (x, z, s = R(.8, 1.3)) => { if (lotAt(x, z, 1.1)) return R(0, 6.28); trees.push({ x, z, s, r: R(0, 6.28) }); post(x, z, .45); };
   const add = b => { if (b.p.length) scene.add(still(b.mesh())); };
   const offRoad = (x, z, gap = 7) => EDGES.every(e => toEdge(e, x, z).d > gap);
@@ -168,24 +170,24 @@ export function buildTown(scene) {
       if (rnd() < .4) b.cyl(w * .3, h + .5, -d * .3, .62, 2.3, '#26343a', { seg: 10 }); // water tank
       if (rnd() < .5) { const c = [0, 1, 2, 3].map(() => pick(WALLS, rnd)); b.box(-w / 2 - 2, 0, 0, .1, 2, .1, '#6a4a32').box(-w / 2 - 2, 0, -4, .1, 2, .1, '#6a4a32'); c.forEach((k, i) => b.box(-w / 2 - 2, 1.1, -.6 - i * .9, .04, .8, .7, k)); }
     });
-    solid(x, z, side ? d + 1.6 : w + .4, side ? w + .4 : d + 1.6);
+    b.at(x, .16, z, turn, () => dressHouse(b, w, d, h)); solid(x, z, side ? d + 1.6 : w + .4, side ? w + .4 : d + 1.6);
   }
   function houses(i, j) {
     const cx = mid(i), cz = mid(j), b = new Builder();
     plate(b, cx, cz, 34, 34, pick(['#8db851', '#9dbb58', '#84b04e'], rnd));
     house(b, cx - 8, cz + 8.5, 0); house(b, cx + 8, cz + 8.5, 0); house(b, cx - 8, cz - 8.5, Math.PI); house(b, cx + 8, cz - 8.5, Math.PI);
     for (const [x, z] of [[0, 1], [-14.2, 0], [14.2, 1]]) rnd() < .6 ? palm(cx + x + R(-.5, .5), cz + z) : tree(cx + x, cz + z);
-    for (let k = 0; k < 10; k++) b.blob(cx + pick([-14.3, 14.3, -1, 1], rnd), .4, cz + R(-13, 13), R(.5, .9), R(.45, .8), R(.5, .9), pick([...LEAF, '#e0527a', '#f59a2c'], rnd));
+    for (let k = 0; k < 10; k++) bush(cx + pick([-14.3, 14.3, -1, 1], rnd), .12, cz + R(-13, 13), R(.5, .9), R(.45, .8), R(.5, .9), pick([...LEAF, '#e0527a', '#f59a2c'], rnd));
     add(b);
   }
   const fronts = [], used = {}, windowed = { m: M.plain };
   function shopRow(b, cx, cz, turn) {
-    const row = ROW[fronts.length / 5], g = Object.assign(new Builder(M.room), { low: true }), sn = Math.sin(turn), cs = Math.cos(turn), first = fronts.length;
+    const row = ROW[fronts.length / 5], g = Object.assign(new Builder(M.room), { low: true }), sn = Math.sin(turn), cs = Math.cos(turn), first = fronts.length, made = [];
     b.at(cx, .16, cz, turn, () => {
       let x = -15;
       for (let k = 0; k < 5; k++) {
         const w = 6, tall = rnd() < .5, h = tall ? R(6.4, 7.4) : R(3.9, 4.6), c = pick(WALLS, rnd), m = x + w / 2, aw = pick(['#d8281c', '#17798a', '#2f7d55', '#f59a2c', '#7a2d8c'], rnd);
-        const type = row[k], shut = type === 'shut', n = used[type] ??= 0, names = BOARDS[type]; used[type]++; b.box(m, h, 0, w + .1, .25, 8.2, '#efe2c4');
+        const type = row[k], shut = type === 'shut', n = used[type] ??= 0, names = BOARDS[type]; used[type]++; made.push({ m, h, tall, shut }); b.box(m, h, 0, w + .1, .25, 8.2, '#efe2c4');
         // A room open to the street, 3 m deep, with the rest of the house behind and above it. Some shops never open.
         if (shut) b.box(m, 0, 0, w - .06, h, 7.8, c); else { b.box(m, 0, -1.5, w - .06, h, 5, c).box(m, 2.55, 2.5, w - .06, h - 2.55, 3, c); for (const s of [-1, 1]) b.box(m + s * (w / 2 - .14), 0, 2.5, .22, 2.55, 3, c); g.at(cx + m * cs, .16, cz - m * sn, turn, () => room(g, type, w)); }
         b.box(m, 0, 4.06, w - .5, .07, .3, '#a49a8e').box(m, 2.44, 4.04, w - .44, .26, .16, '#7f8a90', windowed); for (const s of [-1, 1]) b.box(m + s * (w / 2 - .22), 0, 4.02, .07, 2.5, .08, '#7f8a90', windowed); for (let q = 0; q < 6; q++) rnd();
@@ -195,6 +197,7 @@ export function buildTown(scene) {
         sign(id, cx + at.x, at.y, cz + at.z, 4.4, turn); fronts.push({ type, i: fronts.length, name: SIGNS[id][0], cx: cx + m * cs, cz: cz - m * sn, turn, sn, cs, x: cx + m * cs + 5 * sn, z: cz - m * sn + 5 * cs, shut });
         x += w;
       }
+      dressRow(b, made, (px, py, pz, t, w) => ads.push({ x: cx + px * cs + pz * sn, y: py + .16, z: cz - px * sn + pz * cs, w, turn: turn + t }));
     });
     const inside = still(g.mesh({ cast: false })); scene.add(inside); for (let k = first; k < fronts.length; k++) fronts[k].inside = inside;
     solid(cx, cz, 30, 8);
@@ -271,7 +274,8 @@ export function buildTown(scene) {
     b.box(x, .16, z - 3, 24, 6, 15, '#fbe3e6').box(x, .16, z + 6.4, 14, .5, 4, '#fffaf0').hip(x, 6.1, z - 3, 26.5, 3.8, 17.5, '#c2386b').box(x, 5.2, z + 6, 14.4, .9, 4.6, '#fffaf0').at(x, 6.1, z + 6, Math.PI / 2, () => b.gable(0, 0, 0, .1, .1, .1, '#fffaf0'));
     for (const k of [-6.4, -2.4, 2.4, 6.4]) b.cyl(x + k, .6, z + 7.6, .34, 4.7, '#fffaf0', { seg: 10 }).blob(x + k, 5, z + 7.7, .6, .5, .5, '#ff6f91');
     b.box(x, .16, z + 4.55, 2.6, 3.2, .1, '#8b2a4b'); for (const k of [-10, -7, 7, 10]) window3(b, x + k, 1.8, z + 4.5, 1.2, 2); sign(5, x, 5.65, z + 8.35, 6); solid(x, z - 1, 24, 19);
-    for (let k = -14; k <= 14; k += 2) if (Math.abs(k) > 3) b.blob(x + k, .5, z + 13.6, .7, .6, .6, k % 4 ? '#ff6f91' : '#ffd75e'); palm(x - 13.5, z + 11); palm(x + 13.5, z + 11); add(b); }
+    for (let k = -14; k <= 14; k += 2) if (Math.abs(k) > 3) bush(x + k, .14, z + 13.6, .75, .7, .7, k % 4 ? '#ff6f91' : '#ffd75e');
+    for (const s of [-1, 1]) b.at(x + s * 12, .16, z - 3, s * Math.PI / 2, () => { for (const k of [-5, -1.7, 1.7, 5]) { pane(b, k, 1.5, 0, 1.3, 2, { hood: false }); b.box(k + (k < 0 ? -1.65 : 1.65), 0, .06, .4, 5.9, .18, '#f3d5da'); } b.box(0, 0, .05, 15, .7, .12, '#c98a94'); }); b.at(x, .16, z - 10.5, Math.PI, () => { for (const k of [-9, -5.4, 5.4, 9]) pane(b, k, 1.6, 0, 1.2, 1.5); door(b, 0, .1, 0); for (const k of [-7.2, 7.2]) cooler(b, k, 3.6, 0); pipe(b, -11.7, 0, 5.8, 0); pipe(b, 11.7, 0, 5.8, 0); b.box(0, 0, .05, 24, .7, .12, '#c98a94'); }); palm(x - 13.5, z + 11); palm(x + 13.5, z + 11); add(b); }
 
   // Fish market
   { const x = mid(0), z = mid(4), b = new Builder(); plate(b, x, z, 34, 34, '#c4b8a4');
@@ -386,7 +390,10 @@ export function buildTown(scene) {
   function cardTable(b, x, z, gx, gz) { b.cyl(x, .72, z, .54, .045, '#7a4a28', { seg: 40, m: M.wood }).cyl(x, .69, z, .5, .03, '#5a3520', { seg: 30 }).cyl(x, .1, z, .06, .62, '#6a4a32').cyl(x, .1, z, .26, .05, '#6a4a32', { seg: 18 }); b.cyl(x + gx, .767, z + gz, .046, .006, '#efe9da', { m: 0, seg: 18 }).lathe(x + gx, .772, z + gz, [[.022, 0], [.03, .085]], '#c7d3d1', { m: 0 }).cyl(x + gx, .836, z + gz, .028, .002, '#b9824f', { m: 0, seg: 12 }); }
 
   // Power lines and bunting
-  { const b = new Builder(), wires = [], poles = (x, z, along) => { b.cyl(x, 0, z, .13, 7.4, '#7a5c43', { seg: 6 }).box(x, 6.8, z, along ? .12 : 1.6, .12, along ? 1.6 : .12, '#5a4030'); post(x, z, .28); b.rod([x, 5.9, z], [x, 6.15, z + 1.5], .035, '#3a3c3f', { m: 0 }).ball(x, 6.08, z + 1.55, .16, .07, .24, '#ffe2a0', { m: M.lamp }); lamps.push([x, z + 1.4]); };
+  { const b = new Builder(), wires = [], poles = (x, z, along) => { b.cyl(x, 0, z, .13, 7.4, '#7a5c43', { seg: 6 }).box(x, 6.8, z, along ? .12 : 1.6, .12, along ? 1.6 : .12, '#5a4030'); post(x, z, .28); b.rod([x, 5.9, z], [x, 6.15, z - 1.5], .035, '#3a3c3f', { m: 0 }).ball(x, 6.08, z - 1.55, .16, .07, .24, '#ffe2a0', { m: M.lamp }); lamps.push([x, 6, z - 1.5]); };
+    // Concrete lamp posts along the other roads. The light they give is in LAMPS, in builder.js.
+    const tall = (x, z, dx, dz) => { b.cyl(x, 0, z, .11, 6.3, '#b7b2a6', { seg: 8, top: .6 }).cyl(x, 0, z, .17, .5, '#a09b8f', { seg: 8 }).rod([x, 6.2, z], [x + dx, 6.3, z + dz], .035, '#8d9498', { m: 0 }).box(x + dx, 6.2, z + dz, dx ? .5 : .2, .08, dz ? .5 : .2, '#8d9498', { m: 0 }).ball(x + dx, 6.19, z + dz, dx ? .2 : .08, .05, dz ? .2 : .08, '#ffe2a0', { m: M.lamp }); post(x, z, .18); lamps.push([x + dx, 6.1, z + dz]); };
+    LINES.forEach((x, a) => { for (let s = 0; s < 5; s++) if (!closed.has(`${a},${s}`)) tall(x + 5.8, mid(s), -1.5, 0); }); for (let k = 0; k < 5; k++) tall(-80 + 44 * k, 115.9, 0, -1.5);
     const hang = (a, c) => { for (let k = 0; k < 6; k++) { const s = t => [a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t - Math.sin(Math.PI * t) * .9, a[2] + (c[2] - a[2]) * t]; wires.push(...s(k / 6), ...s((k + 1) / 6)); } };
     for (const lz of [-66, -22, 22, 66]) for (let k = 0; k < 10; k++) { const x = -99 + k * 22, z = lz + 5.8; poles(x, z, true); if (k) for (const o of [-.7, .7]) hang([x - 22, 6.95, z + o], [x, 6.95, z + o]); }
     const l = new THREE.BufferGeometry(); l.setAttribute('position', new THREE.Float32BufferAttribute(wires, 3)); scene.add(new THREE.LineSegments(l, new THREE.LineBasicMaterial({ color: '#33292a' })));
@@ -394,9 +401,10 @@ export function buildTown(scene) {
     for (const x of [-22, 22]) for (const z of [-54, -34, -8, 8, 34, 46, 58, 82]) bunting(x, z);
     add(b); scene.add(still(flags.mesh({ cast: false, material: paintTwoSided }))); }
 
-  for (const [parts, list] of [[palmModel(), palms], [treeModel(), trees]]) for (const [g, m] of parts) scatter(scene, g, m, list);
+  const oak = treeModel(); hedge(scene, oak[1][1], bushes);
+  for (const [parts, list] of [[palmModel(), palms], [oak, trees]]) for (const [g, m] of parts) scatter(scene, g, m, list);
   scatter(scene, ...riceModel(), rice, false);
-  const boardsLit = signMesh(scene, signs);
+  const boardsLit = signMesh(scene, signs), walls = advertMesh(ads); scene.add(still(walls), halos(lamps, shared.night));
   { const areas = new Map(); for (const o of still2) { const k = `${Math.floor(o.position.x / 60)},${Math.floor(o.position.z / 60)}`; if (!areas.has(k)) areas.set(k, new THREE.Group()); areas.get(k).add(o); } for (const box of areas.values()) scene.add(still(bake(box))); }
 
   // Pools of light under the street lamps
@@ -405,7 +413,7 @@ export function buildTown(scene) {
   // The light lies flat on whatever is under it: small squares at the height of the road, the pavement or the hut floor.
   let pour = town => {
     const P = [], U = [], I = [], W = 15, N = 20, S = W / N, at = (x, z) => town.height(x, z) + .035;
-    for (const [x, z] of [...lamps, [WADIYA.x, WADIYA.z]]) {
+    for (const [x, z] of [[WADIYA.x, WADIYA.z]]) {
       const put = (u, v, s, y) => { const n = P.length / 3; for (const [a, b] of [[0, 0], [0, s], [s, s], [s, 0]]) { P.push(x + u + a, y, z + v + b); U.push((u + a) / W + .5, (v + b) / W + .5); } I.push(n, n + 1, n + 2, n, n + 2, n + 3); }, H = []; for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) H.push(at(x - W / 2 + i * S, z - W / 2 + j * S));
       for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { const u = i * S - W / 2, v = j * S - W / 2; if (Math.hypot(u + S / 2, v + S / 2) > W / 2 + .3) continue; const k = i * (N + 1) + j, h = [H[k], H[k + 1], H[k + N + 1], H[k + N + 2]], lo = Math.min(...h); if (Math.max(...h) - lo < .02) put(u, v, S, lo); else for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) put(u + a * S / 3, v + b * S / 3, S / 3, at(x + u + (a + .5) * S / 3, z + v + (b + .5) * S / 3)); }
     }
@@ -437,7 +445,7 @@ export function buildTown(scene) {
     height(x, z, s) { if (z > JETTY.z0 && z < JETTY.z1 + .4 && Math.abs(x - JETTY.x) < JETTY.w + .15) return deck(z); const u = s ?? this.surface(x, z); return u === 0 ? 0 : u === 1 ? lotAt(x, z)?.y ?? .14 : Math.abs(x) < 104 && Math.abs(z) < 104 ? .17 : Math.abs(x - WADIYA.x) < 6.5 && Math.abs(z - WADIYA.z) < 4.3 ? .1 : z > 131 ? -.04 - (z - 131) * .05 : -.04; },
     // Hold the train at a place on the line, or let it run again with null.
     rail(x) { loco.hold(x); }, train: loco,
-    setNight(n) { boardsLit.emissiveIntensity = n * .42; // the boards are lit in the evening
+    setNight(n) { boardsLit.emissiveIntensity = n * .55; walls.material.emissiveIntensity = n * .16; // the boards are lit in the evening
       if (pour) { pour(this); pour = null; } boards.sea.glow(n); pools.material.opacity = n * .62; pools.visible = n > .02; },
     // The same people never appear twice: whoever is acting in the story leaves their seat at the tables and behind the counter.
     double(who) { const { sea, seaCards, keeper, guests } = boards; keeper.visible = !who.has('mudalali'); if (!sea.busy) sea.guest.visible = !who.has('chaminda'); if (!seaCards.busy) seaCards.others.visible = guests.regulars && !who.has('siri') && !who.has('bandu'); if (guests.cards) guests.cards.visible = !seaCards.busy; },
@@ -470,7 +478,7 @@ function palmModel() {
     for (let q = 0; q < 6; q++) for (const w of [-1, 1]) { const [r0, h0] = pts[q], [r1, h1] = pts[q + 1], W = .62, at = (r, h, o) => [x + c * r - s * o, y + h - Math.abs(o) * .55, s * r + c * o], nn = [[c * .35 - s * w * .3, .85, s * .35 + c * w * .3]]; k.quad([at(r0, h0, 0), at(r1, h1, 0), at(r1, h1, w * W), at(r0, h0, w * W)], [nn[0], nn[0], nn[0], nn[0]], [[.5, q / 6], [.5, (q + 1) / 6], [w > 0 ? 1 : 0, (q + 1) / 6], [w > 0 ? 1 : 0, q / 6]]); }
   }
   for (let i = 0; i < 7; i++) b.blob(x + Math.cos(i * .9) * .24, y - .2 - (i % 2) * .16, Math.sin(i * .9) * .24, .13, .15, .13, i % 3 ? '#8a9a3a' : '#c98a2b', { m: 0, detail: 0 });
-  const mat = leafMaterial(g => { g.lineCap = 'round'; for (let i = 0; i < 62; i++) { const y = 508 - i * 8, w = Math.min(1, (i + 4) / 14) * Math.min(1, (64 - i) / 26); for (const s of [-1, 1]) { g.strokeStyle = `hsl(${80 + r() * 24},${46 + r() * 16}%,${24 + r() * 18}%)`; g.lineWidth = 5; g.beginPath(); g.moveTo(64, y); g.quadraticCurveTo(64 + s * 30 * w, y - 18, 64 + s * 62 * w, y - 34 + r() * 10); g.stroke(); } } g.strokeStyle = '#8f8a45'; g.lineWidth = 6; g.beginPath(); g.moveTo(64, 512); g.lineTo(64, 12); g.stroke(); }, 128, 512);
+  const mat = leafMaterial(g => { g.lineCap = 'round'; for (let i = 0; i < 62; i++) { const y = 508 - i * 8, w = Math.min(1, (i + 4) / 14) * Math.min(1, (64 - i) / 26); for (const s of [-1, 1]) { g.strokeStyle = `hsl(${70 + r() * 24},${34 + r() * 16}%,${23 + r() * 19}%)`; g.lineWidth = 5; g.beginPath(); g.moveTo(64, y); g.quadraticCurveTo(64 + s * 30 * w, y - 18, 64 + s * 62 * w, y - 34 + r() * 10); g.stroke(); } } g.strokeStyle = '#8f8a45'; g.lineWidth = 6; g.beginPath(); g.moveTo(64, 512); g.lineTo(64, 12); g.stroke(); }, 128, 512);
   return [[b.geometry(), paint], [k.geometry(), mat]];
 }
 function treeModel() {
@@ -482,7 +490,7 @@ function treeModel() {
     for (let i = 0; i < 24; i++) { const u = r() * 1.7 - .7, a = r() * 6.283, q = Math.sqrt(Math.max(0, 1 - u * u)), n = [q * Math.cos(a), u, q * Math.sin(a)], d = .55 + r() * .5, P = [cx + n[0] * R * d, cy + n[1] * R * d * .72, cz + n[2] * R * d], N = new THREE.Vector3(...n), T = new THREE.Vector3(r() - .5, r() - .5, r() - .5).cross(N).normalize(), U = N.clone().multiplyScalar(.7).add(new THREE.Vector3(r() - .5, r() - .8, r() - .5)).cross(T).normalize(), s = .4 + r() * .2, at = (i, j) => [P[0] + (T.x * i + U.x * j) * s, P[1] + (T.y * i + U.y * j) * s, P[2] + (T.z * i + U.z * j) * s], C = [P[0] * .3, (P[1] - 3.3) * .42 + .55, P[2] * .3], l = Math.hypot(...C), nn = C.map(v => v / l); k.quad([at(-1, -1), at(1, -1), at(1, 1), at(-1, 1)], [nn, nn, nn, nn], [[0, 0], [1, 0], [1, 1], [0, 1]]); } }
   // One spray: twigs from the middle of the lower edge, leaves in pairs along them.
   const mat = leafMaterial(g => {
-    const leaf = (x, y, a, L) => { g.save(); g.translate(x, y); g.rotate(a); const hue = 82 + r() * 28, li = 27 + r() * 23; g.fillStyle = `hsl(${hue},${48 + r() * 16}%,${li}%)`; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(L * .45, -L * .34, L, 0); g.quadraticCurveTo(L * .45, L * .34, 0, 0); g.fill(); g.strokeStyle = `hsla(${hue},45%,${li + 18}%,.6)`; g.lineWidth = 1.3; g.beginPath(); g.moveTo(2, 0); g.lineTo(L * .92, 0); g.stroke(); g.restore(); };
+    const leaf = (x, y, a, L) => { g.save(); g.translate(x, y); g.rotate(a); const hue = 74 + r() * 30, li = 24 + r() * 24; g.fillStyle = `hsl(${hue},${34 + r() * 16}%,${li}%)`; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(L * .45, -L * .34, L, 0); g.quadraticCurveTo(L * .45, L * .34, 0, 0); g.fill(); g.strokeStyle = `hsla(${hue},45%,${li + 18}%,.6)`; g.lineWidth = 1.3; g.beginPath(); g.moveTo(2, 0); g.lineTo(L * .92, 0); g.stroke(); g.restore(); };
     for (let i = 0; i < 9; i++) { const a = -Math.PI / 2 + (i - 4) * .36 + (r() - .5) * .2, L = 96 + r() * 26, sx = 128, sy = 214, bend = (i - 4) * .05; g.strokeStyle = '#5a4a30'; g.lineWidth = 2.2; g.beginPath(); g.moveTo(sx, sy); const pts = []; for (let q = 1; q <= 7; q++) { const f = q / 7 * L * (1 + .55 * Math.abs(Math.sin(a))), A = a + bend * q; pts.push([sx + Math.cos(A) * f, sy + Math.sin(A) * f, A]); g.lineTo(pts.at(-1)[0], pts.at(-1)[1]); } g.stroke(); for (const [x, y, A] of pts) for (const s of [-1, 1]) leaf(x, y, A + s * (.7 + r() * .5), 27 + r() * 13); leaf(pts.at(-1)[0], pts.at(-1)[1], pts.at(-1)[2], 30); }
   }, 256, 256);
   return [[b.geometry(), paint], [k.geometry(), mat]];
@@ -491,6 +499,13 @@ function treeModel() {
 function riceModel() {
   const k = cards(), r = random(21); for (let i = 0; i < 3; i++) { const a = i * 1.047 + .3, c = Math.cos(a) * .62, s = Math.sin(a) * .62, n = [[s * .3, .95, -c * .3]]; k.quad([[-c, .02, -s], [c, .02, s], [c * 1.12, 1, s * 1.12], [-c * 1.12, 1, -s * 1.12]], [n[0], n[0], n[0], n[0]], [[0, 0], [1, 0], [1, 1], [0, 1]]); }
   return [k.geometry(), leafMaterial(g => { g.lineCap = 'round'; for (let i = 0; i < 95; i++) { const x = 10 + r() * 108, h = 48 + r() * 72, lean = (x - 64) * .28 + (r() - .5) * 34; g.strokeStyle = `hsl(${66 + r() * 26},${38 + r() * 18}%,${27 + r() * 20}%)`; g.lineWidth = 2.6 + r() * 1.8; g.beginPath(); g.moveTo(x, 128); g.quadraticCurveTo(x + lean * .25, 128 - h * .7, x + lean, 128 - h); g.stroke(); } }, 128, 128)];
+}
+// Garden bushes: a dome of leaf sprays, some of them in flower.
+function hedge(scene, material, list) {
+  const k = cards(), r = random(31), f = new Builder(M.plain); f.low = true; for (let i = 0; i < 34; i++) { const u = r() * .95, a = i * 2.4, q = Math.sqrt(1 - u * u), n = [q * Math.cos(a), u, q * Math.sin(a)], d = .62 + r() * .3, P = n.map(v => v * d), N = new THREE.Vector3(...n), T = new THREE.Vector3(r() - .5, r() - .5, r() - .5).cross(N).normalize(), U = N.clone().multiplyScalar(.8).add(new THREE.Vector3(0, .5, 0)).cross(T).normalize(), s = .42 + r() * .14, at = (i, j) => [0, 1, 2].map(q => P[q] + (T.getComponent(q) * i + U.getComponent(q) * j) * s), nn = [n[0] * .7, .55 + n[1] * .6, n[2] * .7]; k.quad([at(-1, -1), at(1, -1), at(1, 1), at(-1, 1)], [nn, nn, nn, nn], [[0, 0], [1, 0], [1, 1], [0, 1]]);
+    for (let e = 0; e < 2; e++) { const t = a + r() * 1.2, h = .25 + r() * .72, w = Math.sqrt(Math.max(.05, 1 - h * h)) * (.98 + r() * .12); const N = new THREE.Vector3(Math.cos(t) * w, h, Math.sin(t) * w), O = N.clone().normalize(), A = new THREE.Vector3(0, 1, .01).cross(O).normalize(), B = O.clone().cross(A), to = (q, l, out) => N.clone().addScaledVector(A, Math.cos(q) * l).addScaledVector(B, Math.sin(q) * l).addScaledVector(O, out).toArray(); for (let p = 0; p < 5; p++) f.tri(to(p * 1.257, .012, .03), to(p * 1.257 - .5, .085, .05), to(p * 1.257 + .5, .085, .05), '#ffffff'); } }
+  const o = new THREE.Object3D(), all = (g, m, l, color) => { const M3 = new THREE.InstancedMesh(g, m, l.length); l.forEach((p, i) => { o.position.set(p.x, p.y, p.z); o.rotation.y = p.x * 3.7; o.scale.set(p.a, p.h * 1.15, p.c); o.updateMatrix(); M3.setMatrixAt(i, o.matrix); M3.setColorAt(i, color(p)); }); M3.castShadow = M3.receiveShadow = true; M3.computeBoundingSphere(); scene.add(still(M3)); };
+  all(k.geometry(), material, list, p => tone.setHSL(.19 + Math.sin(p.x * 5 + p.z) * .05, .25, .8)); const bloom = list.filter(p => !LEAF.includes(p.color)); all(f.geometry(), paintTwoSided, bloom, p => tone.set(p.color));
 }
 const tone = new THREE.Color();
 function scatter(scene, geometry, material, list, cast = true, tones = material !== paint) {

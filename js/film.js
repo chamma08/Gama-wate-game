@@ -39,11 +39,11 @@ export class Film {
           vec3 l=at(u-vec2(e.x,0.)), r=at(u+vec2(e.x,0.)), d=at(u-vec2(0.,e.y)), t=at(u+vec2(0.,e.y)); dx=abs(l.z-p.z)<abs(r.z-p.z)?p-l:r-p; dy=abs(d.z-p.z)<abs(t.z-p.z)?p-d:t-p; vec3 n=normalize(cross(dx,dy));
           float a=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.283, dist=-p.z, rad=min(.16,reach/max(dist,.6)), sum=0.;
           for(int i=0;i<10;i++){ float f=(float(i)+.5)/10., w=a+f*15.08; vec2 q=u+vec2(cos(w),sin(w)*size.x/size.y)*rad*f; vec3 v=at(q)-p; float m=dot(v,v); sum+=max(0.,dot(v,n)-.02-.004*dist)/(m+.03)*smoothstep(1.6,.2,m); }
-          gl_FragColor=vec4(vec3(mix(clamp(1.-sum*.17,0.,1.),1.,smoothstep(45.,90.,dist))),1.); }`, { depth: this.scene.depthTexture, inv: new THREE.Matrix4(), size: px(), reach: .55 });
+          gl_FragColor=vec4(vec3(mix(clamp(1.-sum*.15,.34,1.),1.,smoothstep(45.,90.,dist))),1.); }`, { depth: this.scene.depthTexture, inv: new THREE.Matrix4(), size: px(), reach: .55 });
       this.smooth = pass(`uniform sampler2D t; uniform vec2 px; void main(){ float s=0.; for(int x=0;x<4;x++) for(int y=0;y<4;y++) s+=texture2D(t,u+(vec2(x,y)-1.5)*px).r; gl_FragColor=vec4(vec3(s/16.),1.); }`, { t: T, px: px() });
       this.beams = pass(`uniform sampler2D t; uniform vec2 sun; uniform float amount; void main(){ vec3 c=vec3(0.); vec2 d=(sun-u)*.055, q=u+d*fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584)))); float w=1.; for(int i=0;i<18;i++){ c+=min(texture2D(t,q).rgb,vec3(3.))*w; w*=.92; q+=d; } gl_FragColor=vec4(c*amount/9.,1.); }`, { t: T, sun: px(), amount: 0 });
     }
-    this.print = pass(`uniform sampler2D t, glow, shade, rays, away, depth; uniform mat4 inv; uniform vec2 size; uniform vec3 focus; uniform float bloom, dusk, night, tick;
+    this.print = pass(`uniform sampler2D t, glow, shade, rays, away, depth; uniform mat4 inv; uniform vec2 size; uniform vec3 focus; uniform float bloom, dusk, night, tick; uniform vec3 flare;
       vec3 film(vec3 c){ c=${glsl(IN)}*(c*${GAIN.toFixed(5)}); c=(c*(c+.0245786)-.000090537)/(c*(.983729*c+.432951)+.238081); return clamp(${glsl(OUT)}*c,0.,1.); }
       void main(){ vec3 c=ok(texture2D(t,u).rgb);
         #ifdef RICH
@@ -51,13 +51,20 @@ export class Film {
           if(focus.y>0.){ vec4 p=inv*vec4(u*2.-1.,texture2D(depth,u).r*2.-1.,1.); float k=smoothstep(focus.x,focus.x*2.3,-p.z/p.w)*focus.y; c=mix(c,texture2D(away,u).rgb,k); a=mix(a,1.,k); }
           float l=dot(c,vec3(.3,.6,.1)); c*=mix(vec3(a),vec3(1.),smoothstep(.8,3.,l)); c+=texture2D(rays,u).rgb;
         #endif
-        c+=texture2D(glow,u).rgb*bloom; c=film(c); float l1=dot(c,vec3(.2126,.7152,.0722));
-        c=mix(vec3(l1),c,1.15-.06*dusk); c=mix(c,c*c*(3.-2.*c),.16);                                          // richer colour, a little more contrast
-        c+=(1.-l1)*(1.-l1)*mix(vec3(.004,.010,.016),mix(vec3(.030,.006,.034),vec3(.004,.010,.030),night),max(dusk,night)); // shadows lean blue by day, magenta at dusk
+        c+=texture2D(glow,u).rgb*bloom;
+        #ifdef RICH
+          if(flare.z>.001){ vec2 r=vec2(size.x/size.y,1.), s=flare.xy; float seen=0.; for(int i=0;i<9;i++) seen+=step(.99999,texture2D(depth,s+vec2(float(i%3)-1.,float(i/3)-1.)*.006).r); seen*=flare.z/9.; if(seen>.001){ vec3 g=vec3(0.); vec2 v=vec2(.5)-s; 
+            #define GHOST(k,R,C) { float d=length((u-s-v*k)*r); g+=C*smoothstep(R,R*.72,d)*(.35+.65*smoothstep(0.,R,d)); }
+            GHOST(.55,.035,vec3(.9,.5,.2)) GHOST(.82,.018,vec3(.3,.9,.5)) GHOST(1.25,.06,vec3(.35,.5,1.)) GHOST(1.5,.03,vec3(1.,.7,.3)) GHOST(1.95,.11,vec3(.5,.35,.8))
+            float h=length((u-s)*r); g+=vec3(1.,.8,.55)*(exp(-h*7.)*1.6+exp(-abs((u-s).y)*150.)*exp(-abs((u-s).x)*5.)*.5); c+=g*seen*.085; } }
+        #endif
+        c=film(c); float l1=dot(c,vec3(.2126,.7152,.0722));
+        { float gr=max(0.,c.g-max(c.r,c.b)); c.r+=gr*.3; c.g-=gr*.1; } c=mix(vec3(l1),c,1.1-.08*dusk-.12*night); c=mix(c,c*c*(3.-2.*c),.16);                                          // richer colour, a little more contrast
+        c+=(1.-l1)*(1.-l1)*mix(vec3(.004,.010,.016),mix(vec3(.024,.008,.026),vec3(.002,.009,.020),night),max(dusk,night)); // shadows lean blue by day, magenta at dusk
         c*=mix(vec3(1.02,1.,.965),vec3(1.045,.985,.955),dusk*l1*.6);
         vec2 q=(u-.5)*vec2(1.,.86); c*=1.-smoothstep(.12,.62,dot(q,q)*1.6)*.42;
         c=mix(c*12.92,1.055*pow(max(c,vec3(.0031308)),vec3(1./2.4))-.055,step(.0031308,c));
-        gl_FragColor=vec4(c+(fract(52.9829189*fract(dot(gl_FragCoord.xy+tick,vec2(.06711056,.00583715))))-.5)/255.,1.); }`, { t: T, glow: T, shade: T, rays: T, size: px(), bloom: .5, dusk: 0, night: 0, tick: 0, away: T, depth: rich ? this.scene.depthTexture : T, inv: new THREE.Matrix4(), focus: new THREE.Vector3(5, 0, 1) }, rich ? { RICH: 1 } : {});
+        gl_FragColor=vec4(c+(fract(52.9829189*fract(dot(gl_FragCoord.xy+tick,vec2(.06711056,.00583715))))-.5)/255.,1.); }`, { t: T, glow: T, shade: T, rays: T, size: px(), bloom: .5, dusk: 0, night: 0, tick: 0, away: T, depth: rich ? this.scene.depthTexture : T, inv: new THREE.Matrix4(), focus: new THREE.Vector3(5, 0, 1), flare: new THREE.Vector3() }, rich ? { RICH: 1 } : {});
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); this.quad = new THREE.Mesh(g, this.down); this.quad.frustumCulled = false; this.flat = new THREE.Scene(); this.flat.add(this.quad); this.eye = new THREE.Camera(); this.sun = new THREE.Vector3();
   }
   size(w, h) {
@@ -68,7 +75,7 @@ export class Film {
   texel(rt) { return { x: 1 / rt.width, y: 1 / rt.height }; }
   // sunDir points at the sun. dusk and night: 0 to 1.
   // focus: how far away things start to blur, or 0. twin: a second camera, for the right half of the picture.
-  render(scene, camera, { sunDir, dusk, night, now, focus = 0, twin = null }) {
+  render(scene, camera, { sunDir, dusk, night, now, focus = 0, twin = null, sunny = 1 }) {
     const r = this.renderer; r.info.reset(); if (!this.on) { r.setRenderTarget(null); r.render(scene, camera); return; }
     const { mips, ups } = this, src = this.scene.texture; const auto = r.shadowMap.autoUpdate, S = this.scene, half = (x, w, on) => { S.viewport.set(x, 0, w, S.height); S.scissor.set(x, 0, w, S.height); S.scissorTest = on; r.setRenderTarget(S); }; if (twin) { const h = S.width >> 1; half(0, h, true); r.render(scene, camera); r.shadowMap.autoUpdate = false; half(h, S.width - h, true); r.render(scene, twin); half(0, S.width, false); } else { r.setRenderTarget(S); r.render(scene, camera); }
     r.shadowMap.autoUpdate = false;
@@ -78,6 +85,7 @@ export class Film {
     if (this.rich) {
       if (!twin) this.run(this.corners, this.shade, { inv: camera.projectionMatrixInverse, size: this.shade }); this.run(this.smooth, this.soft, { t: this.shade.texture, px: this.texel(this.shade) });
       const s = this.sun.copy(sunDir).multiplyScalar(500).add(camera.position), ahead = s.clone().applyMatrix4(camera.matrixWorldInverse).z < 0; s.project(camera); const off = Math.max(Math.abs(s.x), Math.abs(s.y)), amount = ahead && !twin ? Math.max(0, 1 - Math.max(0, off - .7) / .6) * (.05 + .16 * dusk) * (1 - night) : 0;
+      this.print.uniforms.flare.value.set(s.x * .5 + .5, s.y * .5 + .5, ahead && !twin && off < 1.25 ? (1 - night) * (1 - Math.max(0, off - .9) / .35) * (sunny ?? 1) : 0);
       this.run(this.beams, this.rays, { t: mips[1].texture, sun: { x: s.x * .5 + .5, y: s.y * .5 + .5 }, amount });
     }
     this.run(this.print, null, { t: src, glow: ups[0].texture, shade: this.soft.texture, rays: this.rays.texture, bloom: .3 + .1 * dusk + .18 * night, dusk, night, tick: now * 60 % 97 | 0, away: this.far?.[1].texture ?? null, inv: camera.projectionMatrixInverse }); r.shadowMap.autoUpdate = auto;

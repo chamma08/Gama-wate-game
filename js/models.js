@@ -22,7 +22,7 @@ const wardrobe = new Map();
 export function person(look) {
   // People dressed alike share their shapes, which keeps loading short.
   const id = JSON.stringify(look), kept = wardrobe.get(id), made = kept ?? []; let part = 0; if (!kept) wardrobe.set(id, made);
-  const wear = { [look.bottom]: M.cloth, [look.top]: M.cloth, [look.sash ?? look.top]: M.cloth, [SKIN[look.skin ?? 1] ?? look.skin]: M.skin, [look.hair]: M.hair, [look.cap ?? look.top]: M.cloth }, B = () => { const b = new Builder(M.plain); b.low = !look.fine; b.wear = wear; return b; }, thing = draw => { const n = part++; made[n] ??= (() => { const b = B(); draw(b); return b.geometry(); })(); const m = new THREE.Mesh(made[n], gloss); m.castShadow = m.receiveShadow = true; return m; };
+  const wear = { [look.bottom]: M.cloth, [look.top]: M.cloth + (look.print ? 8 + look.print - 1 : 0), [look.sash ?? look.top]: M.cloth, [SKIN[look.skin ?? 1] ?? look.skin]: M.skin, [look.hair]: M.hair, [look.cap ?? look.top]: M.cloth }, B = () => { const b = new Builder(M.plain); b.low = !look.fine; b.wear = wear; return b; }, thing = draw => { const n = part++; made[n] ??= (() => { const b = B(); draw(b); return b.geometry(); })(); const m = new THREE.Mesh(made[n], gloss); m.castShadow = m.receiveShadow = true; return m; };
   const g = new THREE.Group(), hips = new THREE.Group(), skin = SKIN[look.skin ?? 1] ?? look.skin, prop = look.prop; hips.position.y = .9; g.add(hips);
   const torso = thing(body => {
   drawBody(body, look, skin);

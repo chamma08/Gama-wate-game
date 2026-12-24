@@ -20,7 +20,7 @@ export class Folk {
   // world: { town, hulls }. The people live around the player: whoever is left far behind turns up again further on.
   constructor(scene, world, traffic, camera, count) {
     this.world = world; this.town = world.town; this.traffic = traffic; this.camera = camera; this.rnd = random(41); this.road = traffic.walkers = []; this.map(); this.busy = 0;
-    this.list = Array.from({ length: count }, (_, i) => { const { look: l, size } = look(i, this.rnd); if (SEASON && i % 4 === 1) { l.santa = true; delete l.cap; } const p = person(l); p.scale.setScalar(size); p.visible = false; scene.add(p); return { p, x: 999, z: 999, vx: 0, vz: 0, h: 0, face: 0, off: this.rnd() * 40, hop: 0, phase: this.rnd() * 6, talk: 0, pace: .95 + this.rnd() * .5 * (size < .9 ? 1.2 : 1), lane: (this.rnd() - .5) * .7, state: 'away', t: 0, circles: [0], r: .3, rests: 6 + this.rnd() * 14, chatted: 0, speed: 0 }; });
+    this.list = Array.from({ length: count }, (_, i) => { const { look: l, size } = look(i, this.rnd); if (!l.stripe && l.top !== l.bottom && i % 6 !== 5 && l.prop !== 'office') l.print = [1, 2, 0, 1, 3][(i >> 1) % 5] || undefined; if (SEASON && i % 4 === 1) { l.santa = true; delete l.cap; } const p = person(l); p.scale.setScalar(size); p.visible = false; scene.add(p); return { p, x: 999, z: 999, vx: 0, vz: 0, h: 0, face: 0, off: this.rnd() * 40, hop: 0, phase: this.rnd() * 6, talk: 0, pace: .95 + this.rnd() * .5 * (size < .9 ? 1.2 : 1), lane: (this.rnd() - .5) * .7, state: 'away', t: 0, circles: [0], r: .3, rests: 6 + this.rnd() * 14, chatted: 0, speed: 0 }; });
     for (const i of [3, 8]) if (this.list[i + 1]) this.list[i + 1].with = this.list[i]; // two pairs walk together
     this.first = true;
   }
