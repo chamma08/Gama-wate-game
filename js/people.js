@@ -129,5 +129,6 @@ export function liveFace(p, material) {
   const { look, torso } = p.userData, fem = !!look.female, skin = ['#8b5a3c', '#a56e49', '#74492f'][look.skin ?? 1] ?? look.skin, tone = k => { const c = new THREE.Color(skin).multiplyScalar(k), g = new THREE.SphereGeometry(1, 14, 10).toNonIndexed(), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.setAttribute('m', new THREE.BufferAttribute(new Float32Array(n).fill(k < .5 ? M.matte : M.skin), 1)); return new THREE.Mesh(g, material); };
   const Y = .673, mouth = tone(.16), lids = [-1, 1].map(() => tone(.88)), m = onFace(0, -.056, fem); mouth.position.set(0, Y - .057, m[2] + .0085); torso.add(mouth, ...lids);
   [-1, 1].forEach((s, i) => { const z = onFace(.031, .009, fem)[2]; lids[i].position.set(s * .031, Y + .0095, z + .003); lids[i].scale.set(.0166, .0148, .0153); });
+  mouth.visible = lids[0].visible = lids[1].visible = false; mouth.scale.set(.0165, .001, .0036);
   return { set(talk, blink) { mouth.visible = talk > .06; mouth.scale.set(.0165 - .004 * talk, .001 + .0085 * talk, .0036); lids[0].visible = lids[1].visible = blink; }, gone() { for (const o of [mouth, ...lids]) { o.removeFromParent(); o.geometry.dispose(); } } };
 }

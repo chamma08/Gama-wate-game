@@ -91,7 +91,7 @@ const hA = new THREE.Vector3(), hD = new THREE.Vector3(), hF = new THREE.Vector3
 export class Athlete {
   // look: what they wear. Or give a figure that exists already.
   constructor(look, scene, figure) { this.p = figure ?? person(look); if (!figure) scene.add(this.p); this.owned = !figure; Object.assign(this, { x: 0, z: 0, y: 0, h: 0, vx: 0, vz: 0, vy: 0, speed: 0, phase: Math.random() * 6, t: Math.random() * 9, rest: 'idle', act: null, to: null, face: null, floor: 0, top: 5.4, blend: 1, last: '' }); }
-  put(x, z, h) { this.x = x; this.z = z; this.h = h ?? this.h; this.vx = this.vz = this.speed = 0; this.y = this.floor; this.vy = 0; this.to = null; this.act = null; this.lie = 0; this.tweak = null; return this; }
+  put(x, z, h) { this.x = x; this.z = z; this.h = h ?? this.h; this.vx = this.vz = this.speed = 0; this.y = this.floor; this.vy = 0; this.to = null; this.act = null; this.lie = 0; this.tweak = null; if (this.owned) this.p.position.set(x, this.y, z); return this; }
   go(x, z, top = 5.4) { this.to = { x, z }; this.top = top; return this; }
   stop() { this.to = null; return this; }
   // hold: stay in the last position until something else happens.

@@ -18,6 +18,8 @@ Save up to build a house by the sea in five stages, buy or rent vehicles, and pu
 
 The weather changes by itself: sun, clouds, morning mist, showers and storms. The streets get wet, people open umbrellas, fish bite faster, and sometimes a rainbow follows. A full day and night takes 12 minutes.
 
+Put your hand out at a bus stop to ride the bus: pay the conductor, find a seat, ring the bell for your stop. The timekeeper at the bus stand pays for driving a shift on the town, coast or night route.
+
 Cricket can be played with village rules (one-tip-one-hand, over the garden wall is out, the dog may run off with the ball) or international rules (wides, no-balls, leg before wicket), 1, 2 or 5 overs a side.
 
 From 1 December to 6 January there is a Christmas tree on the beach, with Santa and his three-wheeler, 12 lost presents to find, cake, crackers, carols, and fireworks at 8 pm and midnight. To see it at another time, add `?season=xmas` or `?season=newyear` to the address, or `?season=off` to hide it.

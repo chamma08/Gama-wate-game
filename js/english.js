@@ -2,6 +2,19 @@
 // In a spoken line {n} is the player's name.
 const s = n => n === 1 ? '' : 's';
 export const UI = {
+  BUS: {
+    getIn: 'Get on the bus', hail: 'Put your hand out for a bus', coming: 'Wait for the bus', comes: 'A bus is coming', keeper: 'Timekeeper', next: 'Next', to: 'Going to', doze: 'Take a nap', ring: 'Bell', off: 'Get off', view: 'View', keys: { go: 'E bell, C view', stop: 'E get off, C view' },
+    fare: (n, p) => `${n}, ${p}`, price: (n, p) => `${n}. That is ${p}.`, exact: p => `Give exactly ${p}`, big: 'Give a Rs 500 note', skip: 'Say you have no money', buy: p => `One vadai, ${p}`, noThanks: 'No, thank you',
+    answers: [['Yes, late every day', 'No, it was on time today'], ['Yes, that is me', "It is my grandpa's"], ['Very nice', "Let's open the window some more"]],
+    hold: 'Hold on!', held: 'Just in time!', stumble: 'Whoa!', give: 'Please sit here, Granny', sleep: 'Pretend to be asleep', blessed: 'Respect +1', rang: 'Ding!', willStop: 'Stopping at the next stop', awake: 'Your stop is close!', missed: n => `You missed your stop\nNext: ${n}`,
+    owed: p => `The conductor still owes you ${p}`, askChange: 'Ask for your change', keepIt: 'Never mind, keep it', owedNote: p => `Ask for your ${p} change`, who: { conductor: 'Conductor', uncle: 'Man in the next seat', seller: 'Vadai seller', granny: 'Granny', keeper: 'Timekeeper' },
+    job: {
+      title: 'Drive the bus', text: 'Stop at the bus stops, keep to the time and drive gently. Drive well and you earn more.', pay: (a, b) => `Pay ${a} to ${b}, plus a share of the tickets`, note: 'Stop inside the yellow box. Passengers shout if you brake hard.', done: (n, b) => `${n} shift${s(n)}, best pay ${b}.`, names: { town: 'Town route', coast: 'Coast route', night: 'Night bus' }, locked: n => `after ${n} more shift${s(n)}`, dark: 'only at night', no: 'Not today',
+      stop: 'Stop the shift?', stopText: 'If you stop now, you only get your share of the tickets.', stopYes: 'Stop', goOn: 'Keep driving', fetch: 'Follow the pink arrow and get in the bus', how: 'Stop gently inside the yellow box', closer: 'Closer to the pavement', ahead: 'A little further forward', behind: 'A little further back', boarding: 'Getting on', waitHere: 'Wait until everybody is on board',
+      onTime: 'On time! +60', little: 'A little late. +25', lateBy: 'Late', card: (n, f) => `${n} passenger${s(n)}, tickets ${f}`, ran: p => `The late runner gave you ${p}`, quit: p => `Your share of the tickets: ${p}`, fine: 'OK',
+      line: { wage: p => `Pay ${p}`, share: (n, p) => `${n} passenger${s(n)}, ticket share ${p}`, time: (a, b, p) => `On time ${a}/${b}, ${p}`, care: (n, p) => `Happy passengers ${n}%, ${p}`, tip: p => `Tips ${p}` },
+    },
+  },
   T: {
     energy: 'Energy', rs: 'Rs', loading: 'Getting the village ready…', start: 'Go to the village', no3d: 'This browser cannot show 3D', sound: 'Sound', langWord: 'Language', tunes: 'Music', tilt: 'Tilt the phone to steer', tiltTip: 'You can also tilt your phone to steer.\nTurn it on in the pause menu.', noTilt: 'This phone does not allow tilt steering', lang: 'භාෂාව: English',
     steps: ['Fetching the letters…', 'Painting the sky…', 'Building houses, planting trees…', 'Putting vehicles on the road…', 'Here come the cows, goats and dogs…', 'The tea water is boiling…'],
@@ -168,6 +181,13 @@ export const UI = {
   CREDITS: [['Uncle Siri', "Keeper of grandpa's three-wheeler"], ['Shopkeeper', 'Makes the tea at the hut'], ['Mr Wickrama', 'Owner of the hotel'], ['Bandu', 'Fish seller'], ['Sandun', 'Village captain'], ['Granny', 'Sees everything'], ['Chaminda', 'Carrom champion'], ['Ranga', 'Has an honest job now'], ['Kaluwa and Kandula', 'Friends of the village']],
 };
 export const TALK = {
+  BUS_TALK: {
+    conductor: ['Get on, get on! Move to the front!', "Right, let's go!", 'Tickets, tickets! Where to?', 'Right, here is your ticket.', 'Here is your ticket and your change.', "I have no change, {n}. I'll give it when you get off.", 'Never mind, {n}, pay next time.', 'All right, all right, I can see your purse!', 'Oh dear, I forgot. Here is your change.', 'Nearly there! If you are getting off, come to the front!', 'Somebody is getting off, stop!', 'Get down slowly, mind your step!', 'Oh no, we passed your stop!', 'Hold on, hold on!', 'Somebody give Granny a seat!',
+      "It's you and me today. Let's go, {n}!", 'Drive slowly, {n}, people are falling over!', 'Wait, wait! People are getting on!', "We're late, {n}, let's go a bit faster!", 'Somebody is running for the bus, wait a moment!', 'Excellent, {n}! Good work today.'],
+    keeper: ['We are short of a driver, {n}. Will you take a bus out today?', 'Excellent! Here is your pay for today.', 'Be on time next time, {n}.'],
+    uncle: ['This bus is always late, isn’t it?', 'Exactly right! I have been riding it for thirty years.', 'Aren’t you the one who drives the three-wheeler from the beach hut?', 'Your grandpa was a good man too.', 'The breeze is lovely, isn’t it?', 'Yes, yes, by the window is the best place.'],
+    seller: ['Hot, hot vadai! Prawn vadai!', 'Here you are, {n}, you will ask for another one!', 'All right, {n}, next time.'], granny: ['Oh dear, {n}, my legs hurt.', 'Bless you, {n}! May the Buddha protect you!'], lady: ['Go slowly! My vegetables!'],
+  },
   FOLK: [
     { hello: 'Ayubowan! What can I do for you?', again: 'Ah, back again? Tell me.', how: 'I am well. And you, {n}?', tea: 'The beach hut has the best tea. Try the prawn vadai too.', see: 'Go to the lake in the evening. The sunset is lovely there.', joke: "Our bus is never late. Today's bus is just yesterday's!", gift: 'Oh, thank you so much! Bless you.', bye: 'All right, go safely.' },
     { hello: "Hey {n}, how are things? What's up?", again: 'We meet again! What do you say?', how: 'Oh, you know, work, work! But I am fine.', tea: 'Go to the beach hut. The plain tea there is superb.', see: 'Have you been to the temple? It is so peaceful there.', joke: 'I am on a diet now. So today I only had four vadai!', gift: 'For me? What a kind heart. Thank you!', bye: 'All right, see you again!' },

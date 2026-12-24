@@ -1,6 +1,6 @@
 // The player's own life: health, a house, vehicles, businesses and the page that shows them all.
 import { save, store } from './save.js';
-import { T, LIFE, LOOK, FARM, FISHING, PALS, SAID, XMAS as X, NEEDS, rupees } from './text.js';
+import { T, LIFE, LOOK, FARM, FISHING, PALS, SAID, XMAS as X, NEEDS, BUS, rupees } from './text.js';
 import { SAY, NAMES } from './script.js';
 import { WORKS, DOOR, CARPORT, PLOT, growth, priceOf, onPlot } from './estate.js';
 import { onLang } from './lang.js';
@@ -12,6 +12,7 @@ import { SANTA } from './season.js';
 import { SEASON } from './calendar.js';
 import { PLACES_ } from './fishing.js';
 import { FRIENDS, bond, hearts } from './pals.js';
+import { STAND } from './traffic.js';
 
 const $ = id => document.getElementById(id), HOUSE = [5000, 3000, 6000, 8000, 10000], EXTRA = { garden: 2500, garage: 4000, solar: 6000 }, FREE = [2, 6], RENT = { cycle: 60, bike: 150, tuk: 200, tractor: 250, car: 350, van: 350, lorry: 450, bus: 600 }, STEPS = [0, 4, 12, 24, 38, 54];
 export const PRICE = v => ({ tuk: 12000, bike: 8000, cycle: 1200, van: 35000, tractor: 20000, lorry: 45000, bus: 80000 })[v.kind] ?? (v.style === 'hatch' ? 22000 : 30000);
@@ -81,6 +82,7 @@ export class Life {
     const S = this.story, list = S.open_(), rows = list.map(m => { const on = save.track === m.id; return this.row(S.title_(m), S.about(m), [m.main ? `${SAY.story}, ${SAY.chapter(m.n + 1)}` : SAY.side, NAMES[m.who], SAY.prize(rupees(m.pay)), m.again ? LIFE.again : '', m.night ? LIFE.nightOnly : ''].filter(Boolean).join(' · '), [[on ? SAY.untrack : SAY.track, () => { S.track(m.id); on ? this.draw() : this.closePanel(); }, S.busy, on]], m.main ? 'big' : ''); }), done = MISSIONS.filter(m => !m.main && save.jobs.includes(m.id) && !m.again);
     const s = this.season(), n = s.found.length; if (s.on && !save.season.prize) rows.unshift(this.row(X.jobs[SEASON], X.jobText, `${n}/12 · ${SAY.prize(rupees(3000))}`, [this.go(SANTA.x, SANTA.z - 1.6, X.name)], 'big'));
     const all = MISSIONS.filter(m => m.main), at = Math.min(save.story, all.length), saga = make('div', 'saga', make('p', '', make('b', '', `${SAY.story} ${at}/${all.length}`), make('span', '', at >= all.length ? SAY.allDone : `${Math.round(at / all.length * 100)}%`)), make('i', '', ...all.map((_, i) => make('u', i < at ? 'on' : i === at ? 'now' : ''))), make('ol', '', ...all.map((m, i) => { const li = make('li', i < at ? 'on' : i === at ? 'now' : '', i <= at ? S.title_(m) : SAY.secret); return li; })));
+    rows.push(this.row(BUS.job.title, BUS.job.text, `${save.bus?.n ? `${BUS.job.done(save.bus.n, rupees(save.bus.best))} · ` : ''}${BUS.job.pay(rupees(450), rupees(1100))}`, [this.go(STAND.x, STAND.z, BUS.keeper)]));
     return [saga, rows.length ? make('ul', 'rows', ...rows) : make('p', '', LIFE.noJobs), done.length ? make('p', 'small', `${LIFE.done}: ${done.map(m => S.title_(m)).join(', ')}`) : null, save.story ? (() => { const b = make('button', 'plain', LIFE.fresh); b.disabled = S.busy; b.onclick = () => { this.closePanel(); this.deal({ title: LIFE.fresh, tag: '', text: LIFE.freshAsk, note: '', buttons: [[LIFE.yes, () => { save.story = 0; save.jobs = []; save.track = ''; store(); S.abandon(); }], [LIFE.no, null]] }); }; return b; })() : null];
   }
   tab_home() {
