@@ -230,7 +230,7 @@ export function buildTown(scene) {
 
     b.cyl(x, .172, z + .6, 31, .012, '#8fbf5a', { seg: 48, shade: 0, rz2: 13.2 });
     b.box(x, .18, z + .6, 19.4, .04, 2.4, '#dcc48e', flatOpt); for (const s of [-1, 1]) { b.box(x + s * 7, .215, z + .6, .05, .012, 2.3, '#fff6e0', flatOpt); for (const k of [-.66, .66]) b.box(x + s * 7.6, .215, z + .6 + k, 1.2, .012, .05, '#fff6e0', flatOpt); }
-        for (let k = 0; k < 44; k++) { const a = k / 44 * 6.283; b.ball(x + Math.cos(a) * 31, .2, z + .6 + Math.sin(a) * 13.2, .19, .15, .17, '#f4f1e8', { m: 0 }); }
+        for (let k = 0; k < 44; k++) if (k !== 5) { const a = k / 44 * 6.283; b.ball(x + Math.cos(a) * 31, .2, z + .6 + Math.sin(a) * 13.2, .19, .15, .17, '#f4f1e8', { m: 0 }); }
     b.hip(x + 33, 3.1, z - 11, 9, 2, 8, '#2f7d55'); solid(x + 33, z - 11, 7, 6);
     b.box(x - 33, .16, z - 13, 6, 4.4, .5, '#1f3b2d').box(x - 33, 3.2, z - 12.7, 5, .9, .06, '#fff6e0'); solid(x - 33, z - 13, 6, .6);
     for (const k of [-37, -20, 0, 20]) tree(x + k, z - 14.6, 1.7); add(b); }

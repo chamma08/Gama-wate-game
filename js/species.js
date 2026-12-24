@@ -78,9 +78,10 @@ export const DYE = {
     c.lerp(back, soft(.1, 1, ny) * .55); c.lerp(pale, soft(-.1, -.75, ny) * .9); c.lerp(pale, .75 * soft(.12, .2, z) * soft(.235, .2, z) * soft(.46, .4, y) * soft(.3, .36, y)); if (y < .1) c.lerp(dark, .6 * soft(.1, .04, y)); if (z < -.27) c.lerp(dark, .3);
     const face = soft(.286, .302, z) * soft(.574, .56, y) * soft(.052, .04, Math.abs(x)) * soft(.468, .48, y); c.lerp(C('#c08a70'), face); if (face > .4) { c.lerp(C('#6b4636'), soft(.022, .008, Math.hypot((Math.abs(x) - .021) * .8, y - .542)) * .6); c.lerp(C('#5a3529'), soft(.007, .002, Math.abs(y - .4965 - x * x * 3)) * soft(.32, .335, z) * .85); }
   },
-  elephant(c, x, y, z, ny, { pale, back, dark }) {
-    c.lerp(back, soft(-.2, -.9, ny) * .5 + soft(.35, .9, noise(x, y, z, 2.2, 1)) * .3); const spots = wild(Math.round(x * 24), Math.round(y * 24), Math.round(z * 24)), ear = Math.abs(x) > .5 && z > .5 && z < 1.35 && y > 1.45 && y < 2.45;
-    if (ear) c.lerp(pale, soft(1.95, 1.5, y) * .55 + (spots > .55 ? .35 : 0)); if (z > 1.5) c.lerp(pale, (spots > .5 ? .4 : .12) * soft(1.5, 1.95, z)); c.lerp(C('#8d7355'), soft(.75, .1, y) * .45 + soft(.6, 1, ny) * soft(2.0, 2.3, y) * soft(.42, .3, Math.abs(x)) * .5);
+  elephant(c, x, y, z, ny, { pale, back, dark, ear }) {
+    c.lerp(back, soft(-.2, -.9, ny) * .5 + soft(.35, .9, noise(x, y, z, 2.2, 1)) * .3); const spots = wild(Math.round(x * 24), Math.round(y * 24), Math.round(z * 24));
+    // Only the skin that hangs from the ear bones turns pink, more towards the rim, and it fades into the grey.
+    if (ear > .35) c.lerp(pale, soft(.35, .95, ear) * (soft(2.05, 1.55, y) * .5 + (spots > .55 ? .16 : 0))); if (z > 1.5) c.lerp(pale, (spots > .5 ? .4 : .12) * soft(1.5, 1.95, z)); c.lerp(C('#8d7355'), soft(.75, .1, y) * .45 + soft(.6, 1, ny) * soft(2.0, 2.3, y) * soft(.42, .3, Math.abs(x)) * .5);
     if (y < .13 && y > .02) { const a = Math.atan2(z - (z > 0 ? .59 : -.93), Math.abs(x) - .41); if (Math.cos(a * 7) > .15 && (z > 0 ? z > .62 : z > -.9)) c.lerp(dark, .85); } if (z < -1.6 && y < .95) c.set('#2a2624');
   },
   hen(c, x, y, z, ny, { pale, back, dark }) { c.lerp(back, soft(.3, .9, ny) * .5); c.lerp(pale, soft(.26, .34, y) * soft(-.02, .1, z) * .8 + soft(-.2, -.8, ny) * .35); if (z < -.14) c.lerp(dark, .6); if (Math.sin(x * 260 + z * 40) * Math.sin(y * 240 + z * 210) > .35) c.multiplyScalar(.8); if (z > .125 && y > .355) c.set('#c23a2a'); },
