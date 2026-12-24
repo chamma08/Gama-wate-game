@@ -132,7 +132,7 @@ export class Season {
     if (id === 'hat') { this.speak(B.hat); save.look = { ...choices(), hat: 'santa', lid: 'santa' }; store(); this.wear(dressed(save.look)); return 'give'; }
     if (id === 'bye') { if (SEASON === 'xmas') this.speak(B.bye); return 'bye'; }
   }
-  eat() { const S = save.season; if (S.cake === save.day) return this.popup(X.cakeDone); S.cake = save.day; save.energy = Math.min(100, save.energy + 35); save.health = Math.min(100, save.health + 10); store(); sfx.munch(); this.popup(X.ate); }
+  eat() { const S = save.season; if (S.cake === save.day) return this.popup(X.cakeDone); S.cake = save.day; save.energy = Math.min(100, save.energy + 35); save.health = Math.min(100, save.health + 10); save.water = Math.min(100, save.water + 10); store(); sfx.munch(); this.popup(X.ate); }
 
   // ---- crackers
   shop() { const F = FIREWORK; this.deal({ title: X.light, tag: X.wish[SEASON], text: X.fireText, note: '', buttons: [...Object.keys(F).map(k => [`${X.fire[k]} (${rupees(F[k])})`, () => this.fire(k), save.bank < F[k]]), [X.no, null]] }); }

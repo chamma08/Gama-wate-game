@@ -5,14 +5,14 @@ import { Beast } from './animals.js';
 import { bus, car, van, lorry, motorbike, tuk, driven, person, seatedLook, driverLook, riders, pose, shake } from './models.js';
 import { random, pick, shared, gloss } from './builder.js';
 
-// cruise and turn: speeds in m/s. acc and brake: how hard it pulls away and slows down in ordinary driving. lamp: height of the back lamps and of the front indicators.
+// cruise and turn: speeds in m/s. acc and brake: how hard it pulls away and slows down in ordinary driving.
 const KINDS = {
-  bus: { cruise: 8.4, turn: 2.9, acc: 1.35, brake: 2.2, half: 4.1, r: 1.3, circles: [-2.8, 0, 2.8], sway: .075, dive: .0065, lamp: [.98, .92, .86] },
-  car: { cruise: 9.8, turn: 3.9, acc: 2.4, brake: 2.9, half: 1.9, r: .95, circles: [-.95, .95], sway: .085, dive: .011, lamp: [.76, .62, .6] },
-  tuk: { cruise: 8.2, turn: 3.7, acc: 2.0, brake: 2.8, half: 1.35, r: .8, circles: [-.6, .6], sway: .12, dive: .013, lamp: [.7, .88, .8] },
-  van: { cruise: 9.2, turn: 3.6, acc: 2.0, brake: 2.7, half: 2.25, r: 1, circles: [-1.2, 0, 1.2], sway: .1, dive: .011, lamp: [.92, .7, .82] },
-  lorry: { cruise: 7.6, turn: 3, acc: 1.3, brake: 2.2, half: 2.8, r: 1.15, circles: [-1.8, 0, 1.8], sway: .09, dive: .008, lamp: [.72, .8, .8] },
-  bike: { cruise: 10.4, turn: 4.3, acc: 3, brake: 3.4, half: 1.05, r: .5, circles: [-.4, .4], sway: -.62, dive: .012, lamp: [.76, .82, .2] },
+  bus: { cruise: 8.4, turn: 2.9, acc: 1.35, brake: 2.2, half: 4.1, r: 1.3, circles: [-2.8, 0, 2.8], sway: .075, dive: .0065 },
+  car: { cruise: 9.8, turn: 3.9, acc: 2.4, brake: 2.9, half: 1.9, r: .95, circles: [-.95, .95], sway: .085, dive: .011 },
+  tuk: { cruise: 8.2, turn: 3.7, acc: 2.0, brake: 2.8, half: 1.35, r: .8, circles: [-.6, .6], sway: .12, dive: .013 },
+  van: { cruise: 9.2, turn: 3.6, acc: 2.0, brake: 2.7, half: 2.25, r: 1, circles: [-1.2, 0, 1.2], sway: .1, dive: .011 },
+  lorry: { cruise: 7.6, turn: 3, acc: 1.3, brake: 2.2, half: 2.8, r: 1.15, circles: [-1.8, 0, 1.8], sway: .09, dive: .008 },
+  bike: { cruise: 10.4, turn: 4.3, acc: 3, brake: 3.4, half: 1.05, r: .5, circles: [-.4, .4], sway: -.62, dive: .012 },
 };
 const FLEET = [
   ['bus', () => bus('#a3241c', '#e2ab22')], ['bus', () => bus('#e9e7e1', '#7a2bc4', 0)], ['bus', () => bus('#dfe6e8', '#12407a', 2)],
@@ -51,14 +51,14 @@ export class Traffic {
   constructor(scene) {
     this.scene = scene; this.rnd = random(5);
     this.cars = FLEET.map(([kind, make], i) => {
-      const mesh = new THREE.Group(), body = driven(make()), { driver, seat, pose: sit, wheels, box } = body.userData, man = person({ ...seatedLook(driverLook(i)), helmet: kind === 'bike' ? ['#e8e6df', '#1c1c1f', '#b3221b'][i % 3] : null }); man.position.copy(driver); pose(man, sit); body.add(man); mesh.add(body); scene.add(mesh);
+      const mesh = new THREE.Group(), body = driven(make()), { driver, seat, pose: sit, wheels, box, lamps } = body.userData, man = person({ ...seatedLook(driverLook(i)), helmet: kind === 'bike' ? ['#e8e6df', '#1c1c1f', '#b3221b'][i % 3] : null }); man.position.copy(driver); pose(man, sit); body.add(man); mesh.add(body); scene.add(mesh);
       const back = kind === 'bus' ? Array.from({ length: 14 }, (_, k) => [k % 2 ? .62 : -.62, 1.2, 2.45 - (k >> 1) * .92]).filter((_, k) => (k * 7 + i * 5) % 11 < 6) : kind === 'tuk' ? [[[.25, .77, -.72], [-.27, .77, -.72]], [], [[0, .77, -.72]], [[.26, .77, -.72]], [], [[-.26, .77, -.72], [.26, .77, -.72]]][i % 6] : kind === 'van' ? [[.4, .74, .72], [-.45, .74, -.55], [.2, .74, -.5], [.5, .74, -1.45], [-.2, .74, -1.4]] : i % 2 ? [[seat.x, seat.y, seat.z]] : [];
-      if (back.length) body.add(riders(back, i + 3, kind)); const zs = wheels.map(w => w.z), front = Math.max(...zs), rear = Math.min(...zs); return { kind, ...KINDS[kind], mesh, body, man, sit, wheels, box, front, base: front - rear, spin: 0, high: false, id: i };
+      if (back.length) body.add(riders(back, i + 3, kind)); const zs = wheels.map(w => w.z), front = Math.max(...zs), rear = Math.min(...zs); return { kind, ...KINDS[kind], mesh, body, man, sit, wheels, box, lamps, front, base: front - rear, spin: 0, high: false, id: i };
     });
     // All wheels of one size are drawn together, each turning at the speed of its own vehicle.
     { const sizes = new Map(); for (const v of this.cars) for (const w of v.wheels) { if (!sizes.has(w.key)) sizes.set(w.key, { geometry: w.geometry, list: [] }); sizes.get(w.key).list.push({ v, w }); } this.wheels = [...sizes.values()].map(({ geometry, list }) => { const m = new THREE.InstancedMesh(geometry, gloss, list.length); m.frustumCulled = false; m.receiveShadow = true; scene.add(m); return { m, list }; }); }
     // Brake lamps and indicators.
-    this.lamps = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 8), new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }), FLEET.length * 4); this.lamps.frustumCulled = false; for (let i = 0; i < FLEET.length * 4; i++) this.lamps.setColorAt(i, new THREE.Color('#000')); scene.add(this.lamps);
+    this.lamps = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 8), new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }), FLEET.length * 4 + 4); this.lamps.frustumCulled = false; for (let i = 0; i < FLEET.length * 4 + 4; i++) this.lamps.setColorAt(i, new THREE.Color('#000')); scene.add(this.lamps);
     { const c = document.createElement('canvas'); c.width = 64; c.height = 128; const q = c.getContext('2d'), I = q.createImageData(64, 128); // two soft cones that widen and fade
       for (let y = 0; y < 128; y++) for (let x = 0; x < 64; x++) { const d = 1 - y / 127, w = .1 + .3 * d; let a = 0; for (const o of [-.13, .13]) a += Math.exp(-(((x / 63 - .5 - o * (1 + d * .5)) / w) ** 2) * 2.2); const edge = Math.min(1, Math.min(x, 63 - x) / 14); a *= Math.min(1, d * 9) * (1 - d) ** 1.4 * edge * .75; I.data.set([255, 236, 196, Math.min(255, a * 255)], (y * 64 + x) * 4); } q.putImageData(I, 0, 0);
       this.beams = new THREE.InstancedMesh(new THREE.PlaneGeometry(4.6, 11).rotateX(-Math.PI / 2).rotateY(Math.PI).translate(0, 0, 5.4), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0 }), FLEET.length); this.beams.frustumCulled = false; this.beams.visible = false; scene.add(this.beams); this.spot = new THREE.Object3D(); }
@@ -213,11 +213,11 @@ export class Traffic {
   roll() {
     const o = this.spot, h = this.hub ??= new THREE.Object3D(), t = this.tint ??= new THREE.Color(), B = this.lamps, night = shared.night.value; if (h.parent !== o) o.add(h);
     for (const { m, list } of this.wheels) { list.forEach(({ v, w }, i) => { o.position.set(v.x, 0, v.z); o.rotation.set(0, v.h, 0); o.scale.setScalar(1); o.updateMatrix(); h.position.set(w.x, w.r, w.z); h.rotation.set(v.spin / w.r, w.steers ? v.steer : 0, 0, 'YXZ'); h.updateMatrix(); m.setMatrixAt(i, h.matrix.premultiply(o.matrix)); }); m.instanceMatrix.needsUpdate = true; }
-    const blink = this.time % .72 < .38; let n = 0; h.rotation.set(0, 0, 0); for (const v of this.cars) {
-      const s = Math.sin(v.h), c = Math.cos(v.h), [up, fore, wide] = v.lamp, W = v.box.max.x * wide, put = (x, y, z, r, color, k) => { o.position.set(v.x + c * x + s * z, y, v.z - s * x + c * z); o.rotation.set(0, v.h, 0); o.scale.set(r, r * .8, .05); if (!k) o.scale.setScalar(0); o.updateMatrix(); B.setMatrixAt(n, o.matrix); B.setColorAt(n++, t.set(color).multiplyScalar(k)); };
-      const stop = v.a < -.9 || v.v < .2 ? 1 : night > .1 ? .28 : 0, z = v.box.min.z - .015, one = v.kind === 'bike'; put(one ? 0 : -W, up, z, .085, '#ff2a12', stop); put(one ? 0 : W, up, z, .085, '#ff2a12', one ? 0 : stop); const on = v.signal && blink ? 1 : 0, sx = v.signal * (one ? .16 : W); put(sx, up - .1, z, .065, '#ff9a1e', on); put(sx, fore, v.box.max.z + .005, .065, '#ff9a1e', on);
+    const blink = this.time % .72 < .38; let n = 0; h.rotation.set(0, 0, 0); for (const v of this.mine?.lamps ? [...this.cars, this.mine] : this.cars) {
+      const s = Math.sin(v.h), c = Math.cos(v.h), [L, R, F] = v.lamps, put = ([x, y, z], q, r, color, k) => { o.position.set(v.x + c * x * q + s * z, (v === this.mine ? v.y : 0) + y, v.z - s * x * q + c * z); o.rotation.set(0, v.h, 0); o.scale.set(r, r * .8, .05); if (!k) o.scale.setScalar(0); o.updateMatrix(); B.setMatrixAt(n, o.matrix); B.setColorAt(n++, t.set(color).multiplyScalar(k)); };
+      const stop = v === this.mine ? v.stopping ? 1 : night > .1 ? .28 : 0 : v.a < -.9 || v.v < .2 ? 1 : night > .1 ? .28 : 0; put(L, -1, .085, '#ff2a12', stop); put(L, 1, .085, '#ff2a12', L[0] ? stop : 0); const on = v.signal && blink ? 1 : 0; put(R, v.signal, .065, '#ff9a1e', on); put(F, v.signal, .065, '#ff9a1e', on);
     }
-    B.instanceMatrix.needsUpdate = true; B.instanceColor.needsUpdate = true;
+    B.count = n; B.instanceMatrix.needsUpdate = true; B.instanceColor.needsUpdate = true;
   }
   // Is there time to walk across here? How long until something comes past.
   clearFor(x, z, time, player) { const near = (px, pz, vx, vz, r) => { const dx = x - px, dz = z - pz, d = Math.hypot(dx, dz), sp = Math.hypot(vx, vz); if (d < r + 2.4) return true; if (sp < .6) return false; const f = (dx * vx + dz * vz) / sp; return f > -1 && f / sp < time && Math.abs(dx * vz - dz * vx) / sp < 6; }; return !this.cars.some(v => near(v.x, v.z, v.fx * v.v, v.fz * v.v, v.half)) && !(player && player.phase == null && near(player.x, player.z, player.vx, player.vz, 2)); }

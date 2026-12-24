@@ -71,11 +71,11 @@ export class Pals {
     if (id === 'love' || id === 'wed') { this.part(); this.promise(k, id); return 'wait'; }
     if (id === 'apart') { save.partner = ''; b.p = Math.min(b.p, 50); store(); this.speak(k, B.bye); this.popup(P.friends(NAMES[k])); return 'bye'; } if (id === 'bye') { if (B.bye) this.speak(k, B.bye); return 'bye'; }
   }
-  reward(k) { const b = bond(k), g = FRIENDS[k].gives; b.thanked = true; this.later(2.4, () => { this.speak(k, BONDS[k].reward); if (g) { save.bank += g; this.popup(`+${rupees(g)}`); } else { save.energy = 100; save.health = 100; this.popup(P.fed); } store(); sfx.pay(); }); }
+  reward(k) { const b = bond(k), g = FRIENDS[k].gives; b.thanked = true; this.later(2.4, () => { this.speak(k, BONDS[k].reward); if (g) { save.bank += g; this.popup(`+${rupees(g)}`); } else { save.energy = save.water = save.health = 100; this.popup(P.fed); } store(); sfx.pay(); }); }
 
   // ---- scenes
   back() { const w = this.walker; return [w.x, w.z, w.h]; }
-  outing(k, kind) { const at = this.back(); return this.story.playScene(async s => { await this[kind](s, k); s.quick = false; await s.close(...at); }).then(() => { const n = bond(k).p; this.warm(k, 15); save.energy = Math.min(100, save.energy + 15); store(); if (n < NEED.love && bond(k).p >= NEED.love && !save.partner) this.popup(P.ready(NAMES[k])); }); }
+  outing(k, kind) { const at = this.back(); return this.story.playScene(async s => { await this[kind](s, k); s.quick = false; await s.close(...at); }).then(() => { const n = bond(k).p; this.warm(k, 15); save.energy = Math.min(100, save.energy + 15); save.water = Math.min(100, save.water + 20); store(); if (n < NEED.love && bond(k).p >= NEED.love && !save.partner) this.popup(P.ready(NAMES[k])); }); }
   async tea(s, k) {
     const X = WADIYA.x, Z = WADIYA.z, g = this.walker.glass, G = this.town.boards.guests; await s.open(`${k}_tea`, X - 3.2, Z - 6.9); s.unride(); s.dismissAll(); s.place('hero', X + 60, Z - 14.2, 0); s.place(k, X + 61, Z - 14.2, 0); this.walker.up.visible = false; const away = [G.now, this.town.boards.keeper].filter(Boolean); if (G.now) G.now.visible = false;
     const p = person({ ...seatedLook(this.looks[k]), hold: true }), f = liveFace(p, gloss); p.position.set(X - 2.3, .54, Z - 6.9); p.rotation.y = -E; this.scene.add(p); const was = [g.position.clone(), g.rotation.y]; g.position.set(X - 4.1, .54, Z - 6.9); g.rotation.y = E; g.visible = true; this.seats = [{ p, k, face: f, off: 3 }, { p: g, off: 0 }]; s.alone = true;

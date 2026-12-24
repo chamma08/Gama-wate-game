@@ -61,7 +61,9 @@ export class Folk {
       const dx = c.x - body.x, dz = c.z - body.z, d = hyp(dx, dz); c.talk -= dt; c.t += dt;
       if (c.state === 'away' || d > 95 || i >= few && d > 60) { c.p.visible = false; c.state = 'away'; c.x = c.z = 999; if (c.pal) { c.pal.pal = null; c.pal.state = 'walk'; c.pal = null; } if (i >= few || c.with) { if (c.with && c.with.state === 'walk' && i < few) { const w = c.with; Object.assign(c, { x: w.x + Math.cos(w.h) * .8, z: w.z - Math.sin(w.h) * .8, state: 'with', h: w.h, face: w.h, y: null }); } return; } if (this.rnd() < .5 || this.first) { const s = i % 5 === 2 && STOPS.filter(s => { const D = hyp(s.x - body.x, s.z - body.z); return D < 84 && D > (this.first ? 6 : 50); })[0]; if (s) { const w = L.filter(o => o.state === 'wait').length; Object.assign(c, { x: s.x + s.dx * (w * .9 - 1.4), z: s.z + s.dz * (w * .9 - 1.4), h: s.h, face: s.h, state: 'wait', t: 0, y: null, e: null }); } else if (!this.spawn(c, body)) return; } else return; }
       c.p.visible = true; let vx = 0, vz = 0, want = c.face, kind = 'idle', twist = 0; const near = d < 45, held = c.says > t - 1 || c.said > t + 3 && !fast, calm = c.hop <= 0;
-      if (d < 3.6 && fast) { if (say && c.hop <= 0 && !(c.said > t)) { c.said = t + 6; say(c, 'jump'); } c.hop = .5; vx = dx / d * 8; vz = dz / d * 8; if (c.pal) this.partOf(c); }
+      if (fast && d < 14) this.danger(c, body, dx, dz, d, t, say);
+      if (c.hop > 0) { vx = c.dodge.x * c.dodge.v; vz = c.dodge.z * c.dodge.v; want = Math.atan2(-dx, -dz); }
+      else if (c.wary > t) { want = Math.atan2(-dx, -dz); if (c.pal) this.partOf(c); }
       else if (held) { want = Math.atan2(-dx, -dz); if (c.pal) this.partOf(c); }
       else if (c.talk > 0) want = Math.atan2(-dx, -dz);
       else if (d < 2.1 && body.speed < 1.2 && c.state !== 'board') { want = Math.atan2(-dx, -dz); }
@@ -74,18 +76,30 @@ export class Folk {
       else if (c.state === 'board') { const v = c.bus, X = v.x + v.fz * 1.5 + v.fx * 2.3, Z = v.z - v.fx * 1.5 + v.fz * 2.3, D = hyp(X - c.x, Z - c.z); if (!(v.dwell > 0)) c.state = 'wait'; else { v.dwell = Math.max(v.dwell, .9); vx = (X - c.x) / D * 1.9; vz = (Z - c.z) / D * 1.9; if (D < .5) { c.state = 'away'; c.p.visible = false; return; } } }
       // Step round whoever stands in the way, and off walls and vehicles.
       if ((vx || vz) && calm) for (const o of L) if (o !== c && o !== c.with && o.with !== c && o !== c.pal && o.state !== 'away') { const X = o.x - c.x, Z = o.z - c.z, D = hyp(X, Z); if (D < 1.3 && D > .01 && X * vx + Z * vz > 0) { const s = 1.3 - D, l = hyp(vx, vz); vx += -vz / l * s * 1.1; vz += vx / l * s * 1.1; } }
-      const k = 1 - Math.exp(-(c.hop > 0 ? 20 : 6) * dt); c.vx += (vx - c.vx) * k; c.vz += (vz - c.vz) * k; if (hyp(c.vx, c.vz) > .04) { c.x += c.vx * dt; c.z += c.vz * dt; if (d < 60 && c.state !== 'board') this.push(c, dt); }
+      const k = 1 - Math.exp(-(c.hop > 0 ? 13 : 6) * dt); c.vx += (vx - c.vx) * k; c.vz += (vz - c.vz) * k; if (hyp(c.vx, c.vz) > .04) { c.x += c.vx * dt; c.z += c.vz * dt; if (d < 60 && c.state !== 'board') this.push(c, dt); }
       if (keep && hyp(c.x - keep.x, c.z - keep.z) < keep.r) { c.state = 'away'; c.x = c.z = 999; c.p.visible = false; return; }
       const v = c.speed = hyp(c.vx, c.vz), floor = town.height(c.x, c.z); c.y = c.y == null ? floor : c.y + (floor - c.y) * Math.min(1, dt * 12); c.hop = Math.max(0, c.hop - dt); if (floor < .1 && c.state !== 'wait' && town.surface(c.x, c.z) === 0) this.road.push(c);
-      if (v > .22) want = Math.atan2(c.vx, c.vz); const by = wrap(want - c.face); c.face += clamp(by * Math.min(1, dt * 6), -3.4 * dt, 3.4 * dt); c.h = c.face; c.p.position.set(c.x, c.y + Math.sin(c.hop / .5 * Math.PI) * .6, c.z); c.p.rotation.y = c.face; c.phase += v * 3.35 / c.p.scale.x * dt;
+      if (v > .22 && c.hop <= 0 && !(c.wary > t)) want = Math.atan2(c.vx, c.vz); const by = wrap(want - c.face); c.face += clamp(by * Math.min(1, dt * (c.hop > 0 ? 9 : 6)), c.hop > 0 ? -7 * dt : -3.4 * dt, c.hop > 0 ? 7 * dt : 3.4 * dt); c.h = c.face; c.p.position.set(c.x, c.y, c.z); c.p.rotation.y = c.face; c.phase += v * 3.35 / c.p.scale.x * dt;
       if (say && !fast && d < 4.2 && !(c.met > t) && !(this.greeted > t) && c.state !== 'chat') { c.met = t + 60; this.greeted = t + 7; c.talk = 2.2; say(c, 'greet'); }
       if (!near && !(Math.floor(t * 30 + c.off) % 2) && this.skip !== false && d > 60) return;
-      const mode = c.hop > 0 ? 'cheer' : v > .22 ? 'walk' : c.says > t ? 'talk' : c.talk > 0 ? 'wave' : kind; mode === 'walk' ? pose(c.p, 'walk', c.phase, clamp((v - 1.5) / 3, -.25, 1)) : pose(c.p, mode, t + c.off); if (twist) c.p.userData.torso.rotation.y += twist; else if (mode === 'walk') c.p.userData.torso.rotation.y += Math.sin(t * .3 + c.off * 3) * .09;
-      if (near) { if (mode !== c.kind) { c.kind = mode; c.mix = 0; } c.mix = Math.min(1, (c.mix ?? 1) + dt * 2.6); settle(c.p, c.mix < 1 || twist ? 1 - Math.exp(-(6 + 16 * c.mix) * dt) : 1); }
+      if (fast && c.hop <= 0 && d < 7 && !(c.wary > t)) { const a = wrap(Math.atan2(-dx, -dz) - c.face); if (Math.abs(a) < 2) twist = clamp(a, -.7, .7); } // a look at whoever comes running
+      const mode = v > .22 ? 'walk' : c.says > t ? 'talk' : c.talk > 0 ? 'wave' : kind; mode === 'walk' ? pose(c.p, 'walk', c.phase, clamp((v - 1.5) / 3, -.25, 1)) : pose(c.p, mode, t + c.off); if (twist) c.p.userData.torso.rotation.y += twist; else if (mode === 'walk') c.p.userData.torso.rotation.y += Math.sin(t * .3 + c.off * 3) * .09;
+      c.fright = Math.max(0, (c.fright ?? 0) - dt * (c.hop > 0 ? 0 : 1.5)); if (c.fright > 0) this.flinch(c.p, Math.min(1, c.fright), c.dodge.side);
+      if (near) { if (c.hop > 0) { c.kind = 'dodge'; c.mix = .35; } else if (mode !== c.kind) { c.kind = mode; c.mix = 0; } c.mix = Math.min(1, (c.mix ?? 1) + dt * 2.6); settle(c.p, c.mix < 1 || twist ? 1 - Math.exp(-(6 + 16 * c.mix) * dt) : 1); }
       shelter(c.p, wet > .2 + (i * 7 % 10) * .02 && i % 6 !== 4 && c.hop <= 0 && c.state !== 'board', i);
     });
     this.first = false;
   }
+  // Somebody comes running, or a vehicle comes close: is this person in the way, and which way is out of it?
+  danger(c, body, dx, dz, d, t, say) {
+    if (c.hop > 0 || c.state === 'board') return; const sp = hyp(body.vx, body.vz) || .01, fx = body.vx / sp, fz = body.vz / sp, foot = body.phase != null, ends = body.circles ?? [0], tip = foot ? 0 : Math.max(...ends) + body.r, r = body.r ?? .34, f = dx * fx + dz * fz - tip, l = dx * fz - dz * fx, back = foot ? 0 : -tip * 2;
+    const wide = foot ? .85 : r + .8, far = foot ? 1.0 + sp * .3 : 1.4 + sp * .62; if (f > far || f < back || Math.abs(l) > wide) return;
+    const s = Math.abs(l) > .05 ? Math.sign(l) : c.off > 20 ? 1 : -1, gap = wide + (foot ? .15 : .5) - Math.abs(l), v = foot ? 1.9 : 3.3, close = foot ? f < .75 && Math.abs(l) < .45 : f < sp * .4;
+    c.dodge = { x: fz * s - fx * (foot ? 0 : -.12), z: -fx * s - fz * (foot ? 0 : -.12), v, side: s }; c.hop = Math.max(.28, Math.min(.75, gap / v + .12)); c.fright = foot ? close ? .75 : .4 : 1; c.wary = t + c.hop + (foot ? close ? 1.1 : .35 : 1.5); if (c.pal) this.partOf(c);
+    if (say && !(c.said > t) && (!foot || close && this.rnd() < .6)) { c.said = t + 6; say(c, 'jump'); }
+  }
+  // Shoulders back and the hands up in front, as when something comes at you.
+  flinch(p, k, side) { const { arms, torso, hips } = p.userData, m = (o, x, z) => { o.rotation.x += (x - o.rotation.x) * k; o.rotation.z += (z - o.rotation.z) * k; }; torso.rotation.x -= .17 * k; hips.rotation.x -= .05 * k; torso.rotation.z += side * .06 * k; for (const i of [0, 1]) { const q = i ? 1 : -1, w = q === side ? 1 : .7; m(arms[i].a, -.75 * w, q * .3); m(arms[i].k, -1.55 * w, 0); } }
   off(p, q, o) { const x = p[0] - q[0], z = p[1] - q[1], l = x * x + z * z || 1, k = clamp(((o.x - q[0]) * x + (o.z - q[1]) * z) / l, 0, 1); return hyp(q[0] + x * k - o.x, q[1] + z * k - o.z); }
   // One step along the way. Returns the speed wanted, and where to look when standing at the kerb.
   walk(c, dt, t, L) {

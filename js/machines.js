@@ -66,12 +66,13 @@ function wheel(r, w, look) {
   g.add(thing(b)); return g;
 }
 // parts: { body, panes, labels, wheels: [[x, z, r, w, look, steers]], drive, seat, pose }
-function assemble({ body, panes, labels, wheels, drive, seat, pose, screen, driverLeft }) {
+// lamps: where the brake lamp, the indicator beside it and the front indicator are, on one side.
+function assemble({ body, panes, labels, wheels, drive, seat, pose, screen, lamps }) {
   const group = new THREE.Group(), lean = new THREE.Group(), front = [], rolling = []; lean.add(thing(body)); group.add(lean);
   for (const [x, z, r, w, look, steers] of wheels) { const hold = new THREE.Group(), k = wheel(r, w, look); hold.position.set(x, r, z); hold.add(k); (typeof look === 'number' ? lean : group).add(hold); rolling.push({ k, r, key: JSON.stringify([r, w, look]) }); if (steers) front.push(hold); }
   if (panes) lean.add(panes.mesh({ material: tinted, cast: false })); if (screen) lean.add(screen); if (labels) lean.add(labels.mesh());
   const at = p => { const g = new THREE.Group(); if (p) g.position.set(...p); lean.add(g); return g; };
-  return { group, lean, front, rolling, driver: at(drive), seat: at(seat), pose, hidden: !drive };
+  return { lamps, group, lean, front, rolling, driver: at(drive), seat: at(seat), pose, hidden: !drive };
 }
 // Lamps: a chrome bowl, a bright middle and a clear cover over both.
 function lamp(b, x, y, z, r, { tilt = 0, turn = 0, flatten = .45, ring = STEEL, core = '#fff1c9' } = {}) { b.ball(x, y, z, r * 1.12, r * 1.12, r * flatten, ring, { ...chrome, rx: tilt, ry: turn }).ball(x + Math.sin(turn) * r * flatten * .5, y, z + r * flatten * .5, r * .9, r * .9, r * flatten * .8, core, { ...light, rx: tilt, ry: turn }); }
@@ -128,7 +129,7 @@ export function tuk(c = '#c4201a', trim = '#f2b61b', state = '', STEEL = state =
   }
   const hub = old ? { nuts: 4, rim: '#7b6552', paint: true, cap: '#5a4738' } : neat ? { nuts: 4, cap: '#e8b93c' } : { nuts: 4 };
   L.front('plateF', no, 0, .51, 1.347, .27, .075, -.72).back('plateB', no, 0, .47, -1.475, .3, .13).back('tukBack', pickOf(id, [0, 1, 2, 3], 2), 0, 1.02, -1.448, .92, .13, .14); if (no % 3 || neat) L.front('tukTop', pickOf(id, [0, 1, 2, 3]), 0, 1.575, .735, 1.04, .1, -.266); for (const s of [-1, 1]) L.side('tukSide', no % 3, s, s * (W + .016), .81, -.86, .36, .18);
-  return assemble({ body: b, labels: L, wheels: [[0, 1.1, .27, .12, hub, 1], [-.56, -.92, .27, .13, hub], [.56, -.92, .27, .13, hub]], drive: [0, .73, .1], seat: [0, .77, -.74], pose: 'tuk', screen: pane });
+  return assemble({ body: b, labels: L, wheels: [[0, 1.1, .27, .12, hub, 1], [-.56, -.92, .27, .13, hub], [.56, -.92, .27, .13, hub]], drive: [0, .73, .1], seat: [0, .77, -.74], lamps: [[.5, .7, -1.445], [.5, .62, -1.45], [.46, .885, .955]], pose: 'tuk', screen: pane });
 }
 
 // What every closed car has inside, seen through the glass. y: the height of the window sill.
@@ -165,7 +166,7 @@ export function car(c = '#cfccc2', style = 'saloon', extra) {
   b.round(0, ty + .1, T - .012, .3, .03, .025, .01, STEEL, chrome).rod([.4, .24, T + .2], [.4, .23, T - .07], .02, '#6c7074', chrome).rod([-.28, belt(c1) + .03, c1 - .02], [.1, belt(c1) + .2, c1 - .3], .006, '#111', flat).rod([.18, belt(c1) + .03, c1 - .02], [.52, belt(c1) + .19, c1 - .31], .006, '#111', flat);
   L.front('plateF', no, 0, .345, F + .062, .44, .1).back('plateB', no, 0, van ? .62 : ty + .005, T - .014, .36, .15); if (extra === 'school') { for (const s of [-1, 1]) L.side('school', 0, s, s * .855, .74, -.3, 1.5, .2); L.back('school', 0, 0, .95, T - .016, 1.0, .13); }
   if (van) { for (const s of [-1, 1]) b.rod([s * .58, 2.0, -1.8], [s * .58, 2.0, .6], .013, '#2a2a2d', dark); for (const z of [-1.6, -.6, .4]) b.rod([-.6, 2.0, z], [.6, 2.0, z], .011, '#2a2a2d', dark); }
-  return assemble({ body: b, panes: pane, labels: L, wheels: [zf, zr].flatMap((z, i) => [-1, 1].map(s => [s * (wide(z) - wt * .5 + .004), z, R, wt, { nuts: 5, rim: van || no % 2 ? '#d3d6d8' : '#aeb3b7' }, i ? 0 : 1])), drive: S.drive, seat: [-S.drive[0], S.drive[1], S.drive[2]], pose: 'car' });
+  return assemble({ body: b, panes: pane, labels: L, wheels: [zf, zr].flatMap((z, i) => [-1, 1].map(s => [s * (wide(z) - wt * .5 + .004), z, R, wt, { nuts: 5, rim: van || no % 2 ? '#d3d6d8' : '#aeb3b7' }, i ? 0 : 1])), drive: S.drive, seat: [-S.drive[0], S.drive[1], S.drive[2]], lamps: [[rw - .07, ty, T + .012], [rw - .055, ty + (van ? .2 : .1), T + .008], [fw + .012, fy, F - .13]], pose: 'car' });
 }
 export const van = (c = '#e8e6df', extra) => car(c, 'van', extra);
 
@@ -194,7 +195,7 @@ export function bus(c = '#b3271f', stripe = '#f2b61b', art = -1) {
   for (const s of [-1, 1]) for (let i = 0; i < 4; i++) b.ball(s * (.95 - i * .0), 2.3 + i * .0, H - .13, .03, .02, .02, i % 2 ? '#e8862a' : '#e8862a', light); if (art >= 0) for (let i = -5; i <= 5; i++) b.ball(i * .19, 2.56, H - .165, .022, .016, .02, ['#ff5a3c', '#ffd257', '#7fe3ff'][(i + 6) % 3], light);
   b.rod([-.95, 2.8, -2.8], [-.95, 2.8, 1.6], .016, '#8a8d8f', dark).rod([.95, 2.8, -2.8], [.95, 2.8, 1.6], .016, '#8a8d8f', dark); for (const z of [-2.6, -1.2, .2, 1.5]) b.rod([-.95, 2.8, z], [.95, 2.8, z], .013, '#8a8d8f', dark); if (no % 2) b.round(.1, 2.8, -1.9, 1.3, .36, 1.1, .1, '#51603c', dark).round(-.3, 2.8, -.6, .7, .26, .6, .08, '#7a5a34', dark); for (let i = 0; i < 6; i++) b.rod([-.95, 1.0 + i * .28, -H - .02], [-.72, 1.0 + i * .28, -H - .02], .011, STEEL, chrome); for (const x of [-.95, -.72]) b.rod([x, .95, -H - .02], [x, 2.6, -H + .06], .012, STEEL, chrome);
   L.front('board', no % 6, 0, 2.36, H - .084, 1.62, .21, -.12).front('plateF', no, 0, .41, H + .048, .46, .1).back('plateB', no, 0, .72, -H - .008, .42, .18); if (art >= 0) { for (const s of [-1, 1]) L.side('busArt', art, s, s * (W + .0165), .9, -.05, 4.0, .78); L.back('busArt', art, 0, 1.2, -H - .006, 1.9, .5).front('busName', art, 0, 1.08, H + .01, 1.5, .22); } else { for (const s of [-1, 1]) L.side('depot', 0, s, s * (W + .0165), 1.0, -.05, 2.7, .3); L.back('depot', 0, 0, 1.22, -H - .006, 1.7, .19); }
-  const w = { nuts: 10, rim: '#b9bdbf', cap: '#7b8084' }; return assemble({ body: b, panes: pane, labels: L, wheels: [[-1.02, 2.62, .46, .27, w, 1], [1.02, 2.62, .46, .27, w, 1], [-1.0, -2.48, .46, .36, w], [1.0, -2.48, .46, .36, w]], drive: [-.62, 1.2, 3.05], seat: [.62, 1.2, 2.45], pose: 'car' });
+  const w = { nuts: 10, rim: '#b9bdbf', cap: '#7b8084' }; return assemble({ body: b, panes: pane, labels: L, wheels: [[-1.02, 2.62, .46, .27, w, 1], [1.02, 2.62, .46, .27, w, 1], [-1.0, -2.48, .46, .36, w], [1.0, -2.48, .46, .36, w]], drive: [-.62, 1.2, 3.05], seat: [.62, 1.2, 2.45], lamps: [[.97, .87, -H - .012], [.97, .71, -H - .012], [1.06, .74, H - .07]], pose: 'car' });
 }
 
 // The painted lorry: a round-shouldered cab, and a wooden body with panels as bright as a temple wall.
@@ -213,7 +214,7 @@ export function lorry(c = '#d9822b', art = 0, load = 0) {
   // What it carries
   const r = i => { const k = Math.sin(i * 91.7 + load * 7) * 43758.5; return k - Math.floor(k); }; if (load === 0) for (let i = 0; i < 46; i++) b.ball(-.85 + r(i) * 1.7, Y + .55 + r(i + 50) * .28 - Math.abs(r(i) - .5) * .1, L0 + .25 + r(i + 99) * (L1 - L0 - .5), .12, .13, .12, ['#c9802f', '#8f9a3c', '#b56a24'][i % 3], dark); else if (load === 1) for (let i = 0; i < 24; i++) b.round(-.72 + (i % 3) * .72, Y + .3 + Math.floor(i / 12) * .27, L0 + .42 + (Math.floor(i / 3) % 4) * .9, .68, .28, .84, .11, i % 4 ? '#d9cdb0' : '#c9b88e', { ...dark, ry: (r(i) - .5) * .12 }); else { b.round(0, Y + .2, m, HW * 2 - .14, .9, L1 - L0 - .14, .2, '#4b6043', dark); for (let i = 0; i < 4; i++) b.rod([-HW, Y + .7, L0 + .5 + i * .9], [HW, Y + .7, L0 + .5 + i * .9], .01, '#d9cdb0', flat); }
   b.box(0, .5, L0 - .02, 1.9, .09, .06, '#c9b01f', dark); for (const s of [-1, 1]) b.round(s * .84, .62, L0 - .04, .2, .1, .04, .015, '#a3170f', light); for (const s of [-1, 1]) L.side('lorryArt', art, s, s * (HW + .052), Y + hi / 2, m, L1 - L0 - .16, hi - .12); L.back('lorryBack', art, 0, Y + hi / 2, L0 - .03, HW * 2 - .1, hi - .1).front('lorryTop', art, 0, 2.63, 1.228, 1.84, .34).front('plateF', no, 0, .42, F + .035, .46, .105).back('plateB', no, 0, .53, L0 - .055, .38, .16).front('tukTop', no % 4, 0, 1.19, F + .006, 1.1, .14);
-  const w = { nuts: 8, rim: '#c4502a', paint: true, cap: '#d2d6d9' }; return assemble({ body: b, panes: pane, labels: L, wheels: [[-.88, 1.95, .42, .24, w, 1], [.88, 1.95, .42, .24, w, 1], [-.84, -1.7, .42, .36, w], [.84, -1.7, .42, .36, w]], drive: [-.5, 1.12, 1.62], seat: [.5, 1.12, 1.62], pose: 'car' });
+  const w = { nuts: 8, rim: '#c4502a', paint: true, cap: '#d2d6d9' }; return assemble({ body: b, panes: pane, labels: L, wheels: [[-.88, 1.95, .42, .24, w, 1], [.88, 1.95, .42, .24, w, 1], [-.84, -1.7, .42, .36, w], [.84, -1.7, .42, .36, w]], drive: [-.5, 1.12, 1.62], seat: [.5, 1.12, 1.62], lamps: [[.79, .67, L0 - .065], [.89, .67, L0 - .066], [.92, 1.02, F - .03]], pose: 'car' });
 }
 const stripeOf = i => ['#e9b61e', '#e6e0d0', '#c1321f'][i % 3];
 
@@ -228,7 +229,7 @@ export function motorbike(c = '#1f4f9e') {
   b.profile(s => { s.absarc(-.66, .31, .365, .8, 2.75, false); s.absarc(-.66, .31, .352, 2.75, .8, true); }, .14, '#1c1c1f', { bevel: .006, ...dark }).profile(s => { s.absarc(.72, .31, .355, .4, 2.5, false); s.absarc(.72, .31, .342, 2.5, .4, true); }, .12, c, { bevel: .006 });
   b.low = true; for (const s of [-1, 1]) { rod([s * .085, .31, .72], [s * .075, .62, .58], .024, STEEL, chrome); rod([s * .075, .62, .58], [s * .07, .93, .44], .03, '#2a2a2d'); rod([s * .11, .33, -.66], [s * .11, .64, -.5], .016, '#8b8f92', chrome); for (let i = 0; i < 7; i++) b.ring(s * .11, .36 + i * .035, -.645 + i * .0195, .027, .006, '#c1321f', { ...flat, rz: Math.PI / 2, rx: -.45 }); rod([s * .05, .97, .4], [s * .24, 1.03, .32], .011, STEEL, chrome); rod([s * .24, 1.03, .32], [s * .36, 1.02, .24], .012, STEEL, chrome); rod([s * .27, 1.028, .3], [s * .37, 1.02, .235], .019, BLACK); rod([s * .26, 1.02, .345], [s * .36, 1.01, .29], .005, STEEL, chrome); rod([s * .2, 1.02, .34], [s * .29, 1.2, .35], .006); b.ball(s * .3, 1.22, .35, .058, .042, .014, '#222', dark).ball(s * .3, 1.22, .339, .05, .035, .008, '#a9b4bb', chrome).ball(s * .17, .84, .53, .03, .03, .035, '#e8862a', light).ball(s * .13, .66, -.98, .028, .028, .03, '#e8862a', light); rod([s * .1, .29, .02], [s * .22, .29, .02], .016, BLACK); rod([s * .1, .36, -.42], [s * .18, .36, -.44], .013, BLACK); rod([s * .1, .56, .36], [s * .2, .5, .4], .012, STEEL, chrome); rod([s * .2, .5, .4], [s * .17, .3, .3], .012, STEEL, chrome); }
   rod([.12, .5, .22], [.16, .27, .2], .02, STEEL, chrome); rod([.16, .27, .2], [.17, .27, -.3], .022, STEEL, chrome); rod([.17, .27, -.28], [.18, .33, -.82], .036, STEEL, chrome); lamp(b, 0, .86, .555, .088, { flatten: .75 }); b.round(0, .95, .47, .2, .06, .06, .02, '#222', dark).ball(0, .7, -.985, .06, .04, .03, '#a3170f', light); rod([-.1, .28, -.08], [-.2, .05, -.16], .01); for (const s of [-1, 1]) { rod([s * .13, .77, -.62], [s * .11, .83, -.98], .01, STEEL, chrome); } rod([-.11, .83, -.98], [.11, .83, -.98], .01, STEEL, chrome);
-  L.back('plateB', no, 0, .56, -1.04, .2, .14); return assemble({ body: b, labels: L, wheels: [[0, .72, .31, .085, 18, 1], [0, -.66, .31, .1, 18]], drive: [0, .76, -.16], seat: [0, .78, -.56], pose: 'bike' });
+  L.back('plateB', no, 0, .56, -1.04, .2, .14); return assemble({ body: b, labels: L, wheels: [[0, .72, .31, .085, 18, 1], [0, -.66, .31, .1, 18]], drive: [0, .76, -.16], seat: [0, .78, -.56], lamps: [[0, .7, -1.01], [.13, .66, -1.005], [.17, .84, .56]], pose: 'bike' });
 }
 export function bicycle(c = '#14532d') {
   const b = P(), r = .015, seat = [0, .78, -.2], head = [0, .84, .36], neck = [0, .68, .4], crank = [0, .3, -.04], hub = [0, .34, -.5], steel = [STEEL, chrome];

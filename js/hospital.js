@@ -86,7 +86,7 @@ export class Hospital {
       try {
         const lines = [WARD.sit, WARD.breathe, ill ? bad ? WARD.big : WARD.small : WARD.fine, WARD.pills]; ready(lines.map(l => l[0]), 'm'); ready([WARD.sting[0], WARD.loose[0], WARD.done[0]], 'f'); ready([WARD.hurt[0], WARD.thanks[0], WARD.check[0]], save.look?.f ? 'f' : 'm');
         await s.fade(true); s.toFilm(); s.quick = false; s.dismissAll(); this.begin(s, 96.6); await this.consult(s, ill, bad); if (ill) { await s.fade(true); this.spot = 78.6; s.focus = { x: 79, z: -90.5 }; if (bad) await this.rest(s); else await this.dress(s); await s.fade(true); await this.goodbye(s); }
-        save.health = 100; if (ill) save.energy = Math.max(save.energy, bad ? 80 : save.energy); store(); s.clearSay(); await s.fade(true); s.quick = false; this.end(s); ill ? s.toPlay(81.6, -89.6, Math.PI / 2) : s.toPlay(94.6, -89.7, -Math.PI / 2); await s.fade(false);
+        save.health = 100; if (ill) save.energy = Math.max(save.energy, bad ? 80 : save.energy); if (ill) save.water = Math.max(save.water, 80); store(); s.clearSay(); await s.fade(true); s.quick = false; this.end(s); ill ? s.toPlay(81.6, -89.6, Math.PI / 2) : s.toPlay(94.6, -89.7, -Math.PI / 2); await s.fade(false);
       } finally { if (this.busy) this.end(s); }
     }).then(() => { if (ill) { this.popup(C.better(Math.round(100 - had))); sfx.pay(); } else this.popup(C.fine); });
   }

@@ -1,6 +1,6 @@
 // The player's own life: health, a house, vehicles, businesses and the page that shows them all.
 import { save, store } from './save.js';
-import { T, LIFE, LOOK, FARM, FISHING, PALS, SAID, XMAS as X, rupees } from './text.js';
+import { T, LIFE, LOOK, FARM, FISHING, PALS, SAID, XMAS as X, NEEDS, rupees } from './text.js';
 import { SAY, NAMES } from './script.js';
 import { WORKS, DOOR, CARPORT, PLOT, growth, priceOf, onPlot } from './estate.js';
 import { onLang } from './lang.js';
@@ -31,7 +31,7 @@ export class Life {
   heal(n) { save.health = Math.min(100, save.health + n); }
   tick(dt) {
     this.sore -= dt; this.calm -= dt; this.told -= dt; if (this.owed && !this.story.busy) { this.popup(LIFE.income(rupees(this.owed))); sfx.pay(); this.owed = 0; }
-    if (save.energy > 30 && this.calm < 0 && save.health < 100) this.heal(dt * .55); if (save.energy <= 0) { if (save.health > 12) save.health -= dt * .35; if (this.told < 0) { this.told = 45; this.popup(LIFE.hungry); } }
+    if (save.energy > 30 && save.water > 25 && this.calm < 0 && save.health < 100) this.heal(dt * .55); if ((save.energy <= 0 || save.water <= 0) && save.health > 12) save.health -= dt * .35;
   }
   bill() { return Math.min(Math.round(save.bank * .1 / 10) * 10, 1000); }
 
@@ -57,13 +57,13 @@ export class Life {
   }
   addExtra(k) { if (save.extra.includes(k) || save.house < 5 || !this.pay(EXTRA[k])) return; save.extra.push(k); save.respect += 1; store(); this.estate.show(save.house, save.extra); this.draw(); }
   tired() { const h = this.hour(); return h > 18 || h < 5.5 || save.energy < 40; }
-  sleep() { if (save.house < 5 || !this.tired()) return this.popup(LIFE.noSleep); this.closePanel(); this.story.playScene(async s => { await s.fade(true); await s.pause(1.2); this.setHour(6.5, true); save.health = 100; save.energy = 100; store(); await s.fade(false); }).then(() => this.popup(LIFE.awake)); }
+  sleep() { if (save.house < 5 || !this.tired()) return this.popup(LIFE.noSleep); this.closePanel(); this.story.playScene(async s => { await s.fade(true); await s.pause(1.2); this.setHour(6.5, true); save.health = 100; save.energy = Math.max(55, save.energy - 12); save.water = Math.max(55, save.water - 15); store(); await s.fade(false); }).then(() => this.popup(LIFE.awake)); }
 
   // ---- businesses
   income() { return sum(WORKS.map(w => save.works[w.id] ? w.pay * growth[save.works[w.id] - 1] : 0)) + (save.extra.includes('solar') ? 150 : 0); }
   grow(w) { const n = save.works[w.id] ?? 0; if (n > 2 || save.story < (w.after ?? 0) || !this.pay(priceOf(w, n))) return; save.works[w.id] = n + 1; if (!n) save.respect += 2; store(); this.draw(); }
   // Six in the morning, or the first moment after a night that was skipped.
-  morning() { save.day++; save.rent = []; const n = Math.round(this.income()); if (n) { save.bank += n; this.owed = (this.owed ?? 0) + n; } if (save.wed && save.house === 5) { save.energy = 100; save.health = Math.min(100, save.health + 30); setTimeout(() => this.popup(PALS.breakfast(NAMES[save.partner])), 5200); } store(); }
+  morning() { save.day++; save.rent = []; const n = Math.round(this.income()); if (n) { save.bank += n; this.owed = (this.owed ?? 0) + n; } if (save.wed && save.house === 5) { save.energy = save.water = 100; save.health = Math.min(100, save.health + 30); setTimeout(() => this.popup(PALS.breakfast(NAMES[save.partner])), 5200); } store(); }
 
   use(s) {
     this.at = s; this.show(s.kind === 'work' ? 'work' : 'home');
@@ -102,6 +102,6 @@ export class Life {
   worth() { return save.bank + sum(HOUSE.slice(0, save.house)) + sum(save.extra.map(k => EXTRA[k] ?? 0)) + sum(save.own.map(i => PRICE(this.fleet[i]))) + sum(WORKS.map(w => sum([0, 1, 2].slice(0, save.works[w.id] ?? 0).map(l => priceOf(w, l))))); }
   tab_me() {
     const r = STEPS.filter(n => save.respect >= n).length - 1, next = STEPS[r + 1], S = LIFE.stats, k = next ? (save.respect - STEPS[r]) / (next - STEPS[r]) : 1, bar = make('div', 'track', make('i')); bar.firstChild.style.transform = `scaleX(${k})`; const b = make('button', 'plain', LIFE.rename(save.name || NAMES.hero)); b.onclick = () => this.rename(); const c = make('button', 'plain', SAY.again); c.disabled = this.story.busy; c.onclick = this.again; const d = make('button', 'plain', LOOK.open); d.onclick = this.dress;
-    return [make('h3', '', `${save.name || NAMES.hero}, ${LIFE.ranks[r]}`), make('p', '', LIFE.respect(save.respect) + (next ? '. ' + LIFE.nextRank(next - save.respect, LIFE.ranks[r + 1]) : '')), bar, make('dl', 'stats', ...[[LIFE.health, `${Math.round(save.health)}%`], [T.energy, `${Math.round(save.energy)}%`], [S.worth, rupees(this.worth())], [S.jobs, save.runs], [S.rides, save.shifts], [S.cricket, save.cricket], [S.volley, save.volley], [S.carrom, save.carrom], [S.omi, save.omi]].map(([a, v]) => make('div', '', make('dt', '', a), make('dd', '', String(v))))), make('div', 'row', d, b, c)];
+    return [make('h3', '', `${save.name || NAMES.hero}, ${LIFE.ranks[r]}`), make('p', '', LIFE.respect(save.respect) + (next ? '. ' + LIFE.nextRank(next - save.respect, LIFE.ranks[r + 1]) : '')), bar, make('dl', 'stats', ...[[LIFE.health, `${Math.round(save.health)}%`], [NEEDS.food, `${Math.round(save.energy)}%`], [NEEDS.water, `${Math.round(save.water)}%`], [S.worth, rupees(this.worth())], [S.jobs, save.runs], [S.rides, save.shifts], [S.cricket, save.cricket], [S.volley, save.volley], [S.carrom, save.carrom], [S.omi, save.omi]].map(([a, v]) => make('div', '', make('dt', '', a), make('dd', '', String(v))))), make('div', 'row', d, b, c)];
   }
 }

@@ -8,7 +8,7 @@ import { drawBody, drawArm, drawHand, drawLeg, WRIST, HOLD } from './people.js';
 const thing = b => b.mesh({ material: gloss }), B = () => new Builder(M.plain), P = () => new Builder(M.paint);
 const BLACK = '#17171a', SKIN = ['#8b5a3c', '#a56e49', '#74492f'], dark = { m: M.matte }, chrome = { m: M.chrome }, glass = { m: M.glass }, light = { m: M.light };
 // One mesh for the body, plus its windows, with places kept for the people inside.
-export function flattened(v) { const m = bake(v.group); v.lean.traverse(o => { if (o.isMesh && o.material !== gloss) { const w = o.clone(); w.castShadow = false; w.renderOrder = 1; m.add(w); } }); m.userData = { driver: v.driver.position.clone(), seat: v.seat.position.clone(), pose: v.pose }; return m; }
+export function flattened(v) { const m = bake(v.group); v.lean.traverse(o => { if (o.isMesh && o.material !== gloss) { const w = o.clone(); w.castShadow = false; w.renderOrder = 1; m.add(w); } }); m.userData = { lamps: v.lamps, driver: v.driver.position.clone(), seat: v.seat.position.clone(), pose: v.pose }; return m; }
 
 // The same with its wheels taken off, so the traffic can turn them. Wheels of one size share a shape.
 const tyres = new Map();
