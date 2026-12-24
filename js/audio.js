@@ -20,7 +20,7 @@ export function startAudio() {
   held = false; if (ctx) { wake(); return; }
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return;
-  ctx = new AC(); out = ctx.createGain(); out.gain.value = muted ? 0 : LEVEL; session(); ctx.resume().catch(() => {});
+  ctx = new AC(); out = ctx.createGain(); out.gain.value = muted ? 0 : LEVEL; session(); ctx.resume().catch(() => {}); ctx.addEventListener?.('error', () => setTimeout(wake, 800)); // headphones pulled out, or a device that drops away
   if (phone) { const even = ctx.createDynamicsCompressor(); even.threshold.value = -20; even.knee.value = 12; even.ratio.value = 4; even.attack.value = .004; even.release.value = .2; out.connect(even); even.connect(ctx.destination); } else out.connect(ctx.destination);
   const osc = ctx.createOscillator(), sub = ctx.createOscillator(), low = ctx.createBiquadFilter(), gain = ctx.createGain(), putt = ctx.createOscillator(), depth = ctx.createGain();
   osc.type = 'sawtooth'; sub.type = 'square'; putt.type = 'square'; low.type = 'lowpass'; low.frequency.value = 420; gain.gain.value = 0; depth.gain.value = 0;
