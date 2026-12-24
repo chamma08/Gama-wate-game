@@ -21,8 +21,12 @@ createServer(async (req, res) => {
     const rel = normalize(path === '/' ? 'index.html' : path.slice(1));
     if (rel.startsWith('..') || rel.includes(`${sep}..`) || !allowed.test(rel)) throw new Error('not found');
     const body = await readFile(join(root, rel));
-    res.writeHead(200, { 'content-type': types[extname(rel)] || 'application/octet-stream', 'cache-control': 'no-store' });
-    res.end(body);
+    const head = { 'content-type': types[extname(rel)] || 'application/octet-stream', 'cache-control': 'no-store', 'accept-ranges': 'bytes' };
+    const part = /^bytes=(\d+)-(\d+)$/.exec(req.headers.range ?? '');
+    if (part && +part[1] <= +part[2] && +part[2] < body.length) {
+      res.writeHead(206, { ...head, 'content-range': `bytes ${part[1]}-${part[2]}/${body.length}` });
+      res.end(body.subarray(+part[1], +part[2] + 1));
+    } else res.writeHead(200, head).end(body);
   } catch {
     res.writeHead(404).end('Not found');
   }

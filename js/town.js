@@ -321,7 +321,7 @@ export function buildTown(scene) {
   for (let k = 0; k < 330; k++) { const x = R(-330, 330), z = R(-250, 114), far = Math.abs(x) > 250 || z < -136; if (Math.abs(x) < 118 && z > -136 || !offRoad(x, z, 6.5) || Math.hypot(x - LAKE.x, z - LAKE.z) < 39 || !far && (Math.abs(x + 176) < 48 && z > -58 && z < 5 || Math.abs(x - 176) < 44 && z > -78 && z < -40) || boxes.some(b => x > b.x0 - 3 && x < b.x1 + 3 && z > b.z0 - 3 && z < b.z1 + 3)) continue; const o = { x, z, s: R(.9, 1.7), r: R(0, 6) }; const kind = rnd() < .4 ? palms : trees; if (Math.abs(z + 129) < 5.5) continue; kind.push(o); if (!far) post(x, z, .45); }
 
   for (const q of [-1, 1]) post(COURT.x, COURT.z + q * (COURT.wide + .55), .14);
-  spots.push({ kind: 'cricket', x: PITCH.x - 7, z: PITCH.z + 9.5, r: 2.2 }, { kind: 'volley', x: COURT.x - 8.6, z: COURT.z - 6.8, r: 2.1 });
+  spots.push({ kind: 'cricket', x: PITCH.x - 7, z: PITCH.z + 9.5, r: 2.2 }, { kind: 'volley', x: COURT.x - 8.6, z: COURT.z - 6.8, r: 2.1 }, { kind: 'race', x: 51.2, z: 116.9, r: 2.2 });
   const players = []; // the card players between games
   // The wadiya: a thatched hut on the beach with a tea counter, a carrom board and a card table
   { const { x, z } = WADIYA, b = new Builder(), fl = .12;

@@ -159,7 +159,7 @@ export class Traffic {
   // bodies: everything the player owns or is, so traffic stops for it and drives around parked vehicles.
   // Pools of headlight on the road in front of every vehicle.
   shine() {
-    const n = shared.night.value, B = this.beams, o = this.spot; B.visible = n > .1 && !this.whole; if (!B.visible) return; B.material.opacity = n * .34;
+    const n = shared.night.value, B = this.beams, o = this.spot; B.visible = n > .1 && !this.whole; B.material.opacity = n * .34; if (!B.visible) return;
     this.cars.forEach((v, i) => { const h = v.mesh.rotation.y, f = v.circles.at(0) + .3; o.position.set(v.x + Math.sin(h) * f, .05, v.z + Math.cos(h) * f); o.rotation.y = h; o.scale.setScalar(v.kind === 'tuk' ? .8 : 1); o.updateMatrix(); B.setMatrixAt(i, o.matrix); }); B.instanceMatrix.needsUpdate = true;
   }
   update(dt, player, sound, bodies = [player]) {

@@ -1,11 +1,27 @@
 // Effects are synthesised. Only speech comes from recordings, fetched as they are needed.
-let ctx, out, engine, surf, fall, rails, muted = false;
+let ctx, out, engine, surf, fall, rails, muted = false, held = false, quiet = null;
+// A phone's small speaker loses low notes and plays everything softly, so phones get a louder, evened-out mix.
+const phone = matchMedia('(pointer: coarse)').matches, LEVEL = phone ? .95 : .5;
+
+// An iPhone with its side switch on silent mutes a page's effects unless the page says it plays media, as a video does.
+function session() {
+  if (navigator.audioSession) { try { navigator.audioSession.type = muted ? 'ambient' : 'playback'; } catch { /* the phone decides */ } return; }
+  if (!/iP(hone|ad|od)/.test(navigator.userAgent) && !(/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1)) return;
+  // Before iOS 17 a silent recording, playing in a loop, does the same.
+  if (!quiet) { const n = 4000, d = new DataView(new ArrayBuffer(44 + n)), w = (at, s) => [...s].forEach((c, i) => d.setUint8(at + i, c.charCodeAt(0))); w(0, 'RIFF'); d.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true); d.setUint32(24, 8000, true); d.setUint32(28, 8000, true); d.setUint16(32, 1, true); d.setUint16(34, 8, true); w(36, 'data'); d.setUint32(40, n, true); for (let i = 0; i < n; i++) d.setUint8(44 + i, 128); quiet = new Audio(URL.createObjectURL(new Blob([d.buffer], { type: 'audio/wav' }))); quiet.loop = true; }
+  if (muted || document.hidden) quiet.pause(); else if (quiet.paused) quiet.play().catch(() => {});
+}
+// Phones stop the sound after a call, a locked screen or another app, and only a touch may start it again. So every touch checks.
+function wake() { if (!ctx || held || document.hidden) return; if (ctx.state !== 'running') ctx.resume().catch(() => {}); if (quiet?.paused) session(); }
+for (const e of ['touchend', 'pointerup', 'click', 'keydown']) addEventListener(e, wake, { capture: true, passive: true });
+document.addEventListener('visibilitychange', () => { if (document.hidden) quiet?.pause(); else wake(); });
 
 export function startAudio() {
-  if (ctx) { ctx.resume(); return; }
+  held = false; if (ctx) { wake(); return; }
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return;
-  ctx = new AC(); out = ctx.createGain(); out.gain.value = muted ? 0 : .5; out.connect(ctx.destination);
+  ctx = new AC(); out = ctx.createGain(); out.gain.value = muted ? 0 : LEVEL; session(); ctx.resume().catch(() => {});
+  if (phone) { const even = ctx.createDynamicsCompressor(); even.threshold.value = -20; even.knee.value = 12; even.ratio.value = 4; even.attack.value = .004; even.release.value = .2; out.connect(even); even.connect(ctx.destination); } else out.connect(ctx.destination);
   const osc = ctx.createOscillator(), sub = ctx.createOscillator(), low = ctx.createBiquadFilter(), gain = ctx.createGain(), putt = ctx.createOscillator(), depth = ctx.createGain();
   osc.type = 'sawtooth'; sub.type = 'square'; putt.type = 'square'; low.type = 'lowpass'; low.frequency.value = 420; gain.gain.value = 0; depth.gain.value = 0;
   osc.connect(low); sub.connect(low); low.connect(gain); gain.connect(out); putt.connect(depth); depth.connect(gain.gain);
@@ -19,14 +35,14 @@ export function startAudio() {
   const tl = ctx.createBiquadFilter(), hum = ctx.createOscillator(), hl = ctx.createGain(), hf = ctx.createBiquadFilter(); rails = ctx.createGain(); rails.gain.value = 0; tl.type = hf.type = 'lowpass'; tl.frequency.value = 170; hf.frequency.value = 240; hum.type = 'sawtooth'; hum.frequency.value = 38; hl.gain.value = .22; s.connect(tl); tl.connect(rails); hum.connect(hf); hf.connect(hl); hl.connect(rails); hum.start(); rails.connect(out); rails.hum = hum;
 }
 export const isMuted = () => muted, sharedAudio = () => ctx && { ctx, out };
-export function setMuted(m) { muted = m; if (ctx) out.gain.setTargetAtTime(m ? 0 : .5, ctx.currentTime, .03); }
-export function pauseAudio(on) { if (ctx) on ? ctx.suspend() : ctx.resume(); }
+export function setMuted(m) { muted = m; if (ctx) { out.gain.setTargetAtTime(m ? 0 : LEVEL, ctx.currentTime, .03); session(); } }
+export function pauseAudio(on) { held = on; if (ctx) on ? ctx.suspend().catch(() => {}) : wake(); }
 
 // base: the vehicle's idle pitch, 0 for none.
 export function engineSound(speed, throttle, base) {
   if (!engine) return;
   const t = ctx.currentTime, f = Math.max(20, base) * (1 + speed * .085), vol = base ? .022 + .034 * Math.abs(throttle) : 0;
-  engine.osc.frequency.setTargetAtTime(f, t, .1); engine.sub.frequency.setTargetAtTime(f / 2, t, .1); engine.putt.frequency.setTargetAtTime(base * .26 + speed * 1.1, t, .1); engine.low.frequency.setTargetAtTime(260 + speed * 40, t, .12);
+  engine.osc.frequency.setTargetAtTime(f, t, .1); engine.sub.frequency.setTargetAtTime(f / 2, t, .1); engine.putt.frequency.setTargetAtTime(base * .26 + speed * 1.1, t, .1); engine.low.frequency.setTargetAtTime((260 + speed * 40) * (phone ? 2.2 : 1), t, .12);
   engine.gain.gain.setTargetAtTime(vol, t, .12); engine.depth.gain.setTargetAtTime(vol * .6, t, .12);
 }
 // near: 0 inland to 1 at the water. Only the sea, kept low under the music.
@@ -62,15 +78,29 @@ function call(points, type, vol, mouth, { q = 2.5, growl = 0, rate = 40, delay =
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + Math.min(.05, end * .25)); g.gain.setValueAtTime(vol, t + end - fade * .9); g.gain.linearRampToValueAtTime(0, t + end); o.connect(f); f.connect(g); g.connect(out); o.start(t); o.stop(t + end + .05);
 }
 // Speech. A speaker who starts a new line stops their old one, and no more than three people talk at once.
-const packs = new Map(), clips = new Map(), talking = new Map();
+const packs = new Map(), clips = new Map(), talking = new Map(), lastAsk = new Map();
 // One file holds everything a voice says, end to end. A clip is [voice, first byte, bytes, seconds].
 const pack = name => { if (!packs.has(name)) packs.set(name, fetch(`voice/${name}.mp3`).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)).catch(e => { packs.delete(name); throw e; })); return packs.get(name); };
-export function loadClip([name, at, size]) { if (!ctx) return Promise.resolve(null); const key = `${name} ${at}`; if (!clips.has(key)) clips.set(key, pack(name).then(b => ctx.decodeAudioData(b.slice(at, at + size))).catch(() => { clips.delete(key); return null; })); return clips.get(key); }
+// Only the line itself is fetched, a few kilobytes, so it comes in time on a mobile network. Where the server can't send a part of a file, the whole file comes once.
+let parts = null;
+async function bytes(name, at, size) {
+  const piece = async () => { const r = await fetch(`voice/${name}.mp3`, { headers: { Range: `bytes=${at}-${at + size - 1}` } }); if (r.status === 206) { const b = await r.arrayBuffer(); if (b.byteLength === size) return b; } else if (r.ok && !packs.has(name)) packs.set(name, r.arrayBuffer().catch(e => { packs.delete(name); throw e; })); return null; };
+  if (!packs.has(name)) { let b; if (!parts) { const first = piece(); parts = first.then(x => !!x, () => { parts = null; return true; }); b = await first; } else if (await parts) b = await piece(); if (b) return b; }
+  return (await pack(name)).slice(at, at + size);
+}
+// Safari needs the older form with callbacks. Some decoders know an MP3 only by its label, so a refused clip is tried again with one.
+const decode = b => new Promise((yes, no) => { ctx.decodeAudioData(b, yes, no)?.catch?.(() => {}); });
+const label = b => { const l = new Uint8Array(b.byteLength + 10); l.set([73, 68, 51, 4]); l.set(new Uint8Array(b), 10); return l.buffer; };
+export function loadClip([name, at, size]) {
+  if (!ctx) return Promise.resolve(null); const key = `${name} ${at}`;
+  if (!clips.has(key)) { if (clips.size > 90) clips.delete(clips.keys().next().value); clips.set(key, bytes(name, at, size).then(b => { const copy = b.slice(0); return decode(b).catch(() => decode(label(copy))); }).catch(() => { clips.delete(key); return null; })); }
+  return clips.get(key);
+}
 export async function playClip(clip, vol, rate, who, instead) {
-  if (!ctx || muted || vol < .02) return; const asked = ctx.currentTime, buf = await loadClip(clip); if (!buf) return instead?.(); if (ctx.currentTime - asked > 1.5) return; hush(who); if (talking.size >= 3) return;
+  if (!ctx || muted || vol < .02) return; const asked = ctx.currentTime, mine = {}; lastAsk.set(who, mine); const buf = await loadClip(clip); if (lastAsk.get(who) !== mine) return; if (!buf) return instead?.(); if (ctx.currentTime - asked > 4) return; hush(who); if (talking.size >= 3) return;
   const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf; s.playbackRate.value = rate; g.gain.value = vol; s.connect(g); g.connect(out); talking.set(who, { s, g }); s.onended = () => { if (talking.get(who)?.s === s) talking.delete(who); }; s.start();
 }
-export function hush(who) { for (const [k, { s, g }] of who === undefined ? [...talking] : [[who, talking.get(who)]].filter(e => e[1])) { g.gain.setTargetAtTime(0, ctx.currentTime, .03); s.stop(ctx.currentTime + .15); talking.delete(k); } }
+export function hush(who) { who === undefined ? lastAsk.clear() : lastAsk.delete(who); for (const [k, { s, g }] of who === undefined ? [...talking] : [[who, talking.get(who)]].filter(e => e[1])) { g.gain.setTargetAtTime(0, ctx.currentTime, .03); s.stop(ctx.currentTime + .15); talking.delete(k); } }
 export const speaking = () => talking.size;
 
 export const sfx = {
