@@ -84,7 +84,7 @@ const pack = name => { if (!packs.has(name)) packs.set(name, fetch(`voice/${name
 // Only the line itself is fetched, a few kilobytes, so it comes in time on a mobile network. Where the server can't send a part of a file, the whole file comes once.
 let parts = null;
 async function bytes(name, at, size) {
-  const piece = async () => { const r = await fetch(`voice/${name}.mp3`, { headers: { Range: `bytes=${at}-${at + size - 1}` } }); if (r.status === 206) { const b = await r.arrayBuffer(); if (b.byteLength === size) return b; } else if (r.ok && !packs.has(name)) packs.set(name, r.arrayBuffer().catch(e => { packs.delete(name); throw e; })); return null; };
+  const piece = async () => { const o = { headers: { Range: `bytes=${at}-${at + size - 1}` } }, r = await fetch(`voice/${name}.mp3`, o).catch(() => fetch(`voice/${name}.mp3`, { ...o, cache: 'no-store' })); /* Chrome's cache can refuse a part that lies next to another */ if (r.status === 206) { const b = await r.arrayBuffer(); if (b.byteLength === size) return b; } else if (r.ok && !packs.has(name)) packs.set(name, r.arrayBuffer().catch(e => { packs.delete(name); throw e; })); return null; };
   if (!packs.has(name)) { let b; if (!parts) { const first = piece(); parts = first.then(x => !!x, () => { parts = null; return true; }); b = await first; } else if (await parts) b = await piece(); if (b) return b; }
   return (await pack(name)).slice(at, at + size);
 }
