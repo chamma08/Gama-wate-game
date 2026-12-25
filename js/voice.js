@@ -4,7 +4,7 @@ import { save } from './save.js';
 import { playClip, loadClip, sfx } from './audio.js';
 
 // Women among the named characters. Each of them has a voice of their own, played exactly as recorded.
-const WOMEN = new Set(['aunty', 'tourist', 'bride', 'nurse', 'nethmi', 'tharushi', 'heroine']);
+const WOMEN = new Set(['aunty', 'tourist', 'bride', 'nurse', 'nethmi', 'tharushi', 'heroine', 'teller']);
 // A woman is called sister, not brother. Lines that were not recorded that way stay as they are.
 const she = t => t.replace(/මල්ලි/g, 'නංගි').replace(/අයියේ/g, 'අක්කේ').replace(/අයියා/g, 'අක්කා'), meant = t => { if (!save.look?.f) return t; const s = she(t); return VOICES[s] ? s : t; };
 const find = (text, sex, who) => { const v = VOICES[meant(text)]; return v && (v[who] ?? v[sex] ?? v.m ?? v.f); };

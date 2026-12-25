@@ -7,18 +7,17 @@ import { anybody, SKINS, CLOTH } from './looks.js';
 import { tell } from './talk.js';
 import { say, lasts, ready } from './voice.js';
 import { BONDS } from './script.js';
-import { SHOP as S, PALS, LAW, HURT, rupees } from './text.js';
+import { SHOP as S, BAG, PALS, LAW, HURT, rupees } from './text.js';
 import { save, store } from './save.js';
 import { CROPS, stash, worth, empty } from './farm.js';
 import { PLACES, WADIYA } from './town.js';
 import { sfx } from './audio.js';
+import { ITEM, GEAR, keeps } from './bag.js';
 
 const $ = id => document.getElementById(id), HOURS = { kottu: [9, 26], post: [8, 17], garage: [0, 24], pharmacy: [7, 23], bakery: [5, 21] }, HALF = [6, 22];
-// price, food, health, water
-const ITEM = { biscuit: [60, 12], soda: [90, 6, 0, 45], bun: [70, 20], cake: [120, 28, 3], water: [70, 0, 0, 70], packet: [150, 60, 5, 5], juice: [80, 10, 6, 50], kottu: [220, 85], cheese: [300, 100, 4], fruit: [90, 18, 12, 18], syrup: [120, 0, 40], balm: [60, 0, 15] };
 // Presents for the friends, for the bag. Dearer when bought in a hurry while talking to them.
 const GIVE = { sweets: 120, flowers: 90, book: 200, bracelet: 600, cloth: 300 }, OTHER = { massage: 100, call: 50, compost: 150, paper: 40, donate: 500 };
-const SELLS = { grocery: ['biscuit', 'soda', 'water', '+sweets', 'work'], bakery: ['bun', 'cake', 'work'], post: ['parcel'], tailor: ['try', '+cloth'], rice: ['packet', 'juice', 'work'], phone: ['call', 'work'], salon: ['hair', 'massage'], kottu: ['kottu', 'cheese', 'water'], pharmacy: ['syrup', 'balm'], hardware: ['compost'], veg: ['sell', 'fruit', 'work'], books: ['paper', '+book', 'donate'], gifts: ['+flowers', '+bracelet'], garage: ['fix'] };
+const SELLS = { grocery: ['biscuit', 'soda', 'water', '+sweets', 'light', 'work'], bakery: ['bun', 'cake', 'work'], post: ['parcel'], tailor: ['try', '+cloth'], rice: ['packet', 'juice', 'work'], phone: ['call', 'work'], salon: ['hair', 'massage'], kottu: ['kottu', 'cheese', 'water'], pharmacy: ['syrup', 'balm'], hardware: ['light', 'compost'], veg: ['sell', 'fruit', 'work'], books: ['paper', '+book', 'donate'], gifts: ['+flowers', '+bracelet'], garage: ['fix'] };
 const VOICE = { grocery: 'silva', bakery: 'aunty', post: 'office', tailor: 'street2', rice: 'lady2', phone: 'kavindu', salon: 'chaminda', kottu: 'bandu', pharmacy: 'nurse', hardware: 'baas', veg: 'lady1', books: 'street1', gifts: 'bride', garage: 'baas' }, WOMEN = ['bakery', 'rice', 'pharmacy', 'veg', 'gifts'];
 const voice = who => ['lady1', 'lady2'].includes(who) ? { female: true, key: who } : ['street1', 'street2'].includes(who) ? { female: false, key: who } : who;
 const TOP = { grocery: '#e9e2d0', bakery: '#f3f1ea', post: '#a9b8c4', tailor: '#7a3a5a', rice: '#b3541e', phone: '#23262b', salon: '#10766c', kottu: '#f3f1ea', pharmacy: '#f6f8f8', hardware: '#7a6a3a', veg: '#4f8a55', books: '#5a6a8a', gifts: '#c2568a', garage: '#2f4a6f' }, WAGE = 30, TIP = 15, SERVED = 5, TIRES = 12;
@@ -75,9 +74,10 @@ export class Shops {
   sent() { return this.day().sent; }
   menu(a) {
     const i = a.front.i, owes = this.law.owes(i); if (owes) return [['amends', LAW.amends(rupees(owes)), save.bank < owes], ['bye', S.bye]];
-    const type = a.front.type; if (this.work) return this.work.list.map(k => [`pick:${k}`, S.goods[k]]); const poor = n => save.bank < n, l = [];
+    const type = a.front.type; if (this.work) return this.work.list.map(k => [`pick:${k}`, S.goods[k]]); const poor = n => save.bank < n, l = []; if (this.sub) { const k = this.sub, c = ITEM[k][0]; return [[`now:${k}`, PALS.give(BAG.now[['water', 'soda', 'juice', 'syrup'].includes(k) ? 'sip' : k === 'balm' ? 'rub' : 'eat'], rupees(c)), poor(c)], [`keep:${k}`, PALS.give(BAG.keep, rupees(c)), poor(c) || !this.bag.room()], [`more:${k}`, BAG.three(rupees(c * 3)), poor(c * 3) || !this.bag.room(3)], ['back', BAG.back]]; }
     for (const k of SELLS[type]) {
       if (ITEM[k]) l.push([k, PALS.give(S.goods[k], rupees(ITEM[k][0])), poor(ITEM[k][0])]); else if (k[0] === '+') { const g = k.slice(1); l.push([k, PALS.give(S.present(PALS.gifts[g]), rupees(GIVE[g])), poor(GIVE[g])]); }
+      else if (k === 'light') { const g = this.bag.n('torch') ? 'cells' : 'torch'; l.push([g, PALS.give(BAG.names[g], rupees(GEAR[g])), poor(GEAR[g]) || !this.bag.room()]); }
       else if (k === 'work') l.push([k, type === 'phone' ? S.mend : S.work, save.energy < TIRES]); else if (k === 'sell') l.push([k, worth() ? PALS.sell(rupees(worth())) : S.nothing, !worth()]); else if (k === 'parcel') l.push(this.job ? ['where', S.where(this.job.name)] : [k, S.parcel(this.sent()), this.sent() >= 3]);
       else if (k === 'compost') l.push([k, PALS.give(S.compost, rupees(150)), poor(150) || !save.beds.some(s => s && s.g < CROPS[s.k].h)]); else if (k === 'donate') l.push([k, this.day().gave ? S.donated : PALS.give(S.donate, rupees(500)), poor(500) || !!this.day().gave]); else l.push([k, OTHER[k] ? PALS.give(S[k], rupees(OTHER[k])) : S[k], OTHER[k] ? poor(OTHER[k]) : false]);
     }
@@ -88,7 +88,9 @@ export class Shops {
   answer(a, id) {
     if (id === 'rob') { this.speak(a, [HURT.till]); a.rest = 'yield'; a.scared = this.t + 6; this.later(1.5, () => { this.law.robShop(a.front.i, ['grocery', 'pharmacy', 'garage', 'hardware'].includes(a.front.type)); this.part(); }); return 'wait'; } if (id === 'amends') { if (this.law.repay(a.front.i)) this.speak(a, [HURT.square]); return 'give'; }
     const type = a.front.type, B = BONDS[`shop_${type}`]; if (id.startsWith('pick:')) return this.hand(a, id.slice(5));
-    if (ITEM[id]) { const [c, e, h, w] = ITEM[id]; if (!this.pay(c)) return; const eat = () => { sfx.munch(); this.popup(`${S.goods[id]}\n${this.feed(e, h, w)}`); }; const s = this.speak(a, B.sold); if (type === 'kottu') { a.busy = true; for (let k = 0; k < 3; k++) this.later(.2 + k * .75, () => { a.play('chop', { rate: 2.4 }); }); this.later(Math.max(2.6, s), () => { a.busy = false; eat(); this.again(); }); return 'wait'; } this.later(.9, eat); return 'give'; }
+    if (id === 'back') { this.sub = ''; return; } if (GEAR[id]) { if (!this.bag.room()) return this.popup(BAG.full); if (!this.pay(GEAR[id])) return; this.bag.put(id); this.speak(a, B.sold); this.popup(BAG.put(BAG.names[id])); return 'give'; }
+    if (ITEM[id] && keeps(id)) { this.sub = id; return; } if (/^(keep|more):/.test(id)) { const k = id.slice(5), n = id[0] === 'm' ? 3 : 1; if (!this.bag.room(n)) return this.popup(BAG.full); if (!this.pay(ITEM[k][0] * n)) return; this.sub = ''; this.bag.put(k, n); this.speak(a, B.sold); this.popup(BAG.put(n > 1 ? `${S.goods[k]} ×${n}` : S.goods[k])); return 'give'; }
+    if (id.startsWith('now:')) { id = id.slice(4); this.sub = ''; } if (ITEM[id]) { const [c, e, h, w] = ITEM[id]; if (!this.pay(c)) return; const eat = () => { sfx.munch(); this.popup(`${S.goods[id]}\n${this.feed(e, h, w)}`); }; const s = this.speak(a, B.sold); if (type === 'kottu' && !keeps(id)) { a.busy = true; for (let k = 0; k < 3; k++) this.later(.2 + k * .75, () => { a.play('chop', { rate: 2.4 }); }); this.later(Math.max(2.6, s), () => { a.busy = false; eat(); this.again(); }); return 'wait'; } this.later(.9, eat); return 'give'; }
     if (id[0] === '+') { const g = id.slice(1); if (!this.pay(GIVE[g])) return; stash(g, 1, 0); store(); this.speak(a, B.sold); this.popup(`${PALS.gifts[g]}\n${S.bag}`); return 'give'; }
     if (id === 'sell') { const v = worth(); empty(); save.bank += v; store(); sfx.pay(); this.speak(a, B.takes); this.popup(`+${rupees(v)}`); return 'give'; }
     if (id === 'work') { save.energy = Math.max(0, save.energy - TIRES); store(); this.work = { type, n: 0, got: 0, list: [], all: Object.keys(BONDS[`ask_${type}`]) }; this.next(a); return; }

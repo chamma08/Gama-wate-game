@@ -102,6 +102,12 @@ const THINGS = {
   fruit: b => sack(b, '#e08a2a'), veg: b => sack(b, '#5f9440'), tomato: b => sack(b, '#d2381f'), chilli: b => sack(b, '#c4281e'), pumpkin: b => b.ball(0, .02, 0, .1, .075, .1, '#d9822b', dull).rod([0, .09, 0], [.012, .12, 0], .01, '#5a7a34', dull),
   fish: b => { const s = { m: M.paint, shade: .2 }; b.ball(0, .02, 0, .024, .045, .11, '#9fb4be', s).ball(0, .02, -.13, .004, .045, .035, '#7d929c', s).ball(0, .062, -.01, .003, .018, .05, '#7d929c', s); for (const x of [-1, 1]) b.ball(x * .018, .03, .075, .005, .007, .007, '#15181a', s); }, compost: b => { b.round(0, -.05, 0, .2, .2, .13, .05, '#e9e4d4', dull).box(0, .04, .066, .11, .05, .001, '#4f8a3a', dull); },
 };
+Object.assign(THINGS, {
+  bottle: b => b.lathe(0, -.09, 0, [[0, 0], [.03, 0], [.031, .1], [.012, .145], [.012, .165]], '#dcebef', { m: M.paint, shade: 0 }).cyl(0, .074, 0, .0135, .016, '#2f7fc0', dull),
+  torch: b => { const s = { m: M.paint, shade: 0 }; b.rod([0, 0, -.1], [0, 0, .05], .0165, '#b3271f', s).rod([0, 0, -.108], [0, 0, -.098], .0175, '#c8ccd0', { m: M.chrome }).rod([0, 0, .048], [0, 0, .078], .0205, '#c8ccd0', { m: M.chrome }).rod([0, 0, .076], [0, 0, .115], .0275, '#23262b', s).rod([0, 0, .1145], [0, 0, .116], .024, '#e9e6d6', s).round(0, .0155, .012, .009, .006, .024, .002, '#f0c352', s); },
+  cells: b => { const s = { m: M.paint, shade: 0 }; for (const x of [-.018, .018]) b.cyl(x, -.03, 0, .0165, .012, '#c8ccd0', { m: M.chrome }).cyl(x, -.018, 0, .0168, .034, '#23262b', s).cyl(x, .016, 0, .0168, .014, '#d9942b', s).cyl(x, .03, 0, .006, .005, '#c8ccd0', { m: M.chrome }); },
+});
+export const thing = k => solid(`thing${k}`, THINGS[k]);
 const WIDE = ['sweets', 'present', 'cake', 'parcel', 'book', 'cloth', 'paper', 'packet', 'compost', 'pumpkin'];
 export const thingFor = id => THINGS[id] ? id : id === 'okra' ? 'veg' : 'fish';
 export class Pass {

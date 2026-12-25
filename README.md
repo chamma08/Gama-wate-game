@@ -28,6 +28,10 @@ From 1 December to 6 January there is a Christmas tree on the beach, with Santa 
 
 The village has 29 open shops of 14 kinds. Walk up to a counter to buy food, medicine or presents, get a haircut, try on clothes, sell the harvest, carry parcels for the post office, or work behind the counter. Shutters come down at night. Each kind of shop is drawn in `js/shopfront.js`, and what can be done there is in `js/shops.js`.
 
+The Ranwella Bank stands beside the village shops. Open an account at the counter, put money in and take it out, lock some away for a better rate, and use the card at any of the four cash machines. The manager gives loans: you sign the paper, an instalment leaves the account every morning, and after three missed payments the bank takes back a vehicle. Paying on time builds trust, and trust opens bigger loans. You can also work a shift behind the counter. The rules are in `js/ledger.js`.
+
+Carry up to 20 things in the bag: water, food, medicine, a torch and batteries. Shops ask whether you want something now or in the bag. Empty bottles are filled again at the clay water pots by the road. The torch runs on batteries, which last about one night. The bag is in `js/bag.js`.
+
 ## Controls
 
 | | Computer | Phone |
@@ -41,6 +45,8 @@ The village has 29 open shops of 14 kinds. Walk up to a counter to buy food, med
 | Run | Shift | Push the stick all the way |
 | Punch | F | Red button |
 | Hat on or off | H | Button in the pause menu |
+| Bag | B | Bag button |
+| Torch on or off | Q | Torch button, after dark |
 | Map | M | Tap the round map |
 | My life: jobs, friends, farm and fishing, house, vehicles, businesses | L | House button |
 | Open or close the objectives box | J | Tap its title |

@@ -24,6 +24,8 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Sinhala:wght@400..800&family=Gemunu+Libre:wght@700;800&display=swap">
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/arena.css">
+<link rel="stylesheet" href="css/bank.css">
+<link rel="stylesheet" href="css/bag.css">
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/" } }</script>
 </head>
 <body data-screen="loading">
@@ -49,7 +51,7 @@
     <p class="hook">අතේ රු. 500යි. සීයගේ පරණ ත්‍රීවීල් එකයි. මුළු ගමක්ම ඔයා එනකම්!</p><p class="sub">මුහුද අයිනේ ගෙයක් හදනවද, බිස්නස් කරනවද, හොරෙක් පස්සේ එළවනවද? තීරණය ඔයාගේ!</p>
     <div class="row"><button id="storyGo" class="main" disabled></button><button id="challenge" class="plain" disabled>විනාඩි 3 අභියෝගය</button><button id="garage" class="plain">ගරාජය</button><button id="lang" class="plain" lang="en"></button></div>
     <dl><div><dt>අතේ සල්ලි</dt><dd id="bank"></dd></div><div><dt>අභියෝගයේ හොඳම ගාණ</dt><dd id="best"></dd></div></dl>
-    <ul class="how keys"><li class="wasd"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>යන්න</span></li><li><kbd>E</kbd><span>නගින්න, බහින්න, කතා කරන්න</span></li><li><kbd>Space</kbd><span>හෝන්, පනින්න</span></li><li><kbd>Shift</kbd><span>දුවන්න</span></li><li><kbd>F</kbd><span>ගහන්න</span></li><li><kbd>M</kbd><span>සිතියම</span></li><li><kbd>L</kbd><span>මගේ ජීවිතය</span></li><li><kbd>J</kbd><span>කරන්න තියෙන දේවල්</span></li><li><kbd>T</kbd><span>පාර පෙන්නන්න</span></li><li><kbd>H</kbd><span>තොප්පිය</span></li><li><kbd>P</kbd><span>නවත්තන්න</span></li></ul>
+    <ul class="how keys"><li class="wasd"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>යන්න</span></li><li><kbd>E</kbd><span>නගින්න, බහින්න, කතා කරන්න</span></li><li><kbd>Space</kbd><span>හෝන්, පනින්න</span></li><li><kbd>Shift</kbd><span>දුවන්න</span></li><li><kbd>F</kbd><span>ගහන්න</span></li><li><kbd>M</kbd><span>සිතියම</span></li><li><kbd>L</kbd><span>මගේ ජීවිතය</span></li><li><kbd>B</kbd><span>මගේ බෑගය</span></li><li><kbd>Q</kbd><span>ටෝච් එක</span></li><li><kbd>J</kbd><span>කරන්න තියෙන දේවල්</span></li><li><kbd>T</kbd><span>පාර පෙන්නන්න</span></li><li><kbd>H</kbd><span>තොප්පිය</span></li><li><kbd>P</kbd><span>නවත්තන්න</span></li></ul>
     <p class="how touch">වම් ඇඟිල්ලෙන් යන්න. දකුණු පැත්ත ඇදලා වටපිට බලන්න. කහ බොත්තමෙන් නගින්න, බහින්න, කතා කරන්න.</p>
   </div>
 </main>
@@ -59,7 +61,7 @@
   <div id="status"><div><b id="money"></b><span class="when"><span id="sky" aria-hidden="true"></span><span id="clock"></span></span></div><span id="day"></span><div id="vitals" role="button" tabindex="0"><div id="health"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.200a4.300 4.300 0 0 1 7.500 2.600C19.500 15.400 12 20 12 20z"/></svg><span></span><i role="meter" aria-valuemin="0" aria-valuemax="100"><b></b></i></div><div id="breath"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M13 2.500L5 13.500h5.500L9.500 21.500 19 9.800h-6z"/></svg><span></span><i role="meter" aria-valuemin="0" aria-valuemax="100"><b></b></i></div><div id="food"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M3.500 12.500h17a8.500 8 0 0 1-5.500 7.200h-6a8.500 8 0 0 1-5.500-7.200z"/><path d="M6 11a6 5.500 0 0 1 12 0z" opacity=".75"/></svg><span></span><i role="meter" aria-valuemin="0" aria-valuemax="100"><b></b></i></div><div id="water"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 2.800c3.600 4.500 6 7.600 6 11a6 6 0 0 1-12 0c0-3.400 2.400-6.500 6-11z"/></svg><span></span><i role="meter" aria-valuemin="0" aria-valuemax="100"><b></b></i></div></div></div>
   <b id="timer" hidden></b>
   <p id="wanted" role="img" hidden></p><p id="karma" role="status"></p>
-  <div id="side"><button id="gps" aria-label="සිතියම"><canvas id="mini" width="320" height="320"></canvas></button><div><button id="pause" aria-label="නවත්තන්න"><i></i><i></i></button><button id="lifeOpen" aria-label="මගේ ජීවිතය"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.6 11h2.7v9.4h5.2v-6h3v6h5.2V11h2.7z" fill="currentColor"/></svg></button></div></div>
+  <div id="side"><button id="gps" aria-label="සිතියම"><canvas id="mini" width="320" height="320"></canvas></button><div><button id="pause" aria-label="නවත්තන්න"><i></i><i></i></button><button id="lifeOpen" aria-label="මගේ ජීවිතය"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.6 11h2.7v9.4h5.2v-6h3v6h5.2V11h2.7z" fill="currentColor"/></svg></button><button id="bagOpen" aria-label="මගේ බෑගය"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M8.500 5.500V5a3.500 3.500 0 0 1 7 0v.5a6 6 0 0 1 3.500 5.500v8a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-8a6 6 0 0 1 3.500-5.500zM10.200 5.100h3.600a1.800 1.800 0 0 0-3.600 0z"/><path d="M8 13.200h8v4.600H8z" fill="#22262a" opacity=".75"/><path d="M8 15h8" stroke="currentColor" stroke-width="1.200"/></svg></button><button id="torch" hidden aria-pressed="false" aria-label="ටෝච් එක"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3h8v3.500l-2 3V20a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1V9.500l-2-3z"/><path d="M8 6.500h8M12 13v2"/></svg></button></div></div>
   <div id="card" hidden><div><strong id="who"></strong><em id="trait"></em></div><p id="where"></p><div id="mood" role="meter" aria-label="මගියාගේ සතුට" aria-valuemin="0" aria-valuemax="100"><i></i></div></div>
   <section id="goals" hidden>
     <div id="saga"><p><b></b><span></span></p><i></i></div>
@@ -94,6 +96,8 @@
 
 <div id="deal" class="screen sheet"><div class="panel narrow" id="dealBox" role="dialog" aria-modal="true"><em></em><h2></h2><p></p><p class="note"></p><div class="stack"></div></div></div>
 
+<div id="bag" class="screen sheet"><div class="panel wide" role="dialog" aria-modal="true" aria-label="මගේ බෑගය"><div class="head"><h2>මගේ බෑගය</h2><span id="bagRoom"></span><button id="bagClose" class="plain">වහන්න</button></div><div id="bagBody"></div></div></div>
+
 <div id="life" class="screen sheet"><div class="panel wide" role="dialog" aria-label="මගේ ජීවිතය"><div class="head"><h2>මගේ ජීවිතය</h2><button id="lifeClose" class="plain">වහන්න</button></div><p id="lifeCash"></p><nav id="lifeTabs"></nav><div id="lifeBody"></div></div></div>
 
 <div id="mapScreen" class="screen sheet"><div class="panel wide" role="dialog" aria-label="සිතියම"><div class="head"><h2>රන්වැල්ල</h2><button id="mapClose" class="plain">වහන්න</button></div><p>යන්න ඕන තැන තෝරන්න. පාර සිතියමේ පෙන්නනවා.</p><canvas id="big"></canvas><div id="places"></div></div></div>
@@ -119,6 +123,8 @@
   <div class="head"><div class="spTally"><p id="spUs"><b></b><strong>0</strong></p><p id="spThem"><b></b><strong>0</strong></p><span id="spNote"></span></div><ol id="spBalls" hidden></ol><button id="spLeave" class="plain"></button></div>
   <p id="spBig" role="status"></p><div id="spPick" class="panel" role="dialog" hidden><h2></h2><p></p><div class="row"></div></div>
   <div id="spMeter" hidden><i></i><b></b></div><p id="spSay" class="say" role="status"></p><div id="arena" hidden></div></section>
+
+<section id="branch" class="screen"><div id="bankBox"></div></section>
 
 <section id="film" aria-label="කතාව"><i class="bar1"></i><i class="bar2"></i><p id="filmTitle"><b></b><span></span></p><p id="filmSay" role="status" hidden><b></b><span></span></p>
   <div id="filmWin" role="status" hidden><h2></h2><p class="sum"></p><p></p><div class="tin"><i></i></div><p class="mine"></p></div>

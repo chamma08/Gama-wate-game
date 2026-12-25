@@ -62,12 +62,13 @@ export class Folk {
       if (c.state === 'act') { c.p.visible = true; return; } // street.js moves this one now
       if (c.state === 'away' || d > 95 || i >= few && d > 60) { c.p.visible = false; c.state = 'away'; c.x = c.z = 999; if (c.pal) { c.pal.pal = null; c.pal.state = 'walk'; c.pal = null; } if (i >= few || c.with) { if (c.with && c.with.state === 'walk' && i < few) { const w = c.with; Object.assign(c, { x: w.x + Math.cos(w.h) * .8, z: w.z - Math.sin(w.h) * .8, state: 'with', h: w.h, face: w.h, y: null }); } return; } if (this.rnd() < .5 || this.first) { const s = i % 5 === 2 && STOPS.filter(s => { const D = hyp(s.x - body.x, s.z - body.z); return D < 84 && D > (this.first ? 6 : 50); })[0]; if (s) { const w = L.filter(o => o.state === 'wait').length; Object.assign(c, { x: s.x + s.dx * (w * .9 - 1.4), z: s.z + s.dz * (w * .9 - 1.4), h: s.h, face: s.h, state: 'wait', t: 0, y: null, e: null }); } else if (!this.spawn(c, body)) return; } else return; }
       c.p.visible = true; let vx = 0, vz = 0, want = c.face, kind = 'idle', twist = 0; const near = d < 45, held = c.says > t - 1 || c.said > t + 3 && !fast, calm = c.hop <= 0;
-      if (fast && d < 14) this.danger(c, body, dx, dz, d, t, say);
+      if (d > 5) c.beside = 0; if (fast && d < 14) this.danger(c, body, dx, dz, d, t, say);
       if (c.hop > 0) { vx = c.dodge.x * c.dodge.v; vz = c.dodge.z * c.dodge.v; want = Math.atan2(-dx, -dz); }
       else if (c.wary > t) { want = Math.atan2(-dx, -dz); if (c.pal) this.partOf(c); }
       else if (held) { want = Math.atan2(-dx, -dz); if (c.pal) this.partOf(c); }
       else if (c.talk > 0) want = Math.atan2(-dx, -dz);
-      else if (d < 2.1 && body.speed < 1.2 && c.state !== 'board') { want = Math.atan2(-dx, -dz); }
+      else if (d < 2.1 && body.speed < 1.2 && c.state !== 'board' && !c.crossing && (c.beside = (c.beside || 0) + dt) < 6) { // a look at whoever stands there, but not all day and never on the road
+        want = Math.atan2(-dx, -dz); }
       else if (c.state === 'walk') { const g = this.walk(c, dt, t, L); vx = g[0]; vz = g[1]; if (g[2]) { want = g[2]; twist = g[3]; } }
       else if (c.state === 'with') { // beside a friend
         const w = c.with, X = w.x + Math.cos(w.h) * .78, Z = w.z - Math.sin(w.h) * .78, D = hyp(X - c.x, Z - c.z); if (w.state === 'away') { c.state = 'away'; return; } if (D > .25) { const sp = Math.min(2.6, D * 2.2); vx = (X - c.x) / D * sp; vz = (Z - c.z) / D * sp; } else { vx = w.vx; vz = w.vz; } if (w.speed < .2) want = Math.atan2(w.x - c.x, w.z - c.z); if (Math.sin(t * .4 + c.off) > .2 && w.speed < .2) kind = 'talk'; }
@@ -77,6 +78,7 @@ export class Folk {
       else if (c.state === 'board') { const v = c.bus, X = v.x + v.fz * 1.5 + v.fx * 1.53, Z = v.z - v.fx * 1.5 + v.fz * 1.53, D = hyp(X - c.x, Z - c.z); if (!(v.dwell > 0)) c.state = 'wait'; else { v.dwell = Math.max(v.dwell, .9); vx = (X - c.x) / D * 1.9; vz = (Z - c.z) / D * 1.9; if (D < .5) { c.state = 'away'; c.p.visible = false; return; } } }
       // Step round whoever stands in the way, and off walls and vehicles.
       if ((vx || vz) && calm) for (const o of L) if (o !== c && o !== c.with && o.with !== c && o !== c.pal && o.state !== 'away') { const X = o.x - c.x, Z = o.z - c.z, D = hyp(X, Z); if (D < 1.3 && D > .01 && X * vx + Z * vz > 0) { const s = 1.3 - D, l = hyp(vx, vz); vx += -vz / l * s * 1.1; vz += vx / l * s * 1.1; } }
+      if ((vx || vz) && calm && d < 1.3 && d > .01 && body.phase != null && dx * vx + dz * vz < 0) { const s = 1.3 - d, l = hyp(vx, vz), q = -dx * vz + dz * vx > 0 ? 1 : -1; vx += -vz / l * s * 1.6 * q; vz += vx / l * s * 1.6 * q; }
       const k = 1 - Math.exp(-(c.hop > 0 ? 13 : 6) * dt); c.vx += (vx - c.vx) * k; c.vz += (vz - c.vz) * k; if (hyp(c.vx, c.vz) > .04) { c.x += c.vx * dt; c.z += c.vz * dt; if (d < 60 && c.state !== 'board') this.push(c, dt); }
       if (keep && hyp(c.x - keep.x, c.z - keep.z) < keep.r) { c.state = 'away'; c.x = c.z = 999; c.p.visible = false; return; }
       const v = c.speed = hyp(c.vx, c.vz), floor = town.height(c.x, c.z); c.y = c.y == null ? floor : c.y + (floor - c.y) * Math.min(1, dt * 12); c.hop = Math.max(0, c.hop - dt); if (floor < .1 && c.state !== 'wait' && town.surface(c.x, c.z) === 0) this.road.push(c);

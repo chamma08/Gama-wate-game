@@ -4,12 +4,13 @@ export const input = { wheel: false, x: 0, y: 0, steer: 0, throttle: 0, run: fal
 const keys = new Set(), DRIVE = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ShiftLeft', 'ShiftRight', 'KeyE', 'Enter'];
 let stick = null, look = null, held = null;
 
-export function setupInput({ playing, action, second, pause, map, life, goals, track, hat, extra }) {
+export function setupInput({ playing, action, second, pause, map, life, bag, goals, track, hat, extra }) {
   addEventListener('keydown', e => {
     if (e.target.matches?.('input:not([type=range])')) return;
     if (e.code === 'KeyP' || e.code === 'Escape') { if (!e.repeat) pause(); return; }
     if (e.code === 'KeyM') { if (!e.repeat) map(); return; }
     if (e.code === 'KeyL') { if (!e.repeat) life(); return; }
+    if (e.code === 'KeyB' && !e.ctrlKey && !e.metaKey && !e.altKey) { if (!e.repeat) bag(); return; }
     if (playing() && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) { if (e.code === 'KeyJ') return goals(); if (e.code === 'KeyT') return track(); if (e.code === 'KeyH') return hat(); }
     if (playing() && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && extra(e.code)) return e.preventDefault();
     if (!playing() || !DRIVE.includes(e.code)) return;

@@ -1,7 +1,7 @@
 // What the body needs: food, water and breath for running. Health itself lives in life.js. Also the clay water pots by the road, free for everybody.
 import * as THREE from 'three';
 import { Builder, M, gloss } from './builder.js';
-import { NEEDS as N, SHOP as S } from './text.js';
+import { NEEDS as N, SHOP as S, BAG } from './text.js';
 import { onLang } from './lang.js';
 import { save, store } from './save.js';
 import { sfx } from './audio.js';
@@ -26,8 +26,8 @@ export class Vitals {
   // o: scene, town, solid, popup, body, open (are needs running now), busy (story), toil (a short action of the player), goTo, spots of food
   constructor(o) {
     Object.assign(this, o); this.breath = 100; this.rest = 0; this.winded = false; this.told = {}; this.t = 0; this.on = {}; const model = stand(), sign = board(), plate = new THREE.PlaneGeometry(.96, .21);
-    this.pots = POTS.map(([x, z, h]) => { const g = model.clone(), p = new THREE.Mesh(plate, sign); p.position.set(0, 1.66, .335); g.add(p); g.position.set(x, o.town.height(x, z), z); g.rotation.y = h; o.scene.add(g); o.solid(x, z, .5); const s = { kind: 'pot', x: x + Math.sin(h) * .85, z: z + Math.cos(h) * .85, r: 1, quiet: true, label: () => N.pot, use: () => o.toil('drink', () => { this.feed(0, 0, 60); o.popup(S.water(60)); }) }; o.town.spots.push(s); return s; });
-    const box = $('vitals'); box.onclick = () => { box.blur(); this.find(save.energy < save.water ? 'food' : 'water'); }; const names = () => { for (const k of IDS) { const e = $(k); e.querySelector('span').textContent = N[k]; e.querySelector('[role=meter]').setAttribute('aria-label', N[k]); } }; names(); onLang(names); this.box = box;
+    this.pots = POTS.map(([x, z, h]) => { const g = model.clone(), p = new THREE.Mesh(plate, sign); p.position.set(0, 1.66, .335); g.add(p); g.position.set(x, o.town.height(x, z), z); g.rotation.y = h; o.scene.add(g); o.solid(x, z, .5); const s = { kind: 'pot', x: x + Math.sin(h) * .85, z: z + Math.cos(h) * .85, r: 1, quiet: true, label: () => N.pot, use: () => o.toil('drink', () => { this.feed(0, 0, 60); o.popup([S.water(60), this.bag?.fill()].filter(Boolean).join('\n')); }) }; o.town.spots.push(s); return s; });
+    const box = $('vitals'); box.onclick = () => { box.blur(); const k = save.energy < save.water ? 'food' : 'water'; if (!this.bag?.offer(k)) this.find(k); }; const names = () => { for (const k of IDS) { const e = $(k); e.querySelector('span').textContent = N[k]; e.querySelector('[role=meter]').setAttribute('aria-label', N[k]); } }; names(); onLang(names); this.box = box;
   }
   value(k) { return k === 'health' ? save.health : k === 'breath' ? this.breath : k === 'food' ? save.energy : save.water; }
   feed(food = 0, health = 0, water = 0) { save.energy = clamp(save.energy + food, 0, 100); save.health = clamp(save.health + health, 0, 100); save.water = clamp(save.water + water, 0, 100); store(); }
@@ -38,12 +38,12 @@ export class Vitals {
     this.t += dt; const weak = save.energy < LOW || save.water < LOW, calm = this.busy(); this.rest -= dt;
     if (foot && running) { this.breath = Math.max(0, this.breath - dt * (weak ? 11 : 7.5) * (calm ? .35 : 1)); this.rest = .7; if (this.breath <= 0 && !this.winded) { this.winded = true; sfx.pant?.(); } } else if (this.rest < 0) this.breath = Math.min(100, this.breath + dt * (moving && foot ? 11 : 19) * (weak ? .6 : 1)); if (this.breath > 32) this.winded = false;
     if (sat) return; save.energy = Math.max(0, save.energy - dt * (!foot ? .045 : running ? .19 : moving ? .08 : .05)); save.water = Math.max(0, save.water - dt * (!foot ? .055 : running ? .28 : moving ? .1 : .06) * (hot ? 1.35 : 1));
-    for (const [k, v] of [['food', save.energy], ['water', save.water]]) if (v < LOW && this.t > (this.told[k] ?? 4)) { this.told[k] = this.t + (v < 8 ? 50 : 110); if (!calm) this.popup(v < 1 ? N.none[k] : N.low[k]); return; } else if (v > LOW + 10) this.told[k] = 0;
+    for (const [k, v] of [['food', save.energy], ['water', save.water]]) if (v < LOW && this.t > (this.told[k] ?? 4)) { this.told[k] = this.t + (v < 8 ? 50 : 110); if (!calm) this.popup([v < 1 ? N.none[k] : N.low[k], this.bag?.best(k) && BAG.have].filter(Boolean).join('\n')); return; } else if (v > LOW + 10) this.told[k] = 0;
   }
-  // The nearest place to eat or drink gets the marker.
+  // The nearest place to eat or drink gets the marker. k: food, water or pot.
   find(k) {
-    const b = this.body(); let best = null, near = 1e9; for (const s of this.town.spots) { if (s.kind !== 'tea' && !(k === 'water' && s.kind === 'pot') && !(s.eats?.() )) continue; const d = Math.hypot(s.x - b.x, s.z - b.z); if (d < near) { near = d; best = s; } } if (!best || this.busy()) return;
-    this.goTo({ x: best.x, z: best.z, name: best.kind === 'pot' ? N.pots : best.kind === 'tea' ? N.tea : best.name?.() ?? N.tea }); this.popup(N.way[k]);
+    const b = this.body(); let best = null, near = 1e9; for (const s of this.town.spots) { if (k === 'pot' ? s.kind !== 'pot' : s.kind !== 'tea' && !(k === 'water' && s.kind === 'pot') && !s.eats?.()) continue; const d = Math.hypot(s.x - b.x, s.z - b.z); if (d < near) { near = d; best = s; } } if (!best || this.busy()) return;
+    this.goTo({ x: best.x, z: best.z, name: best.kind === 'pot' ? N.pots : best.kind === 'tea' ? N.tea : best.name?.() ?? N.tea }); this.popup(N.way[k] ?? N.way.water);
   }
   draw() { for (const k of IDS) { const v = Math.round(this.value(k)), e = $(k), was = this.on[k]; if (was === v) continue; this.on[k] = v; const m = e.querySelector('[role=meter]'); m.firstElementChild.style.transform = `scaleX(${v / 100})`; m.setAttribute('aria-valuenow', v); e.classList.toggle('low', v < (k === 'breath' ? 12 : LOW)); } this.box.classList.toggle('winded', this.winded); }
 }

@@ -14,7 +14,7 @@ import { sfx } from './audio.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), hyp = Math.hypot, rnd = (a, b) => a + Math.random() * (b - a), $ = id => document.getElementById(id);
 // What it costs in good name, how many stars, and the fine.
-const CRIMES = { punch: [4, 1, 200], cop: [9, 2, 800], steal: [8, 1, 500], jack: [12, 2, 900], rob: [11, 2, 700], shop: [15, 2, 1200], crash: [3, 1, 250], hit: [12, 2, 1000] }, SUB = { crash: 1, punch: 1 };
+const CRIMES = { punch: [4, 1, 200], cop: [9, 2, 800], steal: [8, 1, 500], jack: [12, 2, 900], rob: [11, 2, 700], shop: [15, 2, 1200], crash: [3, 1, 250], hit: [12, 2, 1000], bank: [20, 3, 3000] }, SUB = { crash: 1, punch: 1 };
 export const LEVELS = [-60, -25, 25, 60]; // the borders between the five names the village has for the player
 export const level = (k = save.law.k) => LEVELS.filter(n => k >= n).length;
 
@@ -74,6 +74,8 @@ export class Law {
   // ---- shops
   // The keeper hands over what is in the drawer. Afterwards the shop is closed to the player until it is paid back.
   robShop(i, rich) { const n = Math.round(rnd(26, 70) * (rich ? 1.6 : 1)) * 10; save.bank += n; save.law.shops[i] = n; store(); sfx.pay(); this.popup(L.got(rupees(n))); const b = this.me.body; this.crime('shop', { x: b.x, z: b.z }, { sure: true }); this.street.upset(b.x, b.z, null); }
+  // The bank keeps its notes ready in the drawers. Shop number 99 is the bank.
+  robBank() { const n = Math.round(rnd(250, 600)) * 10; save.bank += n; save.law.shops[99] = n; store(); sfx.pay(); this.popup(L.got(rupees(n))); const b = this.me.body; this.crime('bank', { x: b.x, z: b.z }, { sure: true }); for (const c of this.calls) if (c.kind === 'bank') c.at = this.t + 1.4; this.street.upset(b.x, b.z, null); }
   owes(i) { return Math.round((save.law.shops[i] ?? 0) * 1.5 / 10) * 10; }
   repay(i) { const n = this.owes(i); if (save.bank < n) return false; save.bank -= n; delete save.law.shops[i]; store(); sfx.pay(); this.karma(9); return true; }
 
