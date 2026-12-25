@@ -2,8 +2,10 @@
 import * as THREE from 'three';
 import { PLACES, CORNERS } from './town.js';
 import { PASSENGERS } from './passengers.js';
-import { person, pose, seatedLook, goat } from './models.js';
+import { person, pose, settle, seatedLook, goat } from './models.js';
 import { pick } from './builder.js';
+import { Walker, resolve } from './vehicles.js';
+import { Boarding, guestSeat, guestPose, swing } from './doors.js';
 
 const RADIUS = 4.4, STOPS = [...PLACES, ...CORNERS], walk = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.z - b.z);
 let beam;
@@ -16,27 +18,47 @@ function marker(scene, color) {
   g.add(wall, tall, ring); g.visible = false; scene.add(g); return g;
 }
 
+// Somebody who walks to the door by themselves: the standing figure outside, the sitting one inside.
+class Guest {
+  constructor(cast, x, z, h, y) { Object.assign(this, { cast, up: furl(cast.up, true), circles: [0], r: .3 }); Walker.prototype.reset.call(this, x, z, h); this.y = y; }
+  update(dt, dx, dz, run, jump, world) { return Walker.prototype.update.call(this, dt, dx, dz, run === true ? 3.1 : run || 2, jump, world); }
+  crouch() {}
+  // Stand and look at something.
+  face(o, dt) { const a = Math.atan2(o.x - this.x, o.z - this.z) - this.h; this.h += Math.atan2(Math.sin(a), Math.cos(a)) * (1 - Math.exp(-6 * dt)); this.vx = this.vz = this.speed = 0; this.up.rotation.set(0, this.h, 0); this.idle += dt; }
+  figure(sitting) { const { up, sat } = this.cast, now = sitting ? sat : up, old = sitting ? up : sat; if (now !== this.shown) { if (this.shown) { const a = old.userData.joints, b = now.userData.joints; if (a && b) b.forEach((j, i) => { if (a[i]) { j.q.copy(a[i].q); j.y = a[i].y; } }); } this.shown = now; old.removeFromParent(); this.scene.add(now); } return now; }
+}
+// An umbrella is only open while somebody stands and waits.
+const furl = (p, on) => { p.userData.fold?.scale.set(on ? .13 : 1, 1, on ? .13 : 1); return p; }, probe = { h: 0 };
+
 export class Rides {
   // me.body is what the player controls now; me.taxi says whether it can take a passenger.
   constructor(scene, me, say) {
     this.scene = scene; this.me = me; this.say = say; this.goal = marker(scene, '#ff4d7a'); this.slots = [0, 1, 2, 3].map(() => ({ mark: marker(scene, '#f7b925'), ride: null, wait: 0 }));
     // Each passenger is built once and reused, so nobody appearing causes a stutter.
     this.cast = Object.fromEntries(PASSENGERS.map(p => { const up = person(p.look), sat = person(seatedLook(p.look)); if (p.goat) { const g = goat(); g.position.set(.42, -.22, .1); g.scale.setScalar(.85); sat.add(g); } return [p.id, { up, sat }]; }));
-    this.leaving = []; this.reset();
+    for (const c of Object.values(this.cast)) for (const p of [c.up, c.sat]) { pose(p, 'idle', 0); settle(p, 1); } this.leaving = []; this.reset();
   }
   reset() {
     for (const c of Object.values(this.cast)) { c.up.removeFromParent(); c.sat.removeFromParent(); }
     for (const s of this.slots) { s.ride = null; s.wait = 0; s.mark.visible = false; }
-    this.current = null; this.leaving = []; this.goal.visible = false; this.recent = []; this.done = []; this.earned = 0; this.streak = 0; this.lost = 0;
+    if (this.gate) swing(this.gate, 0, 1); this.gate = null; this.current = null; this.leaving = []; this.goal.visible = false; this.recent = []; this.done = []; this.earned = 0; this.streak = 0; this.lost = 0;
   }
   spawn(slot, first) {
-    const body = this.me.body, busy = this.slots.filter(s => s.ride).map(s => s.ride), out = [...this.recent, ...busy.map(b => b.type.id), this.current?.type.id], types = PASSENGERS.filter(p => !out.includes(p.id));
+    const body = this.me.body, busy = this.slots.filter(s => s.ride).map(s => s.ride), out = [...this.recent, ...busy.map(b => b.type.id), ...this.leaving.map(l => l.id), this.current?.type.id], types = PASSENGERS.filter(p => !out.includes(p.id));
+    if (!types.length) { slot.wait = 3; return; }
     const type = pick(first ? types.filter(t => t.id !== 'goat' && t.id !== 'fish') : types); this.recent.push(type.id); if (this.recent.length > 2) this.recent.shift();
     const key = pick(type.to), to = PLACES.find(p => p.key === key), far = STOPS.filter(s => s !== to && s !== this.last && !busy.some(b => b.from === s) && walk(s, to) > 70 && walk(s, to) < 300 && walk(s, body) > 24);
     const close = far.filter(s => walk(s, body) < (first ? 60 : 95)), from = pick(!busy.some(b => walk(b.from, body) < 95) && close.length ? close : far); if (!from) { slot.wait = 2; return; }
-    const dist = walk(from, to), who = this.cast[type.id].up; this.leaving = this.leaving.filter(l => l.who !== who); who.position.set(from.x, .15, from.z + (from.sea ? 5 : -3.7)); this.scene.add(who);
+    const dist = walk(from, to), who = this.cast[type.id].up; furl(who, false); who.position.set(from.x, .15, from.z + (from.sea ? 5 : -3.7)); this.scene.add(who);
     slot.ride = { type, from, to, who, dist, fare: Math.round((90 + dist * 1.7) * type.fare / 10) * 10, par: 8 + dist / 9, mood: 100, time: 0, state: 'waiting', talk: 0, extra: 0, face: 0 }; slot.mark.position.set(from.x, 0, from.z);
   }
+  // The vehicle waits while somebody is at the door.
+  get hold() { return this.current?.state === 'boarding' || this.leaving.some(l => l.go); }
+  free(g) { return (x, z) => { Object.assign(probe, { x, z, vx: 0, vz: 0 }); resolve(probe, [0], .28, this.world, g); return Math.hypot(probe.x - x, probe.z - z) < .16; }; }
+  // Which side of the vehicle a place is on.
+  sideOf(v, x, z) { return (x - v.x) * Math.cos(v.h) - (z - v.z) * Math.sin(v.h) < 0 ? -1 : 1; }
+  door(v, g, out, side) { const go = new Boarding(v, g, this.free(g), out, true, side); this.gate = go.door ? v : null; this.near = go.side; return go; }
+  seated(v, r) { const { up, sat } = this.cast[r.type.id]; up.removeFromParent(); sat.position.set(0, 0, 0); sat.rotation.set(0, 0, 0); sat.visible = true; guestSeat(v).add(sat); pose(sat, guestPose(v)); settle(sat, 1); }
   get load() { const t = this.current?.type; return { pull: t?.pull ?? 1, speed: t?.speed ?? 1 }; }
   get target() { if (this.current) return this.current.to; if (!this.me.taxi) return null; let b = null; for (const s of this.slots) if (s.ride && (!b || walk(s.ride.from, this.me.body) < walk(b, this.me.body))) b = s.ride.from; return b; }
   get offer() { const p = this.me.body; return this.current || !this.me.taxi ? null : this.slots.find(s => s.ride && Math.hypot(s.ride.from.x - p.x, s.ride.from.z - p.z) < 13)?.ride; }
@@ -51,18 +73,19 @@ export class Rides {
     for (const s of this.slots) {
       if (!s.ride) { s.mark.visible = false; s.wait -= dt; if (open && s.wait <= 0) this.spawn(s, !this.done.length && !this.lost); continue; }
       const q = s.ride, w = q.who; s.mark.visible = !r && taxi; w.visible = Math.hypot(w.position.x - p.x, w.position.z - p.z) < 130; if (!w.visible) continue;
-      pose(w, taxi && !r ? 'wave' : 'idle', t); w.rotation.y = Math.atan2(p.x - w.position.x, p.z - w.position.z);
+      { const call = taxi && !r; pose(w, call ? 'wave' : 'idle', t); furl(w, !call); } w.rotation.y = Math.atan2(p.x - w.position.x, p.z - w.position.z);
     }
-    this.leaving = this.leaving.filter(l => { l.t += dt; const k = Math.min(1, l.t / 1.1), dx = l.tx - l.x, dz = l.tz - l.z; l.who.position.set(l.x + dx * k, .15, l.z + dz * k); if (k < 1) { l.who.rotation.y = Math.atan2(dx, dz); pose(l.who, 'walk', l.t * 9, .2); } else { l.who.rotation.y = Math.atan2(p.x - l.tx, p.z - l.tz); pose(l.who, l.happy ? 'wave' : 'idle', t); } if (l.t > 5) l.who.removeFromParent(); return l.t <= 5; });
+    this.leaving = this.leaving.filter(l => this.depart(l, dt, t));
     if (!r) {
-      const s = taxi && this.slots.find(s => s.ride && Math.hypot(s.ride.from.x - p.x, s.ride.from.z - p.z) < RADIUS); if (!s || Math.abs(p.speed) > 2 || !open) return null;
-      const ride = this.current = s.ride; s.ride = null; s.wait = 5; this.last = ride.from; ride.state = 'boarding'; ride.sx = ride.who.position.x; ride.sz = ride.who.position.z; ride.hop = 0;
+      const s = taxi && this.slots.find(s => s.ride && Math.hypot(s.ride.from.x - p.x, s.ride.from.z - p.z) < RADIUS); if (!s || Math.abs(p.speed) > 2 || !open || this.hold) return null;
+      const ride = this.current = s.ride; s.ride = null; s.wait = 5; this.last = ride.from; ride.state = 'boarding'; const w = ride.who; ride.guest = new Guest(this.cast[ride.type.id], w.position.x, w.position.z, w.rotation.y, w.position.y); ride.guest.scene = this.scene; w.visible = true; ride.go = null;
       this.goal.position.set(ride.to.x, 0, ride.to.z); this.goal.visible = true; for (const o of this.slots) o.mark.visible = false; this.talk('board', true); return { type: 'board', ride };
     }
     r.talk -= dt;
     if (r.state === 'boarding') {
-      r.hop += dt / .8; const k = Math.min(1, r.hop), e = k * .82; r.who.position.set(r.sx + (p.x - r.sx) * e, .15, r.sz + (p.z - r.sz) * e); r.who.rotation.y = Math.atan2(p.x - r.sx, p.z - r.sz); pose(r.who, 'walk', r.hop * 10, .4);
-      if (k === 1) { r.state = 'riding'; r.who.removeFromParent(); if (!p.hidden) { const sat = this.cast[r.type.id].sat; p.seat.add(sat); pose(sat, p.pose === 'bike' ? 'bike' : 'sit'); } } return null;
+      const g = r.guest; if (Math.abs(p.speed) > .15) { g.face(p, dt); pose(g.up, 'idle', t); return null; } // the vehicle is still rolling
+      r.go ??= this.door(p, g, false, this.sideOf(p, g.x, g.z)); if (!r.there) { r.there = r.go.approach(dt, this.world); g.idle += dt; return null; }
+      g.idle += dt; if (r.go.update(dt, n => this.sound(n))) { r.state = 'riding'; this.gate = null; this.seated(p, r); } return null;
     }
     r.time += dt; if (r.time > r.par) { r.mood -= 2.9 * r.type.hurry * dt; if (r.talk < -5) this.talk('late'); }
     if (r.mood <= 0) { this.streak = 0; this.lost++; this.talk('quit', true); this.leave(r, false); return { type: 'quit', ride: r }; }
@@ -74,7 +97,19 @@ export class Rides {
     return null;
   }
   leave(r, happy) {
-    const p = this.me.body, w = r.who, there = Math.hypot(r.to.x - p.x, r.to.z - p.z) < RADIUS, at = there ? [r.to.x, r.to.z + (r.to.sea ? 5 : -3.7)] : [p.x + Math.cos(p.h) * 2.6, p.z - Math.sin(p.h) * 2.6];
-    this.cast[r.type.id].sat.removeFromParent(); w.visible = true; this.scene.add(w); this.leaving.push({ who: w, x: p.x + (at[0] - p.x) * .3, z: p.z + (at[1] - p.z) * .3, tx: at[0], tz: at[1], t: 0, happy }); this.current = null; this.goal.visible = false;
+    const p = this.me.body, w = r.who, there = Math.hypot(r.to.x - p.x, r.to.z - p.z) < RADIUS, at = there ? [r.to.x, r.to.z + (r.to.sea ? 5 : -3.7)] : null;
+    w.visible = true; this.leaving.push({ who: w, id: r.type.id, v: p, at, t: 0, happy, go: 1 }); this.current = null; this.goal.visible = false;
+  }
+  // Out of the door, over to the pavement, a wave, and on their way.
+  depart(l, dt, t) {
+    const v = l.v, cast = this.cast[l.id]; if (l.go) {
+      if (Math.abs(v.speed) > .15) return true; // not before it stands still
+      if (l.go === 1) { const g = l.guest = new Guest(cast, v.x, v.z, v.h, 0); g.scene = this.scene; g.shown = cast.sat; l.at ??= [v.x + Math.cos(v.h) * 3.4, v.z - Math.sin(v.h) * 3.4]; l.go = this.door(v, g, true, this.sideOf(v, ...l.at)); const s = l.go.stand; g.y = this.world.town.height(s.x, s.z); cast.sat.removeFromParent(); this.scene.add(cast.sat); }
+      l.guest.idle += dt; if (!l.go.update(dt, n => this.sound(n))) return true; const { x, z } = l.go.stand, g = l.guest; Object.assign(g, { x, z, h: cast.up.rotation.y, kind: '', mix: 0, vx: 0, vz: 0 }); cast.sat.removeFromParent(); l.go = null; this.gate = null; l.t = 0; return true;
+    }
+    const g = l.guest, me = this.me.body, dx = l.at[0] - g.x, dz = l.at[1] - g.z, d = Math.hypot(dx, dz), far = Math.hypot(me.x - g.x, me.z - g.z); l.t += dt; l.off = (l.off ?? 0) + (l.past ? dt : 0);
+    if (!l.past && (d < .5 || l.t > 6)) l.past = true; if (!l.past) g.update(dt, dx / d, dz / d, 1.7, false, this.world); else if (l.off < 2.6) { g.idle += dt; g.face(me, dt); pose(g.up, l.happy ? 'wave' : 'idle', t); settle(g.up, 1 - Math.exp(-9 * dt)); g.kind = ''; g.mix = 0; }
+    else { const way = l.way ??= Math.sign(g.x - me.x) || 1; g.update(dt, way, 0, 1.45, false, this.world); if (g.speed < .3) l.still = (l.still ?? 0) + dt; if (l.still > .6) { l.way = -way; l.still = 0; } }
+    if (l.off < 12 && (far < 30 || l.off < 5)) return true; g.up.removeFromParent(); return false;
   }
 }

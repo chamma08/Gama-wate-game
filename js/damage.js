@@ -1,5 +1,6 @@
 // Dents, smoke and engines that give up. Every vehicle keeps its own marks until it is repaired.
 import * as THREE from 'three';
+import { fitDoors } from './doors.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), p = new THREE.Vector3(), at = new THREE.Vector3(), way = new THREE.Vector3(), m = new THREE.Matrix4(), inv = new THREE.Matrix4();
 export class Damage {
@@ -12,7 +13,7 @@ export class Damage {
   }
   // power: speed of the blow. nx, nz: the way the blow pushed the vehicle, so the mark is on the other side.
   hit(v, power, nx, nz) {
-    if (v.kind === 'cycle' || v.kind === 'tractor') return; const root = v.group ?? v.body, h = v.h; let M = this.marks.get(v); if (!M) this.marks.set(v, M = { harm: 0, list: [], n: 0, puff: 0 }); M.harm = clamp(M.harm + Math.max(0, power - 3) * (v.kind === 'bus' || v.kind === 'lorry' ? 1.3 : 2.6), 0, 100); if (power < 4.2 || M.n > 9) return M; M.n++;
+    if (v.kind === 'cycle' || v.kind === 'tractor') return; const root = v.group ?? v.body, h = v.h; let M = this.marks.get(v); if (!M) { if (v.lean && v.driver) fitDoors(v); this.marks.set(v, M = { harm: 0, list: [], n: 0, puff: 0 }); } M.harm = clamp(M.harm + Math.max(0, power - 3) * (v.kind === 'bus' || v.kind === 'lorry' ? 1.3 : 2.6), 0, 100); if (power < 4.2 || M.n > 9) return M; M.n++;
     // Where on the body: out from the middle against the push, as far as the sides reach.
     const s = Math.sin(h), c = Math.cos(h), lx = -(nx * c - nz * s), lz = -(nx * s + nz * c), front = Math.max(...v.circles) + v.r, side = v.r, k = Math.min(front / Math.max(.05, Math.abs(lz)), side / Math.max(.05, Math.abs(lx))), size = clamp(.45 + power * .055, .5, 1.15), deep = clamp(power * .02, .06, .3); at.set(lx * k, .75, lz * k); way.set(-lx, 0, -lz).normalize();
     root.updateWorldMatrix(true, true); inv.copy(root.matrixWorld).invert();
