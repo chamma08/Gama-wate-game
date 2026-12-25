@@ -1,6 +1,6 @@
 /* The screens round a match or a race */
 body.arena #sport { background: none; } #arena { position: absolute; inset: 0; pointer-events: none; --line: rgb(255 255 255 / .16); --sea: #14756f; --head: "Gemunu Libre", "Noto Sans Sinhala", "Nirmala UI", sans-serif; }
-#arena button { pointer-events: auto; } body.arena :is(#act, #second), body.arena #sport > :not(#arena, #spBig, #spMeter) { display: none !important; } #arena h2, #arena h3 { font-family: var(--head); line-height: 1.1; }
+#arena button { pointer-events: auto; } body.arena :is(#act, #second, #third), body.arena #sport > :not(#arena, #spBig, #spMeter) { display: none !important; } #arena h2, #arena h3 { font-family: var(--head); line-height: 1.1; }
 #arena[data-at=lobby] ~ #hud, body.arena:has(#arena:not([data-at=play])) #pad { display: none; }
 .arIcon { display: grid; place-items: center; flex: none; width: 34px; height: 34px; } .arIcon svg { width: 100%; height: 100%; }
 

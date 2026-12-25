@@ -6,7 +6,7 @@ The village is called Ranwella (රන්වැල්ල). A diesel train stops 
 
 Drive a three-wheeler, bus, lorry, tractor, car, motorbike or bicycle, carry passengers, walk the beach, play cricket, two-a-side beach volleyball (with a short lesson, a cup and slow-motion replays), race three-wheelers through the village, play carrom and Omi, and sit down for a tea at the wadiya.
 
-The game asks for your name and everyone in the village uses it. The story has 14 chapters, and there are 11 smaller village jobs, one of them about Grandpa's old three-wheeler. Take them in your own time: people with something for you have a **!** over their heads.
+The game asks for your name and everyone in the village uses it. The story has 15 chapters, and the last one is your choice: it ends well or badly, depending on how you have lived, and there are 11 smaller village jobs, one of them about Grandpa's old three-wheeler. Take them in your own time: people with something for you have a **!** over their heads.
 
 Choose how you look: skin, hair, beard, glasses, clothes and hats. You can change it any time from the pause menu.
 
@@ -14,13 +14,15 @@ Look after Grandpa's old garden by the paddy field and grow okra, chillies, toma
 
 Get to know the people of the village. Talk to them, bring them presents they like and take them out for tea, a walk on the beach or the sunset. With four of them it can grow into love, and one day a wedding by the sea.
 
-Save up to build a house by the sea in five stages, buy or rent vehicles, and put money into village businesses that pay you every morning. Look after your health, too. The village hospital has a reception, a doctor's room and a ward: the doctor listens to your chest, the nurse dresses the wound or puts you on a drip, and if you faint you wake up in bed there.
+Save up to build a house by the sea in five stages, buy vehicles (or steal them), and put money into village businesses that pay you every morning. Look after your health, too. The village hospital has a reception, a doctor's room and a ward: the doctor listens to your chest, the nurse dresses the wound or puts you on a drip, and if you faint you wake up in bed there.
 
 The weather changes by itself: sun, clouds, morning mist, showers and storms. The streets get wet, people open umbrellas, fish bite faster, and sometimes a rainbow follows. A full day and night takes 12 minutes.
 
 Put your hand out at a bus stop to ride the bus: pay the conductor, find a seat, ring the bell for your stop. The timekeeper at the bus stand pays for driving a shift on the town, coast or night route.
 
-Cricket can be played with village rules (one-tip-one-hand, over the garden wall is out, the dog may run off with the ball) or international rules (wides, no-balls, leg before wicket), 1, 2 or 5 overs a side.
+Cricket can be played with village rules (one-tip-one-hand, over the garden wall is out, the dog may run off with the ball) or international rules (wides, no-balls, leg before wicket), 1, 2 or 5 overs a side. The batter picks a real stroke from the button, the aim and where the ball lands: drives, back-foot punch, cut, pull, sweep, slog sweep, reverse sweep, flick, glance, late cut, scoop and blocks. Press the hard hit early to step out to the bowler; miss it and you can be stumped. Three bowlers take turns with their own actions (fast, slinging round-arm and spin), and you can bowl all of them. Strokes and actions are in `js/strokes.js`.
+
+You can live well or badly. Punch, rob a shop, take a vehicle that is not yours or drive on after an accident, and people call the police: up to three stars, officers on foot and in vans, an arrest, and a choice between a fine, a night in the cell or a bribe. Or help the hurt, hand in a lost purse, catch a thief and pay back what you took. Accidents dent vehicles, throw people down, make drivers get out and argue, and bring an ambulance. Traffic parks along the roads and in yards, not only in marked bays. The code is in `js/law.js`, `js/street.js`, `js/patrol.js`, `js/station.js`, `js/damage.js` and `js/parking.js`.
 
 From 1 December to 6 January there is a Christmas tree on the beach, with Santa and his three-wheeler, 12 lost presents to find, cake, crackers, carols, and fireworks at 8 pm and midnight. To see it at another time, add `?season=xmas` or `?season=newyear` to the address, or `?season=off` to hide it.
 
@@ -37,6 +39,7 @@ The village has 29 open shops of 14 kinds. Walk up to a counter to buy food, med
 | Horn, jump | Space | Blue button |
 | Fishing: cast, hook, reel in (hold) | Space or E | Yellow button |
 | Run | Shift | Push the stick all the way |
+| Punch | F | Red button |
 | Hat on or off | H | Button in the pause menu |
 | Map | M | Tap the round map |
 | My life: jobs, friends, farm and fishing, house, vehicles, businesses | L | House button |

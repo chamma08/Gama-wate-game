@@ -18,9 +18,9 @@ const KINDS = {
 };
 const FLEET = [
   ['bus', () => bus('#a3241c', '#e2ab22')], ['bus', () => bus('#e9e7e1', '#7a2bc4', 0)], ['bus', () => bus('#dfe6e8', '#12407a', 2)],
-  ...[['#dcd9cf', 'hatch'], ['#3c5880', 'saloon'], ['#8c9296', 'saloon'], ['#a3241c', 'hatch']].map(c => ['car', () => car(...c)]), ['van', () => van('#e8e6df', 'school')], ['lorry', () => lorry('#d9822b', 0, 0)],
-  ...['#7a1d1d', '#1c1c1f', '#1f4f9e'].map(c => ['bike', () => motorbike(c)]),
-  ...['#20613f', '#b3221b', '#22528a', '#1c1c1f', '#d9a61e', '#20613f'].map(c => ['tuk', () => tuk(c)]),
+  ...[['#dcd9cf', 'hatch'], ['#3c5880', 'saloon'], ['#8c9296', 'saloon'], ['#a3241c', 'hatch']].map(c => ['car', () => car(...c), c]), ['van', () => van('#e8e6df', 'school'), ['#e8e6df', 'school']], ['lorry', () => lorry('#d9822b', 0, 0), ['#d9822b', 0, 0]],
+  ...['#7a1d1d', '#1c1c1f', '#1f4f9e'].map(c => ['bike', () => motorbike(c), [c]]),
+  ...['#20613f', '#b3221b', '#22528a', '#1c1c1f', '#d9a61e', '#20613f'].map(c => ['tuk', () => tuk(c), [c]]),
 ];
 
 // Where buses pick people up: the piece of road they drive along, and how far down it.
@@ -56,10 +56,10 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = (k, dt) => 1 - Ma
 export class Traffic {
   constructor(scene) {
     this.scene = scene; this.rnd = random(5);
-    this.cars = FLEET.map(([kind, make], i) => {
+    this.cars = FLEET.map(([kind, make, paint_], i) => {
       const mesh = new THREE.Group(), body = driven(make()), { driver, seat, pose: sit, wheels, box, lamps } = body.userData, man = person({ ...seatedLook(driverLook(i)), helmet: kind === 'bike' ? ['#e8e6df', '#1c1c1f', '#b3221b'][i % 3] : null }); man.position.copy(driver); pose(man, sit); body.add(man); mesh.add(body); scene.add(mesh);
       const taken = kind === 'bus' ? BUS.seats.map((_, k) => k).filter(k => (k * 7 + i * 5) % 13 < 5) : [], back = kind === 'bus' ? taken.map(k => BUS.seats[k]) : kind === 'tuk' ? [[[.25, .77, -.72], [-.27, .77, -.72]], [], [[0, .77, -.72]], [[.26, .77, -.72]], [], [[-.26, .77, -.72], [.26, .77, -.72]]][i % 6] : kind === 'van' ? [[.4, .74, .72], [-.45, .74, -.55], [.2, .74, -.5], [.5, .74, -1.45], [-.2, .74, -1.4]] : i % 2 ? [[seat.x, seat.y, seat.z]] : [];
-      let crowd = null; if (back.length) body.add(crowd = riders(back, i + 3, kind)); let mate = null; if (kind === 'bus') { mate = conductor(i); hang(mate, i * 3); mate.position.set(HANG.x, HANG.y, HANG.z); mate.rotation.y = HANG.h; body.add(mate); } const zs = wheels.map(w => w.z), front = Math.max(...zs), rear = Math.min(...zs); return { kind, mate, taken, crowd, ...KINDS[kind], mesh, body, man, sit, wheels, box, lamps, front, base: front - rear, spin: 0, high: false, id: i };
+      let crowd = null; if (back.length) body.add(crowd = riders(back, i + 3, kind)); let mate = null; if (kind === 'bus') { mate = conductor(i); hang(mate, i * 3); mate.position.set(HANG.x, HANG.y, HANG.z); mate.rotation.y = HANG.h; body.add(mate); } const zs = wheels.map(w => w.z), front = Math.max(...zs), rear = Math.min(...zs); return { kind, paint: paint_, look: driverLook(i), mate, taken, crowd, ...KINDS[kind], mesh, body, man, sit, wheels, box, lamps, front, base: front - rear, spin: 0, high: false, id: i };
     });
     // All wheels of one size are drawn together, each turning at the speed of its own vehicle.
     { const sizes = new Map(); for (const v of this.cars) for (const w of v.wheels) { if (!sizes.has(w.key)) sizes.set(w.key, { geometry: w.geometry, list: [] }); sizes.get(w.key).list.push({ v, w }); } this.wheels = [...sizes.values()].map(({ geometry, list }) => { const m = new THREE.InstancedMesh(geometry, gloss, list.length); m.frustumCulled = false; m.receiveShadow = true; scene.add(m); return { m, list }; }); }
@@ -77,7 +77,7 @@ export class Traffic {
       if (hasEdge(a, b, c, d) && !(b === 5 && d === 5)) starts.push([[a, b], [c, d]]);
     for (const v of this.cars) {
       const [from, to] = starts.splice(Math.floor(this.rnd() * starts.length), 1)[0], l = lane(from, to);
-      Object.assign(v, { from, to, lane: l, turning: false, path: along(l), s: 5 + this.rnd() * 17, v: 4, a: 0, stun: 0, wait: 0, held: 0, ignore: 0, aside: 0, goal: 0, asideFor: 0, honk: 0, near: 0, rage: 0, hush: 0, honks: 0, chat: 0, go: false, asked: 0, dwell: 0, been: '', lag: 0, signal: 0, roll: 0, pitch: 0, rollV: 0, pitchV: 0, steer: 0, max: v.cruise * (.88 + this.rnd() * .24), calm: .8 + this.rnd() * .6, sway_: this.rnd() * 9 });
+      Object.assign(v, { from, to, lane: l, turning: false, path: along(l), s: 5 + this.rnd() * 17, v: 4, a: 0, stun: 0, wait: 0, held: 0, ignore: 0, aside: 0, goal: 0, asideFor: 0, honk: 0, near: 0, rage: 0, hush: 0, honks: 0, chat: 0, go: false, asked: 0, dwell: 0, errand: 0, been: '', lag: 0, signal: 0, roll: 0, pitch: 0, rollV: 0, pitchV: 0, steer: 0, max: v.cruise * (.88 + this.rnd() * .24), calm: .8 + this.rnd() * .6, sway_: this.rnd() * 9 });
       this.plan(v); const P = point(v.path, v.s); v.bx = P.x - P.fx * v.base; v.bz = P.z - P.fz * v.base; v.h = Math.atan2(P.fx, P.fz); this.place(v, .016);
     }
     for (const c of this.cows) {
@@ -115,7 +115,7 @@ export class Traffic {
       if (far) spots: for (const q of round(a)) { if (`${q}` === `${b}`) continue; for (const p of round(q)) { if (`${p}` === `${a}`) continue; const l = lane(p, q), s = 9, P = point(along(l), s); if (Math.hypot(P.x - at.x, P.z - at.z) < 40 || seen(P.x, P.z) || this.cars.some(o => o !== far.v && Math.hypot(o.x - P.x, o.z - P.z) < 14)) continue; v = far.v; this.put(v, p, q, s); break spots; } } }
     this.send(v, i); v.called = nameOf(HALTS[i][0], HALTS[i][1]); v.skip = false; return v;
   }
-  put(v, a, b, s) { const l = lane(a, b), P = point(along(l), s); Object.assign(v, { from: a, to: b, lane: l, turning: false, path: along(l), s, v: 5, a: 0, aside: 0, goal: 0, held: 0, wait: 0, dwell: 0, leaving: 0, been: '', course: null }); this.plan(v); v.bx = P.x - P.fx * v.base; v.bz = P.z - P.fz * v.base; v.h = Math.atan2(P.fx, P.fz); this.place(v, .016); }
+  put(v, a, b, s) { const l = lane(a, b), P = point(along(l), s); Object.assign(v, { from: a, to: b, lane: l, turning: false, path: along(l), s, v: 5, a: 0, aside: 0, goal: 0, held: 0, wait: 0, dwell: 0, leaving: 0, been: '', course: null, errand: 0, stun: 0, rage: 0 }); this.plan(v); v.bx = P.x - P.fx * v.base; v.bz = P.z - P.fz * v.base; v.h = Math.atan2(P.fx, P.fz); this.place(v, .016); }
   // Choose the way at the next junction early, so the indicator can go on and the speed can come down in time.
   plan(v) {
     const [a, b] = v.to, ways = [[a + 1, b], [a - 1, b], [a, b + 1], [a, b - 1]].filter(([c, d]) => hasEdge(a, b, c, d) && !(c === v.from[0] && d === v.from[1]));
@@ -127,7 +127,7 @@ export class Traffic {
     v.plan_ = { to, lane: l, side, path: curve(o.to, c, l.from), fast: side ? v.turn * (side < 0 ? 1.3 : 1) : v.max * .86 }; v.go = false; v.asked = 0;
   }
   next(v) {
-    if (v.turning) { v.turning = false; v.path = along(v.lane); v.leaving = v.half + v.front + 1; this.plan(v); return; }
+    if (v.turning) { v.turning = false; v.path = along(v.lane); v.errand = v.kind !== 'bus' && !v.lane.halt && this.rnd() < .16 ? 11 + this.rnd() * (v.path.len - 24) : 0; v.leaving = v.half + v.front + 1; this.plan(v); return; }
     const n = v.plan_; v.node = `${v.to}`; v.turning = true; v.side = n.side; v.path = n.path; v.lane = n.lane; v.from = v.to; v.to = n.to; v.fast = n.fast; v.skip = false;
   }
   // The front wheels follow the path and the back wheels are drawn after them, as on a real vehicle.
@@ -198,11 +198,11 @@ export class Traffic {
       // Come down to the speed of the bend before reaching it, and stop at the line when the junction is taken.
       if (v.turning) top = v.fast; else { top = Math.min(top, Math.sqrt(v.plan_.fast ** 2 + 2 * v.brake * .75 * Math.max(0, left))); if (left < 5 + v.v * v.v / (2 * v.brake) + v.v * .6 && !this.mayGo(v, player) && left - over + .2 < room) { room = Math.max(.05, left - over + 1.2); ahead = 0; } }
       // Buses pull in where people wait.
-      const halt = v.kind === 'bus' && !v.turning && !v.skip && v.been !== v.lane.key && v.lane.halt; if (halt) { const d = halt + v.front - v.s; if (d < -1) v.been = v.lane.key; else if (d + 1.3 < room) { room = Math.max(.05, d + 1.3); ahead = 0; if (d < .7 && v.v < .3) { v.dwell = v.called === v.lane.key ? 16 : 5 + this.rnd() * 4; v.called = null; v.been = v.lane.key; if (this.close(v, player) > .3) sound.door?.(this.close(v, player)); } } } if (v.dwell > 0) { v.dwell -= dt; if (v.dwell < .7 && v.lag < 12 && this.passing(v)) { v.dwell = .7; v.lag += dt; } } else v.lag = 0;
+      const halt = !v.turning && (v.kind === 'bus' ? !v.skip && v.been !== v.lane.key && v.lane.halt : v.errand); if (halt) { const d = halt + v.front - v.s; if (d < -1) { v.been = v.lane.key; v.errand = 0; } else if (d + 1.3 < room) { room = Math.max(.05, d + 1.3); ahead = 0; if (d < .7 && v.v < .3) { v.dwell = v.kind !== 'bus' ? 9 + this.rnd() * 16 : v.called === v.lane.key ? 16 : 5 + this.rnd() * 4; v.errand = 0; v.called = null; v.been = v.lane.key; if (v.kind === 'bus' && this.close(v, player) > .3) sound.door?.(this.close(v, player)); } } } if (v.dwell > 0) { v.dwell -= dt; if (v.dwell < .7 && v.lag < 12 && this.passing(v)) { v.dwell = .7; v.lag += dt; } } else v.lag = 0;
       // The usual rule of the road: keep a gap that grows with speed, and brake harder the faster it closes.
       const v0 = Math.max(.5, top), close = v.v - ahead, hold = 1.5 + v.v * 1.05 * v.calm + v.v * close / (2 * Math.sqrt(v.acc * v.brake)); let a = v.acc * (1 - (v.v / v0) ** 4 - (Math.max(1.5, hold) / Math.max(.15, room)) ** 2); const sudden_ = who === 'player' || who === 'folk' || who === 'cow'; a = clamp(a, sudden_ ? -12 : -7, v.acc); if (v.stun > 0 || v.dwell > 0) a = -6;
       v.a += (a - v.a) * ease(a < -4 ? 18 : 5, dt); if (v.v < .06 && a <= .02) { v.v = 0; v.a *= Math.exp(-8 * dt); } else v.v = Math.max(0, v.v + v.a * dt); if (gap < .25 && v.v > 0) v.v *= Math.exp(-14 * dt);
-      v.goal = halt && halt + v.front - v.s < 12 || v.dwell > .6 ? .9 : this.dodge(v, bodies, player); { const was = v.aside, step = v.v * dt * (v.v < 2 ? .9 : .42); v.aside += clamp((v.goal - v.aside) * ease(3, dt), -step, step); v.slide = v.v > .3 ? Math.atan2(v.aside - was, v.v * dt) : (v.slide || 0) * .95; }
+      v.goal = halt && halt + v.front - v.s < 12 || v.dwell > .6 ? v.kind === 'bus' ? .9 : v.r > .9 ? 1.4 : 1.75 : this.dodge(v, bodies, player); { const was = v.aside, step = v.v * dt * (v.v < 2 ? .9 : .42); v.aside += clamp((v.goal - v.aside) * ease(3, dt), -step, step); v.slide = v.v > .3 ? Math.atan2(v.aside - was, v.v * dt) : (v.slide || 0) * .95; }
       if (v.goal < -1 && !v.past && v.honk <= 0 && Math.hypot(v.x - player.x, v.z - player.z) < 16) { v.honk = 4; sound.traffic(v.kind === 'bus', this.close(v, player) * .8); } v.past = v.goal < -1; // a toot before overtaking
       v.signal = v.dwell > .6 || halt && halt + v.front - v.s < 14 ? 1 : v.turning ? v.side : v.goal < -1 ? -1 : left < 19 ? v.plan_.side : 0;
       v.wait = v.v < .3 ? v.wait + dt : 0;
@@ -218,7 +218,7 @@ export class Traffic {
       v.s += v.v * dt; while (v.s >= v.path.len) { v.s -= v.path.len; if (v.turning) v.last = v.path; this.next(v); }
       // An empty three-wheeler going past someone on foot asks for a hire.
       if (v.kind === 'tuk' && player.phase != null && this.hailed <= 0 && v.v > 2 && who !== 'player' && Math.hypot(v.x - player.x, v.z - player.z) < 11) { this.hailed = 16; sound.traffic(false, .5); this.shout(v, 'hail', sound); }
-      this.place(v, dt); const far = Math.hypot(v.x - player.x, v.z - player.z), show = far < (v.kind === 'tuk' ? 110 : 60); v.man.visible = show; if (v.mate && !v.cabin) v.mate.visible = far < 75;
+      this.place(v, dt); const far = Math.hypot(v.x - player.x, v.z - player.z), show = far < (v.kind === 'tuk' ? 110 : 60); v.man.visible = show && !v.out; if (v.mate && !v.cabin) v.mate.visible = far < 75;
       if (show && (v.rage > 0 || v.shook || v.chat > 0)) { pose(v.man, v.sit, v.t); if (v.rage > 0) shake(v.man, v.t); else if (v.chat > 0) v.man.userData.torso.rotation.y = Math.atan2(Math.sin(Math.atan2(player.x - v.x, player.z - v.z) - v.mesh.rotation.y), Math.cos(Math.atan2(player.x - v.x, player.z - v.z) - v.mesh.rotation.y)) * .35; v.shook = v.rage > 0 || v.chat > 0; }
       else if (far < 26) v.man.userData.torso.rotation.y = v.steer * .55;
     }

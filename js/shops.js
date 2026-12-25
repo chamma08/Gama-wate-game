@@ -7,7 +7,7 @@ import { anybody, SKINS, CLOTH } from './looks.js';
 import { tell } from './talk.js';
 import { say, lasts, ready } from './voice.js';
 import { BONDS } from './script.js';
-import { SHOP as S, PALS, rupees } from './text.js';
+import { SHOP as S, PALS, LAW, HURT, rupees } from './text.js';
 import { save, store } from './save.js';
 import { CROPS, stash, worth, empty } from './farm.js';
 import { PLACES, WADIYA } from './town.js';
@@ -52,9 +52,9 @@ export class Shops {
     for (const f of this.fronts) {
       const d = Math.hypot(f.cx - b.x, f.cz - b.z); f.inside.visible = f.i % 5 ? f.inside.visible || d < this.far : d < this.far; if (f.shut) continue; const on = this.isOpen(f), want = on && d < 40 && !(film && f.type === 'garage'); let a = this.here[f.i]; if (on && d < best) { best = d; near = f; }
       if (want && !a && this.t > this.made) { this.made = this.t + .3; a = this.person(f); } if (a && (d > 48 || !want && d > 14 || !on && this.talking !== a)) { a.face_.gone(); a.gone(); delete this.here[f.i]; continue; } if (!a) continue;
-      const D = Math.hypot(a.x - b.x, a.z - b.z), front = (b.x - f.cx) * f.sn + (b.z - f.cz) * f.cs > 3.9; a.face = D < 8 && front && !a.busy ? Math.atan2(b.x - a.x, b.z - a.z) : a.home; if (this.talking === a) a.rest = a.until > this.t ? 'talk' : 'idle'; else a.rest = a.stop_ > this.t ? 'wave' : 'idle';
+      const D = Math.hypot(a.x - b.x, a.z - b.z), front = (b.x - f.cx) * f.sn + (b.z - f.cz) * f.cs > 3.9; a.face = D < 8 && front && !a.busy ? Math.atan2(b.x - a.x, b.z - a.z) : a.home; if (this.talking === a) a.rest = a.until > this.t ? 'talk' : 'idle'; else a.rest = a.stop_ > this.t ? 'wave' : 'idle'; if (a.scared > this.t) a.rest = 'yield';
       // A call to those who walk by, and the ring of the kottu blades.
-      if (playing && free && !film && !this.me.vehicle && front && D < 6.5 && D > 3 && this.t > (a.called ?? 0) && this.t > (this.quiet ?? 0)) { a.called = this.t + 80; this.quiet = this.t + 14; a.stop_ = this.t + 1.7; const l = BONDS[`shop_${f.type}`].hello; ready([l[0]], WOMEN.includes(f.type) ? 'f' : 'm'); a.until = this.t + lasts(l[0]); say(l[0], voice(VOICE[f.type]), .6); this.bubble(a, l[0]); }
+      if (playing && free && !film && !this.me.vehicle && front && D < 6.5 && D > 3 && !this.law.stars && !this.law.owes(f.i) && this.t > (a.called ?? 0) && this.t > (this.quiet ?? 0)) { a.called = this.t + 80; this.quiet = this.t + 14; a.stop_ = this.t + 1.7; const l = BONDS[`shop_${f.type}`].hello; ready([l[0]], WOMEN.includes(f.type) ? 'f' : 'm'); a.until = this.t + lasts(l[0]); say(l[0], voice(VOICE[f.type]), .6); this.bubble(a, l[0]); }
       if (f.type === 'kottu') { if (!a.act && D < 22 && this.talking !== a && this.t % 13 < 5) a.play('chop', { rate: 2.2 }); if (a.act && D < 20) { const n = Math.floor(this.t * 5.5); if (n !== a.beat && n % 8 < 6) { a.beat = n; sfx.clack(1500 * Math.max(.1, 1 - D / 20)); } } }
       if (D < 32) { this.story.live_.call({ t: this.t }, a, dt); a.update(dt); }
     }
@@ -67,24 +67,26 @@ export class Shops {
 
   // ---- the talk box
   title(k) { return S.types[this.fronts[k].type]; }
-  greet(a) { const k = a.front.type, B = BONDS[`shop_${k}`]; this.talking = a; this.sub = ''; this.work = null; this.queue = []; ready(Object.values(B).map(l => l[0]), WOMEN.includes(k) ? 'f' : 'm'); this.speak(a, k === 'post' && this.sent() >= 3 && !this.job ? B.over : B.hello); }
+  greet(a) { const k = a.front.type, B = BONDS[`shop_${k}`]; this.talking = a; this.sub = ''; this.work = null; this.queue = []; ready(Object.values(B).map(l => l[0]), WOMEN.includes(k) ? 'f' : 'm'); this.speak(a, this.law.owes(a.front.i) ? [HURT.banned] : k === 'post' && this.sent() >= 3 && !this.job ? B.over : B.hello); }
   speak(a, l) { $('askName').textContent = this.title(a.key); const s = this.say(VOICE[a.front.type], l); a.until = this.t + s; return s; }
   gone() { if (this.work?.got) { save.bank += this.work.got; store(); this.popup(S.earned(rupees(this.work.got))); } this.talking = null; this.work = null; this.queue = []; this.leave(); }
   leave() { if (this.guest) { this.guest.gone(); this.guest = null; } }
   day() { const m = save.mart; if (m.day !== save.day) Object.assign(m, { day: save.day, sent: 0, gave: 0 }); return m; }
   sent() { return this.day().sent; }
   menu(a) {
+    const i = a.front.i, owes = this.law.owes(i); if (owes) return [['amends', LAW.amends(rupees(owes)), save.bank < owes], ['bye', S.bye]];
     const type = a.front.type; if (this.work) return this.work.list.map(k => [`pick:${k}`, S.goods[k]]); const poor = n => save.bank < n, l = [];
     for (const k of SELLS[type]) {
       if (ITEM[k]) l.push([k, PALS.give(S.goods[k], rupees(ITEM[k][0])), poor(ITEM[k][0])]); else if (k[0] === '+') { const g = k.slice(1); l.push([k, PALS.give(S.present(PALS.gifts[g]), rupees(GIVE[g])), poor(GIVE[g])]); }
       else if (k === 'work') l.push([k, type === 'phone' ? S.mend : S.work, save.energy < TIRES]); else if (k === 'sell') l.push([k, worth() ? PALS.sell(rupees(worth())) : S.nothing, !worth()]); else if (k === 'parcel') l.push(this.job ? ['where', S.where(this.job.name)] : [k, S.parcel(this.sent()), this.sent() >= 3]);
       else if (k === 'compost') l.push([k, PALS.give(S.compost, rupees(150)), poor(150) || !save.beds.some(s => s && s.g < CROPS[s.k].h)]); else if (k === 'donate') l.push([k, this.day().gave ? S.donated : PALS.give(S.donate, rupees(500)), poor(500) || !!this.day().gave]); else l.push([k, OTHER[k] ? PALS.give(S[k], rupees(OTHER[k])) : S[k], OTHER[k] ? poor(OTHER[k]) : false]);
     }
-    l.push(['bye', S.bye]); return l;
+    if (!this.story.busy && !this.law.stars) l.push(['rob', LAW.rob]); l.push(['bye', S.bye]); return l;
   }
   pay(n) { if (save.bank < n) { this.popup(S.poor); return false; } save.bank -= n; store(); sfx.pay(); return true; }
   feed(e = 0, h = 0, w = 0) { save.water = Math.min(100, save.water + w); save.energy = Math.min(100, save.energy + e); save.health = Math.min(100, save.health + h); store(); return [e && S.energy(e), w && S.water(w), h && S.health(h)].filter(Boolean).join(' · '); }
   answer(a, id) {
+    if (id === 'rob') { this.speak(a, [HURT.till]); a.rest = 'yield'; a.scared = this.t + 6; this.later(1.5, () => { this.law.robShop(a.front.i, ['grocery', 'pharmacy', 'garage', 'hardware'].includes(a.front.type)); this.part(); }); return 'wait'; } if (id === 'amends') { if (this.law.repay(a.front.i)) this.speak(a, [HURT.square]); return 'give'; }
     const type = a.front.type, B = BONDS[`shop_${type}`]; if (id.startsWith('pick:')) return this.hand(a, id.slice(5));
     if (ITEM[id]) { const [c, e, h, w] = ITEM[id]; if (!this.pay(c)) return; const eat = () => { sfx.munch(); this.popup(`${S.goods[id]}\n${this.feed(e, h, w)}`); }; const s = this.speak(a, B.sold); if (type === 'kottu') { a.busy = true; for (let k = 0; k < 3; k++) this.later(.2 + k * .75, () => { a.play('chop', { rate: 2.4 }); }); this.later(Math.max(2.6, s), () => { a.busy = false; eat(); this.again(); }); return 'wait'; } this.later(.9, eat); return 'give'; }
     if (id[0] === '+') { const g = id.slice(1); if (!this.pay(GIVE[g])) return; stash(g, 1, 0); store(); this.speak(a, B.sold); this.popup(`${PALS.gifts[g]}\n${S.bag}`); return 'give'; }

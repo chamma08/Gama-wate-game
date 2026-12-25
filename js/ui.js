@@ -21,11 +21,11 @@ export function chat(name, text) { $('chat').children[0].textContent = `${shown(
 export function meal(id, left) { $('meal').hidden = left <= 0; if (last.meal !== id) { last.meal = id; $('meal').children[0].textContent = MENU.find(m => m.id === id).name; } $('meal').children[1].firstElementChild.style.transform = `scaleX(${left})`; }
 export function clearHud() { for (const b of talks) { b.who = null; b.until = 0; b.p.hidden = true; } speechUntil = 0; hide('speech', true); $('pop').classList.remove('on'); }
 
-export function hud({ now, hour, sign = '', left, overtime, rides, hint, dist, prompt, second, vehicle, coarse, job }) {
+export function hud({ now, hour, sign = '', left, overtime, rides, hint, dist, prompt, second, third = '', vehicle, coarse, job }) {
   set('money', rupees(save.bank + (left != null ? rides.earned : 0))); const m = Math.floor(hour * 6) * 10; set('sky', sign); set('clock', `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`); set('day', LIFE.day(save.day));
   hide('timer', left == null); if (left != null) { const s = Math.max(0, Math.ceil(overtime ?? left)); set('timer', overtime != null ? `+${s}` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`); $('timer').classList.toggle('low', left < 20); }
   const r = rides.current ?? rides.offer; hide('card', !r && !job); if (job) { set('who', job.who); set('trait', job.trait); set('where', job.where); bar('mood', job.mood, 60, 30); } else if (r) { set('who', r.type.name); set('trait', r.type.trait); set('where', rides.current ? `${T.to(r.to.name)}, ${T.metres(dist)}` : T.fare(r.to.name, rupees(r.fare))); bar('mood', r.mood, 60, 30); }
-  set('hint', hint); if (now > speechUntil) hide('speech', true); hide('prompt', !prompt || coarse); if (prompt) { if (last.prompt !== prompt) { last.prompt = prompt; $('prompt').children[1].textContent = prompt; } } set('act', prompt); set('second', second);
+  set('hint', hint); if (now > speechUntil) hide('speech', true); hide('prompt', !prompt || coarse); if (prompt) { if (last.prompt !== prompt) { last.prompt = prompt; $('prompt').children[1].textContent = prompt; } } set('act', prompt); set('second', second); hide('third', !third); if (third) set('third', third);
   hide('dash', !vehicle); if (vehicle) dash(vehicle);
 }
 
@@ -49,7 +49,7 @@ function base() {
   rect(X0, Z0, 262, 158, '#3c4a3a'); rect(X0, 116, 262, 139, '#8d7d58'); rect(X0, 138, 262, 158, '#1d5266'); for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) rect(-105 + i * 44, -105 + j * 44, -71 + i * 44, -71 + j * 44, '#4b4d4c'); rect(-105, -61, -27, -27, '#4f7a3f'); rect(27, -17, 105, 17, '#6d7f3c'); rect(-218, -57, -134, 3, '#6d7f3c'); rect(134, -77, 218, -37, '#6d7f3c'); rect(-226, 28, -116, 104, '#35513a'); g.fillStyle = '#1d5266'; g.beginPath(); g.arc(mx(172), mz(42), 35 * K, 0, 7); g.fill();
   for (const [c, add] of [['#22262a', 4], ['#c9cbc8', 0]]) { g.strokeStyle = c; g.lineCap = 'round'; for (const e of EDGES) { g.lineWidth = (e.half * 1.7 + add * .6) * K; g.beginPath(); g.moveTo(mx(e.x0), mz(e.z0)); g.lineTo(mx(e.x1), mz(e.z1)); g.stroke(); } }
   g.strokeStyle = '#8a8d90'; g.lineWidth = 5; g.setLineDash([9, 6]); g.beginPath(); g.moveTo(0, mz(-129)); g.lineTo(W * K, mz(-129)); g.stroke(); g.setLineDash([]);
-  g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 17px sans-serif'; for (const l of LOTS) { const x = mx(l.x), z = mz(l.z); g.fillStyle = '#2563c9'; g.fillRect(x - 11, z - 11, 22, 22); g.fillStyle = '#fff'; g.fillText('P', x, z + 1); } g.textBaseline = 'alphabetic'; return sheet;
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 17px sans-serif'; for (const l of LOTS) if (l.mark) { const x = mx(l.x), z = mz(l.z); g.fillStyle = '#2563c9'; g.fillRect(x - 11, z - 11, 22, 22); g.fillStyle = '#fff'; g.fillText('P', x, z + 1); } g.textBaseline = 'alphabetic'; return sheet;
 }
 const spot = p => p.key === 'wadiya' ? WADIYA : p;
 const dot = (g, x, z, r, c, edge = '#14161a') => { g.beginPath(); g.arc(x, z, r, 0, 7); g.fillStyle = c; g.fill(); g.lineWidth = r * .32; g.strokeStyle = edge; g.stroke(); };

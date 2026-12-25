@@ -19,14 +19,15 @@ const bay = (key, i) => { const k = bayOf(key, i); return [k.x, k.z, k.h]; };
 export const PARKED = [
   ['tuk', ...bay('wadiya', 0), '#b3221b'], ['bike', -36.5, 119.2, 2.4, '#1f4f9e'], ['cycle', -52.4, 119.4, 2.2, '#1c5a35'], ['car', ...bay('hotel', 0), '#e2dfd5'], ['bus', 0, 4.8, Math.PI / 2, '#e9e7e1', '#a3170f', 1], ['tractor', ...bay('farm'), '#a8261e'],
   ['tuk', ...bay('station', 0), '#20613f', undefined, 'new'], ['bike', ...bay('tea', 0), '#7a1d1d'], ['car', ...bay('clinic'), '#6f7f8c', 'hatch'], ['van', ...bay('west'), '#dfe3e2'], ['lorry', ...bay('light'), '#1f6f8f', 1, 1], ['cycle', ...bay('lake', 0), '#7a1d1d'], ['bike', ...bay('estate', 0), '#262a30'], ['tractor', ...bay('field'), '#22528a'], ['cycle', ...bay('school', 0), '#22528a'],
+  ['car', ...bay('house1'), '#8c9296', 'saloon'], ['tuk', ...bay('house2'), '#d9a61e'], ['car', ...bay('house3'), '#3c5880', 'saloon'], ['bike', ...bay('house4'), '#1f4f9e'], ['car', ...bay('house5'), '#a3241c', 'hatch'], ['tuk', ...bay('shops'), '#22528a'], ['bike', ...bay('market'), '#1c1c1f'],
 ];
 
 // Push a circle out of walls, posts and other vehicles. Slides along what it touches.
 export function resolve(o, ends, r, world, self) {
-  let power = 0, what = null; const s = Math.sin(o.h), c = Math.cos(o.h);
+  let power = 0, what = null, nx_ = 0, nz_ = 0; const s = Math.sin(o.h), c = Math.cos(o.h);
   for (const end of ends) {
     let x = o.x + s * end, z = o.z + c * end;
-    const push = (nx, nz, depth, vx, vz, thing) => { o.x += nx * depth; o.z += nz * depth; x += nx * depth; z += nz * depth; const into = -((o.vx - vx) * nx + (o.vz - vz) * nz); if (into > 0) { o.vx += nx * into * 1.08; o.vz += nz * into * 1.08; if (into > power) { power = into; what = thing; } } };
+    const push = (nx, nz, depth, vx, vz, thing) => { o.x += nx * depth; o.z += nz * depth; x += nx * depth; z += nz * depth; const into = -((o.vx - vx) * nx + (o.vz - vz) * nz); if (into > 0) { o.vx += nx * into * 1.08; o.vz += nz * into * 1.08; if (into > power) { power = into; what = thing; nx_ = nx; nz_ = nz; } } };
     const cell = world.town.near(x, z);
     for (const b of cell.boxes) {
       if (x < b.x0 - r || x > b.x1 + r || z < b.z0 - r || z > b.z1 + r) continue;
@@ -36,7 +37,7 @@ export function resolve(o, ends, r, world, self) {
     for (const p of cell.posts) { const dx = x - p.x, dz = z - p.z, m = r + p.r, d = Math.hypot(dx, dz); if (d < m && d > 1e-4) push(dx / d, dz / d, m - d, 0, 0, 'post'); }
     for (const k of world.hulls(x, z, self)) { const dx = x - k.x, dz = z - k.z, m = r + k.r, d = Math.hypot(dx, dz); if (d < m && d > 1e-4) push(dx / d, dz / d, m - d, k.vx, k.vz, k.owner); }
   }
-  const B = world.town.bounds, J = B.jetty; o.x = clamp(o.x, B.x0, B.x1); if (o.z > 136.8 && Math.abs(o.x - J.x) < J.w + .5) { o.x = clamp(o.x, J.x - J.w, J.x + J.w); o.z = clamp(o.z, B.z0, J.z1 - .35); } else o.z = clamp(o.z, B.z0, B.z1); return { power, what };
+  const B = world.town.bounds, J = B.jetty; o.x = clamp(o.x, B.x0, B.x1); if (o.z > 136.8 && Math.abs(o.x - J.x) < J.w + .5) { o.x = clamp(o.x, J.x - J.w, J.x + J.w); o.z = clamp(o.z, B.z0, J.z1 - .35); } else o.z = clamp(o.z, B.z0, B.z1); return { power, what, nx: nx_, nz: nz_ };
 }
 
 export class Vehicle {
@@ -58,7 +59,7 @@ export class Vehicle {
     if (thr > 0) vf += (vf < 0 ? brake : acc * load.pull * Math.max(0, 1 - Math.max(0, vf / max) ** 2.2)) * thr * dt; else if (thr < 0) vf = vf > .3 ? Math.max(0, vf + brake * thr * dt) : Math.max(vf - acc * .7 * dt, -Math.min(5, s.max * .4)); else vf *= Math.exp(-.45 * dt), vf -= Math.sign(vf) * Math.min(Math.abs(vf), 2.6 * dt);
     if (vf > max) vf -= (vf - max) * ease(3, dt);
     s.vx = fx * vf - fz * vl; s.vz = fz * vf + fx * vl; s.x += s.vx * dt; s.z += s.vz * dt; s.crashWait -= dt; s.holeWait -= dt;
-    const i = resolve(s, s.circles, s.r, world, s); if (i.power > 3.6 && s.crashWait <= 0) { s.crashWait = .8; hit(i.power, i.what); }
+    const i = resolve(s, s.circles, s.r, world, s); if (i.power > 3.6 && s.crashWait <= 0) { s.crashWait = .8; hit(i.power, i.what, i); }
     s.speed = s.vx * Math.sin(s.h) + s.vz * Math.cos(s.h);
     if (s.holeWait <= 0 && Math.abs(s.speed) > 5) for (const o of world.town.holes) if ((o.x - s.x) ** 2 + (o.z - s.z) ** 2 < 1.2) { s.holeWait = .7; s.dip = -1.7; bump(); break; }
     this.place(dt, (vf - before) / Math.max(dt, .001), world.town.height(s.x, s.z, s.surface));

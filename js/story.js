@@ -11,7 +11,9 @@ import { shown, onLang } from './lang.js';
 import { Runner, along } from './runner.js';
 import { PITCH, COURT, WADIYA } from './town.js';
 import { park, setDown } from './parking.js';
-import { rupees } from './text.js';
+import { LAW, rupees } from './text.js';
+import { Patrol, OFFICER } from './patrol.js';
+import { AT } from './station.js';
 import { LINES, SAY, TITLES, NAMES, voiceOf, FUND, GAIN, CREDITS, ABOUT, JOBS } from './script.js';
 
 // A sheet of old paper with somebody's words on it.
@@ -23,6 +25,7 @@ function letter(text, from) {
 
 const $ = id => document.getElementById(id), STOP = Symbol('stopped'), v3 = (...a) => new THREE.Vector3(...a), WOMEN = ['cook', 'achchi', 'dilini', 'nurse', 'emma', 'teacher', 'nethmi', 'tharushi'];
 export const LOOKS = {
+  police: { ...OFFICER(0), fine: true },
   siri: { skin: 2, top: '#e9e2d0', bottom: '#4a5a3c', hair: '#a9a49a', moustache: true, skirt: true, fine: true }, mudalali: { skin: 0, top: '#efe7d4', bottom: '#6b2a2a', hair: '#5a5650', moustache: true, skirt: true, fine: true },
   wickrama: { skin: 1, top: '#dfe6ee', bottom: '#1f232b', hair: '#17130f', prop: 'office', fine: true }, bandu: { skin: 0, top: '#a8432c', bottom: '#2b3542', hair: '#151210', moustache: true, fine: true },
   cook: { skin: 1, top: '#c79a2e', bottom: '#5b2a68', hair: '#151210', skirt: true, female: true, sash: '#5b2a68', fine: true }, sandun: { skin: 1, top: '#2f7d4a', bottom: '#23303f', hair: '#120f0d', fine: true },
@@ -40,7 +43,7 @@ const POST = { siri: [-6, -114.2, 1.2], bandu: [-81.5, 103.6, .2], sandun: [PITC
 const main = (n, who, hour, pay, post = POST[who]) => ({ id: `m${n}`, n: n - 1, who, hour, pay, post, main: true, after: n - 1, run: `part${n}`, respect: 3 }), side = (id, who, post, after, pay, o = {}) => ({ id, who, post, after, pay, run: id, respect: 1, ...o });
 export const MISSIONS = [
   main(1, 'siri', 7.2, 500), main(2, 'bandu', 8.6, 700), main(3, 'sandun', 15.2, 600), main(4, 'sandun', 15.8, 900), main(5, 'mahout', 9.4, 800), main(6, 'chaminda', 16.4, 1000), main(7, 'mudalali', 16.9, 1500),
-  main(8, 'mudalali', 8.2, 1000), main(9, 'siri', 17.9, 1200, [4.4, 15.7, .1]), main(10, 'chaminda', 9.5, 1800), main(11, 'achchi', 10, 1500), main(12, 'bandu', 16.6, 2500), main(13, 'silva', 15, 5000, [1.4, 104.5, .1]), main(14, 'mahout', 19.2, 8000, [-78.4, 104.5, .1]),
+  main(8, 'mudalali', 8.2, 1000), main(9, 'siri', 17.9, 1200, [4.4, 15.7, .1]), main(10, 'chaminda', 9.5, 1800), main(11, 'achchi', 10, 1500), main(12, 'bandu', 16.6, 2500), main(13, 'silva', 15, 5000, [1.4, 104.5, .1]), main(14, 'mahout', 19.2, 8000, [-78.4, 104.5, .1]), main(15, 'siri', 17.2, 5000, [4.4, 15.7, .1]),
   side('tuk', 'siri', [-35.4, 115.2, 2.9], 1, 600), side('pills', 'achchi', POST.achchi, 1, 500), side('flowers', 'dilini', [39.4, 59.8, .1], 1, 800), side('school', 'teacher', [31.6, -27.7, .1], 1, 700), side('nuts', 'gardener', [-168, 28.5, Math.PI], 1, 800), side('duel', 'chaminda', [-49.6, 59.6, .1], 2, 2000), side('photos', 'emma', [-4, 104.5, .1], 2, 1200), side('teas', 'mudalali', POST.mudalali, 2, 600, { again: true }), side('recipe', 'cook', [-75, -71.9, .1], 3, 1000), side('thief', 'emma', [-70.2, -71.9, .1], 4, 700), side('nightrace', 'kasun', [-5.4, 15.7, .1], 3, 900, { again: true, night: true }),
 ];
 const CANE = [[146, 10], [131, 34], [203, 14], [212, 46]], FOLKS = [[-44, 63.4, 'achchi'], [-88, -24.6, 'sandun'], [0, 19.4, 'mahout']];
@@ -84,7 +87,7 @@ export class Story {
     for (const k of this.waiting.keys()) { const s = this.cast[k]?.bang; if (s) { s.position.y = 2.32 + Math.sin(this.t * 2.6) * .07; const d = Math.hypot(this.cast[k].x - b.x, this.cast[k].z - b.z); s.scale.setScalar(clamp(d * .045, .55, 2.6)); s.position.y += clamp(d * .02, 0, 1.1); } }
   }
   // Say yes or no.
-  ask(m) { this.deal({ title: this.title_(m), tag: m.main ? `${SAY.story}, ${SAY.chapter(m.n + 1)}` : SAY.side, text: this.about(m), note: SAY.prize(rupees(m.pay)), buttons: [[SAY.accept, () => this.start(m)], [SAY.notNow, null]] }); }
+  ask(m) { this.deal({ title: this.title_(m), tag: m.main ? `${SAY.story}, ${SAY.chapter(m.n + 1)}` : SAY.side, text: this.about(m), note: m.n === 14 ? '' : SAY.prize(rupees(m.pay)), buttons: [[SAY.accept, () => this.start(m)], [SAY.notNow, null]] }); }
 
   // ---- running a mission: plain async steps, stopped all at once by throwing STOP into whatever they wait for
   wait(test) { const p = new Promise((ok, no) => this.waits.push({ test, ok, no })); p.catch(() => {}); return p; }
@@ -94,14 +97,14 @@ export class Story {
     this.on = this.busy = false; this.steps = []; this.blind = false; this.mission = this.run = null; for (const w of this.waits.splice(0)) w.no(STOP); this.tidy(); this.panel();
   }
   tidy() { // take away whatever a mission brought along
-    this.dressed = this.fixed = false;
+    this.dressed = this.fixed = false; this.cop?.gone(); this.cop = null;
     this.goal = this.offer = this.timer = this.cam = this.speaker = this.railTo = null; this.task = this.hintSay = ''; this.quick = false; this.chat = []; for (const k in this.cast) this.dismiss(k); this.waiting.clear(); this.alone = false; this.unload(); for (const p of this.props.splice(0)) p.removeFromParent(); this.canes?.removeFromParent(); this.canes = null; for (const r of [...(this.runners ?? [])]) this.gone(r); this.runners = []; this.march = null; this.torch?.removeFromParent(); this.torch = null; this.tallyOff(); if (this.lights) this.lights.visible = false; this.town.rail(null); this.sparks.stop(); this.rain = 0; this.quietRoads(false); for (const d of [this.dog, this.tusker]) if (d) { d.loyal = false; d.lead = null; if (d.mode === 'stay' || d.mode === 'follow') d.mode = 'back'; } this.dog = this.tusker = null; this.lent.clear(); document.body.classList.remove('filming', 'past'); $('filmWin').hidden = $('credits').hidden = true; $('filmFade').className = $('filmCard').className = ''; $('filmSay').hidden = true; $('filmTitle').className = '';
   }
   async start(m) {
     const run = this.run = {}; this.timed = false; for (const k of this.waiting.keys()) if (k !== m.who) this.dismiss(k); else { this.cast[k].bang?.removeFromParent(); this.cast[k].greets = false; } this.waiting.clear(); this.busy = true; this.mission = m; this.offer = null; this.aim('', null); let done = false;
     try {
       for (let again = false; ;) { this.why = SAY.failed; const r = m.main ? await this[m.run](again) : await this[m.run](again); if (r !== 'failed') break; this.timer = null; const go = await this.choice(this.why); if (!go) { this.end(run); return; } this.tidy(); again = true; }
-      done = true; await this.passed(m); await this.fade(true); this.after(); if (m.id === 'm14') await this.credits(); else { this.dismissAll(); this.toPlay(...this.lastAt); await this.fade(false); }
+      done = true; const bad = m.id === 'm15' && this.side === 'bad'; if (m.id === 'm15') save.law.end = this.side; if (bad) { save.story = Math.max(save.story, m.n + 1); save.runs++; if (save.track === m.id) save.track = ''; store(); } else { await this.passed(m); await this.fade(true); this.after(); } if (m.id === 'm15') await this.credits(this.side); else { this.dismissAll(); this.toPlay(...this.lastAt); await this.fade(false); }
       this.end(run);
     } catch (e) { if (e !== STOP) { this.end(run); throw e; } }
   }
@@ -319,6 +322,24 @@ export class Story {
     this.fade(false); await this.shot([X - 13, 5.2, Z - 11], [X - 1, 1.4, Z + 1], { to: [X - 5, 2.6, Z - 7], fov: 50, time: 5 }); await this.talk('paradeEnd', { wide: 1 }); for (const k of [...rows, 'siri', 'hero', 'mudalali', 'achchi']) { const a = this.person(k); a.face = Math.PI; a.act = null; a.play('joy', { loop: true }); a.act.t = Math.random() * .3; a.act.rate = .8 + Math.random() * .4; } e.glad = 3; sfx.animal('elephant'); sfx.cheer(1); this.sparks.start(X, Z + 26); await this.shot([X + 1, 1.7, Z - 9], [X, 2.2, Z + 2], { to: [X, 3.6, Z - 19], look: [X, 11, Z + 14], fov: 58, time: 8 });
   }
 
+  // The village has made up its mind. How it ends depends on how the player has lived.
+  async part15() {
+    const bad = save.law.k < 0, X = WADIYA.x, Z = 116.8, [x, z, h] = this.post('m15'); this.side = bad ? 'bad' : 'good'; await this.open(bad ? 'badCall' : 'goodCall', x, z); this.unride(); this.place('siri', x, z, h); this.place('hero', x + .3, z + 1.55, h + Math.PI); if (bad) this.place('achchi', x + 1.75, z + .75, -1.9); this.fade(false); await this.talk(bad ? 'badCall' : 'goodCall'); await this.close(x + 1.4, z + 2.1, h);
+    // They stand along the road to the hut: waving, or with their backs turned
+    const rows = ['wickrama', 'sandun', 'cook', 'bandu', 'chaminda', 'dilini', 'kasun', 'teacher', 'gardener', 'baas', 'achchi', 'silva']; this.dismissAll(); rows.forEach((k, i) => { const s = i % 2 ? 1 : -1, a = this.place(k, X + s * (4 + Math.floor(i / 2) * 2.4), 116.1 + (i % 3) * .35, bad ? .2 * s : Math.PI); a.greets = !bad; a.rest = bad ? ['fold', 'idle', 'hips'][i % 3] : 'idle'; }); if (bad) this.rain = .75; let cheered = 0; const at = { x: X, z: 113, r: 5 };
+    await this.wait(() => { const b = this.me.body, d = Math.hypot(b.x - X, b.z - 113); this.aim(SAY.wadiya, at); if (!bad && d < 32 && this.t > cheered) { cheered = this.t + 3.2; sfx.cheer(.6); for (const k of rows) if (Math.random() < .5 && this.cast[k]) this.cast[k].play('joy'); } this.hintSay = this.me.vehicle && d < 16 ? SAY.stop : ''; return d < 5 && Math.abs(b.speed) < 2.4; }); this.aim('', null); this.hintSay = '';
+    await this.open(bad ? 'badEnd' : 'goodEnd', X, Z); this.unride(); this.dismissAll(); this.setHour(bad ? 18.4 : 19); this.place('siri', X, Z - .5, 0); this.place('hero', X - .4, Z + 1.3, Math.PI - .2);
+    const ring = (list, r) => list.map((k, i) => { const a = i / (list.length - 1) * Math.PI - Math.PI / 2, q = r + (i % 2) * .8; return this.place(k, X + Math.sin(a) * q, Z + 1.4 + Math.cos(a) * q * .5, Math.atan2(-Math.sin(a), -.6)); }), crowd = ring(rows, 5.4);
+    if (!bad) {
+      this.place('mudalali', X + 1.5, Z + 1.2, -2.4); this.place('police', X - 1.9, Z + .8, 2.2); this.fade(false); await this.shot([X - 13, 5.2, Z - 11], [X - 1, 1.4, Z + 1], { to: [X - 5, 2.6, Z - 7], fov: 50, time: 5 }); await this.talk('goodEnd', { wide: 1 });
+      for (const a of [...crowd, ...['siri', 'hero', 'mudalali', 'police'].map(k => this.person(k))]) { a.face = Math.PI; a.act = null; a.play('joy', { loop: true }); a.act.t = Math.random() * .3; a.act.rate = .8 + Math.random() * .4; } sfx.cheer(1); this.sparks.start(X, Z + 26); await this.shot([X + 1, 1.7, Z - 9], [X, 2.2, Z + 2], { to: [X, 3.6, Z - 19], look: [X, 11, Z + 14], fov: 58, time: 8 }); return;
+    }
+    this.rain = this.wet = .8; this.cop = new Patrol(this.scene, this.world, 'police'); this.cop.put(X + 6.5, 112.6, -Math.PI / 2); this.place('police', X + 2.1, Z + .4, -1.9); for (const a of crowd) a.rest = ['fold', 'hips', 'idle'][Math.floor(Math.random() * 3)]; this.fade(false); await this.shot([X - 12, 4.6, Z - 10], [X, 1.4, Z + 1], { to: [X - 5.5, 2.4, Z - 6.4], fov: 48, time: 5 }); await this.talk('badEnd', { wide: 1 });
+    // One after another they walk away, and nobody looks back
+    const hero = this.person('hero'); hero.act = null; hero.play('sad', { hold: true }); crowd.forEach((a, i) => { const s = a.x < X ? -1 : 1; setTimeout(() => { if (this.cop) a.go(a.x + s * (16 + i), a.z + 1.5 + (i % 3), 1.15); }, 500 + i * 330); }); this.person('siri').go(X - 7, Z - 2.6, .9); await this.shot([X - .4, 1.7, Z - 3.6], [X - .4, 1.3, Z + 1.3], { to: [X + 2, 6.8, Z - 11], look: [X, .8, Z + 2], fov: 46, time: 7 }); await this.fade(true); this.cop.gone(); this.cop = null;
+  }
+  jail(also) { const hero = this.place('hero', -50.45, 5.9, Math.PI / 2); hero.floor = hero.y = .42; hero.face = Math.PI / 2; hero.rest = 'sit'; this.focus = { x: AT.cell[0], z: AT.cell[1] }; if (also) this.place(also, -46.1, 7.2, -1.75); return hero; }
+
   // ---- village jobs
   // Two people talking where one of them waits.
   async chat_(key, k, [x, z, h], { go = true, sit = [] } = {}) { await this.open(key, x, z); this.unride(); const s = Math.sin(h), c = Math.cos(h); this.place(k, x, z, h); this.place('hero', x + s * 1.55 + c * .35, z + c * 1.55 - s * .35, h + Math.PI); this.fade(false); for (const f of sit) f(); await this.talk(key); if (go) await this.close(x + s * 2.1 + c * 1.2, z + c * 2.1 - s * 1.2, h); else this.clearSay(); }
@@ -406,8 +427,9 @@ export class Story {
   race_(dt) { this.dt = dt; const film = this.state() === 'film'; if (this.hold_) { const v = this.hold_; v.vx = v.vz = v.speed = 0; } for (const r of this.runners ?? []) r.tick(film ? 0 : dt, this.me.body); if (this.march && !film) { const { e, list } = this.march; for (const { a, q, back } of list) { const s = Math.sin(e.h), c = Math.cos(e.h); a.go(e.x - s * back + c * q, e.z - c * back - s * q, 2.7); if (Math.hypot(a.to.x - a.x, a.to.z - a.z) < .5) { a.stop(); a.face = e.h; } } if ((this.beat = (this.beat ?? 0) - dt) < 0) { this.beat = .46; this.beatNo = (this.beatNo ?? 0) + 1; sfx.drum(this.beatNo % 4 === 0 ? 1 : .55); } } }
   flash() { const f = $('flash'); f.className = ''; void f.offsetWidth; f.className = 'on'; }
   tally(k) { const t = $('tally'); t.hidden = false; t.firstElementChild.style.transform = `scaleX(${clamp(k, 0, 1)})`; } tallyOff() { $('tally').hidden = true; }
-  async credits() {
-    this.toFilm(); const X = WADIYA.x, Z = 116.8; this.sparks.start(X, Z + 26); this.clearSay(); const c = $('credits'); c.replaceChildren(...[[SAY.end, ''], ...CREDITS, [SAY.after, ''], [SAY.thanks, '']].map(([a, b]) => { const p = document.createElement('p'), s = document.createElement('b'), i = document.createElement('span'); s.textContent = a; i.textContent = b; p.append(s, i); return p; })); c.hidden = false; this.quick = false; this.fade(false);
+  async credits(side = 'good') {
+    const bad = side === 'bad', X = WADIYA.x, Z = 116.8; this.toFilm(); if (bad) { this.quick = false; this.preload('badCell'); this.dismissAll(); this.setHour(21); this.jail('siri'); this.fade(false); await this.shot([-44.4, 1.9, 10.7], [-49.6, 1.0, 6.4], { to: [-45.2, 1.75, 10.1], fov: 44, time: 3.4 }); await this.talk('badCell', { wide: 'keep' }); } else this.sparks.start(X, Z + 26); this.clearSay(); const c = $('credits'); c.replaceChildren(...[LAW.closing[side], ...CREDITS, [SAY.end, ''], [LAW.still[side], ''], [SAY.thanks, '']].map(([a, b]) => { const p = document.createElement('p'), s = document.createElement('b'), i = document.createElement('span'); s.textContent = a; i.textContent = b; p.append(s, i); return p; })); c.hidden = false; this.quick = false; this.fade(false);
+    if (bad) { this.dismiss('siri'); await this.shot([-47.7, 1.5, 8.2], [-50.5, .95, 5.9], { to: [-44.9, 1.9, 10.4], look: [-50.2, 1, 6], fov: 40, end: 48, time: 24, soft: false }); c.hidden = true; await this.fade(true); this.dismissAll(); this.quick = false; this.rain = 0; this.setHour(6.4, true); this.person('hero').floor = 0; this.toPlay(...AT.out); return this.fade(false); }
     await this.shot([X + 15, 2.4, Z - 13], [X, 3.4, Z + 8], { to: [X - 12, 4.6, Z - 15], look: [X, 6, Z + 10], fov: 52, time: 24, soft: false }); c.hidden = true; this.sparks.stop(); await this.fade(true); this.dismissAll(); this.quick = false; this.toPlay(X, Z - 3, 0); await this.fade(false);
   }
   clearWaits() { for (const w of this.waits.splice(0)) w.no(STOP); }
@@ -423,7 +445,7 @@ export class Story {
     for (const k in this.cast) { const a = this.cast[k], d = Math.hypot(a.x - b.x, a.z - b.z); if (!film && d > 110) { a.p.visible = false; continue; } if (!a.boards || film) a.p.visible = !this.alone; if (a.greets && !film) { if (d < 14) a.face = Math.atan2(b.x - a.x, b.z - a.z); if (d < 14 && d > 3 && !a.act && this.t > (a.waved ?? 0)) { a.waved = this.t + 5; a.rest = 'wave'; a.waveEnd = this.t + 2; } if (a.rest === 'wave' && this.t > a.waveEnd) a.rest = 'idle'; } this.live_(a, dt); a.update(dt); }
     if (film && this.hero) { this.live_(this.hero, dt); this.hero.update(dt); } else this.hero?.face_.set(0, false);
     if (this.chat.length && !film && this.t > this.chatAt) { const { k, t } = this.chat.shift(); this.caption(NAMES[k], t); say(t, voiceOf(k), 1); this.chatAt = this.t + Math.max(lasts(t) + .7, 1.5 + t.length * .05); }
-    if (this.cam) this.cam.t += dt; this.sparks.update(dt); if (this.lights?.visible) this.lights.userData.sway(this.t);
+    if (this.cam) this.cam.t += dt; this.cop?.tick(dt, this.cop.v, { halt: true }); this.sparks.update(dt); if (this.lights?.visible) this.lights.userData.sway(this.t);
     for (const w of [...this.waits]) { if (!this.waits.includes(w)) continue; if (w.test()) { const i = this.waits.indexOf(w); if (i >= 0) this.waits.splice(i, 1); w.ok(); } }
   }
   lookalikes() { const who = this.who ??= new Set(); who.clear(); for (const k in this.cast) if (Math.hypot(this.cast[k].x - WADIYA.x, this.cast[k].z - WADIYA.z) < 45) who.add(k); for (const k of this.around?.() ?? []) who.add(k); this.town.double(who); }
@@ -448,8 +470,8 @@ export class Story {
   }
   // How far the main story has come: one mark for every chapter, and the name of the one that is on.
   saga(box) {
-    const all = MISSIONS.filter(m => m.main), n = Math.min(save.story, all.length), now = this.mission?.main ? this.mission.n : n, k = `${n},${now},${this.mission?.id ?? ''},${save.lang}`; if (box.dataset.k === k) return; box.dataset.k = k; const [p, bar] = box.children;
-    p.children[0].textContent = `${SAY.story} ${n}/${all.length}`; p.children[1].textContent = n >= all.length ? SAY.allDone : TITLES[now]; bar.setAttribute('role', 'img'); bar.setAttribute('aria-label', `${SAY.story} ${n}/${all.length}`); bar.replaceChildren(...all.map((_, i) => { const u = document.createElement('u'); u.className = i < n ? 'on' : i === now ? 'now' : ''; return u; }));
+    const all = MISSIONS.filter(m => m.main), n = Math.min(save.story, all.length), now = this.mission?.main ? this.mission.n : n, k = `${n},${now},${this.mission?.id ?? ''},${save.lang},${save.law.end}`; if (box.dataset.k === k) return; box.dataset.k = k; const [p, bar] = box.children;
+    p.children[0].textContent = `${SAY.story} ${n}/${all.length}`; p.children[1].textContent = n >= all.length ? save.law.end === 'bad' ? LAW.still.bad : SAY.allDone : TITLES[now]; bar.setAttribute('role', 'img'); bar.setAttribute('aria-label', `${SAY.story} ${n}/${all.length}`); bar.replaceChildren(...all.map((_, i) => { const u = document.createElement('u'); u.className = i < n ? 'on' : i === now ? 'now' : ''; return u; }));
   }
   measure(dist) {
     if (this.t > (this.nearAt ?? 0) && !$('goals').hidden) { this.nearAt = this.t + .5; const me = this.me.body; for (const s of $('goalList').querySelectorAll('span')) s.textContent = `${Math.round(Math.hypot(s.dataset.x - me.x, s.dataset.z - me.z))} m · ${s.dataset.note}`; }

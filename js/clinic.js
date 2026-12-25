@@ -11,7 +11,7 @@ export const PAVED = [{ x0: 75.6, x1: 100.4, z0: -97, z1: -85 }, { x0: 84, x1: 9
 
 export const cream = '#eee9d8', green = '#86b5a6', white = '#f4f6f4', steel = '#b9c0c4', dark = '#3b4347', teal = '#2f7f86', wood = '#9a7049', linen = '#e9f0ee', blue = '#8fb6cc', red = '#c8372b';
 // A straight wall with holes in it. along: 'x' or 'z', at: where it stands, holes: [from, to, bottom, top]
-function wall(b, along, at, from, to, lo, hi, t, c, holes = [], o = {}) {
+export function wall(b, along, at, from, to, lo, hi, t, c, holes = [], o = {}) {
   const piece = (a, z, y0, y1) => { if (z - a < .01 || y1 - y0 < .01) return; const m = (a + z) / 2; along === 'x' ? b.box(m, y0, at, z - a, y1 - y0, t, c, { shade: 0, ...o }) : b.box(at, y0, m, t, y1 - y0, z - a, c, { shade: 0, ...o }); };
   let cur = from; for (const [a, z, y0, y1] of [...holes].sort((p, q) => p[0] - q[0])) { if (z <= from || a >= to) continue; piece(cur, a, lo, hi); piece(a, z, lo, Math.min(hi, y0)); piece(a, z, Math.max(lo, y1), hi); cur = z; } piece(cur, to, lo, hi);
 }

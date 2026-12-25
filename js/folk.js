@@ -59,6 +59,7 @@ export class Folk {
     for (const v of traffic.cars) if (v.kind === 'bus') { if (v.cabin) continue; if (v.dwell > 0 && !v.calling) { v.calling = true; const side = { x: v.x + v.fz * 1.7 + v.fx * -3.3, z: v.z - v.fx * 1.7 + v.fz * -3.3 }; let n = 0; for (const c of L) if (c.state === 'wait' && hyp(c.x - v.x, c.z - v.z) < 9 && n++ < 3) { c.state = 'board'; c.bus = v; } const out = L.find((c, i) => i < few && c.state === 'away' && !c.with); if (out && hyp(v.x - body.x, v.z - body.z) < 80) { const e = this.ends.reduce((a, e) => { const d = Math.min(...e.pts.map((p, i) => i ? this.off(p, e.pts[i - 1], side) : 99)); return !a || d < a.d ? { e, d } : a; }, null).e; Object.assign(out, { x: side.x, z: side.z, e, k: 1, step: 1, state: 'walk', t: 0, stuck: 0, y: null, h: v.h, face: v.h }); } } else if (!(v.dwell > 0)) v.calling = false; }
     L.forEach((c, i) => {
       const dx = c.x - body.x, dz = c.z - body.z, d = hyp(dx, dz); c.talk -= dt; c.t += dt;
+      if (c.state === 'act') { c.p.visible = true; return; } // street.js moves this one now
       if (c.state === 'away' || d > 95 || i >= few && d > 60) { c.p.visible = false; c.state = 'away'; c.x = c.z = 999; if (c.pal) { c.pal.pal = null; c.pal.state = 'walk'; c.pal = null; } if (i >= few || c.with) { if (c.with && c.with.state === 'walk' && i < few) { const w = c.with; Object.assign(c, { x: w.x + Math.cos(w.h) * .8, z: w.z - Math.sin(w.h) * .8, state: 'with', h: w.h, face: w.h, y: null }); } return; } if (this.rnd() < .5 || this.first) { const s = i % 5 === 2 && STOPS.filter(s => { const D = hyp(s.x - body.x, s.z - body.z); return D < 84 && D > (this.first ? 6 : 50); })[0]; if (s) { const w = L.filter(o => o.state === 'wait').length; Object.assign(c, { x: s.x + s.dx * (w * .9 - 1.4), z: s.z + s.dz * (w * .9 - 1.4), h: s.h, face: s.h, state: 'wait', t: 0, y: null, e: null }); } else if (!this.spawn(c, body)) return; } else return; }
       c.p.visible = true; let vx = 0, vz = 0, want = c.face, kind = 'idle', twist = 0; const near = d < 45, held = c.says > t - 1 || c.said > t + 3 && !fast, calm = c.hop <= 0;
       if (fast && d < 14) this.danger(c, body, dx, dz, d, t, say);
@@ -94,6 +95,8 @@ export class Folk {
   danger(c, body, dx, dz, d, t, say) {
     if (c.hop > 0 || c.state === 'board') return; const sp = hyp(body.vx, body.vz) || .01, fx = body.vx / sp, fz = body.vz / sp, foot = body.phase != null, ends = body.circles ?? [0], tip = foot ? 0 : Math.max(...ends) + body.r, r = body.r ?? .34, f = dx * fx + dz * fz - tip, l = dx * fz - dz * fx, back = foot ? 0 : -tip * 2;
     const wide = foot ? .85 : r + .8, far = foot ? 1.0 + sp * .3 : 1.4 + sp * .62; if (f > far || f < back || Math.abs(l) > wide) return;
+    // Some freeze for a moment when a vehicle comes at speed. Children never do.
+    if (c.frozen > t) return; if (!foot && sp > 8 && c.p.scale.x > .9 && !(c.froze > t)) { c.froze = t + 5; if (this.rnd() < .5) { c.frozen = t + .3 + this.rnd() * .5; c.wary = c.frozen + .8; c.fright = .8; c.dodge = { x: 0, z: 0, v: 0, side: 1 }; if (c.pal) this.partOf(c); return; } }
     const s = Math.abs(l) > .05 ? Math.sign(l) : c.off > 20 ? 1 : -1, gap = wide + (foot ? .15 : .5) - Math.abs(l), v = foot ? 1.9 : 3.3, close = foot ? f < .75 && Math.abs(l) < .45 : f < sp * .4;
     c.dodge = { x: fz * s - fx * (foot ? 0 : -.12), z: -fx * s - fz * (foot ? 0 : -.12), v, side: s }; c.hop = Math.max(.28, Math.min(.75, gap / v + .12)); c.fright = foot ? close ? .75 : .4 : 1; c.wary = t + c.hop + (foot ? close ? 1.1 : .35 : 1.5); if (c.pal) this.partOf(c);
     if (say && !(c.said > t) && (!foot || close && this.rnd() < .6)) { c.said = t + 6; say(c, 'jump'); }
@@ -122,6 +125,8 @@ export class Folk {
     for (const p of n.posts) { const x = c.x - p.x, z = c.z - p.z, d = hyp(x, z), m = p.r + .25; if (d < m && d > .001) out(x / d, z / d, m - d); }
     for (const k of this.world.hulls(c.x, c.z, c)) { const x = c.x - k.x, z = c.z - k.z, d = hyp(x, z), m = k.r + .28; if (d < m && d > .001) out(x / d, z / d, m - d); }
   }
+  // Back to walking after something happened: on the nearest path.
+  rejoin(c) { const e = this.ends.reduce((a, e) => { const d = Math.min(...e.pts.map((p, i) => i ? this.off(p, e.pts[i - 1], c) : 99)); return !a || d < a.d ? { e, d } : a; }, null).e; Object.assign(c, { e, k: 1, step: 1, state: 'walk', t: 0, stuck: 0, hop: 0, wary: 0, talk: 0, frozen: 0, chatted: 0, mix: 0 }); }
   // Everybody near a place goes elsewhere, for a scene.
-  clear(x, z, r) { for (const c of this.list) if (hyp(c.x - x, c.z - z) < r) { if (c.pal) this.partOf(c); c.state = 'away'; c.x = c.z = 999; c.p.visible = false; } }
+  clear(x, z, r) { for (const c of this.list) if (c.state !== 'act' && hyp(c.x - x, c.z - z) < r) { if (c.pal) this.partOf(c); c.state = 'away'; c.x = c.z = 999; c.p.visible = false; } }
 }

@@ -138,6 +138,11 @@ export const sfx = {
   rustle() { for (const d of [0, 70, 150]) setTimeout(() => noise(.09, .07, 4200 + d * 6), d); },
   munch() { for (const d of [0, 230, 470, 720]) setTimeout(() => noise(.07, .11, 1300), d); },
   crash() { noise(.32, .6, 1100); tone('square', 120, 45, .18, .16, 0, 600); },
+  // v: 1 a hard blow. A dull thump with a slap on top.
+  punch(v = 1) { noise(.05, .22 + .3 * v, 1700); tone('sine', 165, 58, .1, .22 + .22 * v); noise(.11, .2 * v, 420); }, thud(v = 1) { noise(.16, .5 * v, 380); tone('sine', 92, 42, .16, .3 * v); },
+  // One half of a two-tone siren. v: how near. The police sound higher and quicker than an ambulance.
+  siren(v, high, police) { const f = police ? high ? 760 : 590 : high ? 610 : 455; for (const k of [1, 2.01]) tone('triangle', f * k, f * k * (police ? high ? .985 : 1.015 : 1), .58, (k > 1 ? .05 : .13) * v, 0, 700 + 2400 * v); },
+  dial() { [697, 852, 770, 941].forEach((f, i) => tone('sine', f, f, .09, .07, i * .13)); }, wreck(v = 1) { noise(.5, .55 * v, 2600); noise(.9, .3 * v, 900); [2100, 2900, 1700, 3400].forEach((f, i) => tone('sine', f, f * .96, .07, .045 * v, .09 + i * .07)); },
   bump() { noise(.12, .35, 500); tone('sine', 110, 55, .14, .3); },
   board() { [440, 554, 659].forEach((f, i) => tone('triangle', f, f, .11, .2, i * .07)); },
   pay() { [659, 784, 988, 1319].forEach((f, i) => tone('triangle', f, f, .16, .2, i * .075)); },

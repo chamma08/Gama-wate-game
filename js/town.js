@@ -11,6 +11,7 @@ import { CardTable } from './cards.js';
 import { MENU } from './text.js';
 import { hills, pond, Turf } from './land.js';
 import { raise, PAVED } from './clinic.js';
+import { raiseStation, FLOOR } from './station.js';
 import { paintLots, lotAt } from './parking.js';
 import { onPlot, SOLIDS } from './estate.js';
 import { Guests } from './guests.js';
@@ -37,6 +38,7 @@ export const PLACES = [
   stop('school', 'පාසල', 3, 1), stop('bus', 'බස් නැවතුම', 2, 2), stop('tea', 'තේ කඩේ', 1, 3), stop('wedding', 'මංගල ශාලාව', 3, 3),
   stop('fish', 'මාළු මාකට් එක', 0, 4), stop('hotel', 'වෙරළ හෝටලය', 2, 4), stop('light', 'ප්‍රදීපාගාරය', 4, 4),
   { key: 'wadiya', name: 'වාඩිය', x: -44, z: 112.6, sea: true }, { key: 'lake', name: 'වැව', x: 170, z: -19.4 }, { key: 'estate', name: 'පොල් වත්ත', x: -170, z: 24.4 },
+  { key: 'police', name: 'පොලිස් ස්ටේෂන් එක', x: -44, z: 19.4 },
 ];
 export const CORNERS = [
   stop('c1', '', 2, 0), stop('c2', '', 1, 0), stop('c3', '', 3, 0), stop('c4', '', 2, 1), stop('c5', '', 4, 1), stop('c6', '', 0, 2), stop('c7', '', 1, 2), stop('c8', '', 3, 2, 4),
@@ -159,7 +161,8 @@ export function buildTown(scene) {
   const lawns = [], GREEN = ['#8db851', '#9dbb58', '#84b04e', '#bcc98f', '#7fb547', '#8fbf5a', '#a8bf62'], plate = (b, x, z, w, d, inner) => { if (GREEN.includes(inner)) lawns.push({ x0: x - w / 2 + WALK, x1: x + w / 2 - WALK, z0: z - d / 2 + WALK, z1: z + d / 2 - WALK }); b.box(x, -.2, z, w, .34, d, '#cdbfa5', flatOpt).box(x, -.2, z, w - WALK * 2, .37, d - WALK * 2, inner, flatOpt); };
   const window3 = (b, x, y, z, w = 1.1, h = 1.1) => b.box(x, y, z, w + .24, h + .24, .08, '#fff6e0').box(x, y + .12, z + .03, w, h, .08, '#2d4a55');
 
-  function house(b, x, z, turn, w = R(8, 10.5), d = R(6.5, 8)) {
+  function house(b, x, z, turn, w = R(8, 10.5), d = R(6.5, 8), gone = false) {
+    if (gone) b = new Builder(); // something else stands here, but everything after it stays as it was
     const wall = pick(WALLS, rnd), roof = pick(ROOFS, rnd), h = R(2.9, 3.4), side = Math.abs(Math.sin(turn)) > .5;
     b.at(x, .16, z, turn, () => {
       b.box(0, 0, 0, w + .5, .3, d + 2.6, '#b7a78c').box(0, .3, -.4, w, h, d - .8, wall);
@@ -170,14 +173,14 @@ export function buildTown(scene) {
       if (rnd() < .4) b.cyl(w * .3, h + .5, -d * .3, .62, 2.3, '#26343a', { seg: 10 }); // water tank
       if (rnd() < .5) { const c = [0, 1, 2, 3].map(() => pick(WALLS, rnd)); b.box(-w / 2 - 2, 0, 0, .1, 2, .1, '#6a4a32').box(-w / 2 - 2, 0, -4, .1, 2, .1, '#6a4a32'); c.forEach((k, i) => b.box(-w / 2 - 2, 1.1, -.6 - i * .9, .04, .8, .7, k)); }
     });
-    b.at(x, .16, z, turn, () => dressHouse(b, w, d, h)); solid(x, z, side ? d + 1.6 : w + .4, side ? w + .4 : d + 1.6);
+    b.at(x, .16, z, turn, () => dressHouse(b, w, d, h)); if (!gone) solid(x, z, side ? d + 1.6 : w + .4, side ? w + .4 : d + 1.6);
   }
   function houses(i, j) {
-    const cx = mid(i), cz = mid(j), b = new Builder();
+    const cx = mid(i), cz = mid(j), b = new Builder(), police = i === 1 && j === 2;
     plate(b, cx, cz, 34, 34, pick(['#8db851', '#9dbb58', '#84b04e'], rnd));
-    house(b, cx - 8, cz + 8.5, 0); house(b, cx + 8, cz + 8.5, 0); house(b, cx - 8, cz - 8.5, Math.PI); house(b, cx + 8, cz - 8.5, Math.PI);
+    house(b, cx - 8, cz + 8.5, 0, undefined, undefined, police); house(b, cx + 8, cz + 8.5, 0, undefined, undefined, police); if (police) raiseStation(scene, b, solid, post, shades, still); house(b, cx - 8, cz - 8.5, Math.PI); house(b, cx + 8, cz - 8.5, Math.PI);
     for (const [x, z] of [[0, 1], [-14.2, 0], [14.2, 1]]) rnd() < .6 ? palm(cx + x + R(-.5, .5), cz + z) : tree(cx + x, cz + z);
-    for (let k = 0; k < 10; k++) bush(cx + pick([-14.3, 14.3, -1, 1], rnd), .12, cz + R(-13, 13), R(.5, .9), R(.45, .8), R(.5, .9), pick([...LEAF, '#e0527a', '#f59a2c'], rnd));
+    for (let k = 0, x, z; k < 10; k++) bush(x = cx + pick([-14.3, 14.3, -1, 1], rnd), police && (z = cz + R(-13, 13)) > 2.5 ? -4 : .12, police ? z : cz + R(-13, 13), R(.5, .9), R(.45, .8), R(.5, .9), pick([...LEAF, '#e0527a', '#f59a2c'], rnd));
     add(b);
   }
   const fronts = [], used = {}, windowed = { m: M.plain };
@@ -434,7 +437,7 @@ export function buildTown(scene) {
   const lawn = (x, z) => {
     let y = -.04, tall = .19 + .17 * Math.sin(x * .21 + Math.sin(z * .13) * 2) ** 2; if (Math.abs(x) < 110 && Math.abs(z) < 110) { if (!lawns.some(l => x > l.x0 && x < l.x1 && z > l.z0 && z < l.z1)) return null; y = .16; tall *= .75; const dx = (x - PITCH.x) / PITCH.rx, dz = (z - PITCH.z) / PITCH.rz; if (dx * dx + dz * dz < 1.1) { if (Math.abs(x - PITCH.x) < 12 && Math.abs(z - PITCH.z) < 2.1) return null; tall = .085; } }
     else if (z > 115.6 || Math.hypot(x - LAKE.x, z - LAKE.z) < 36 || x > -218.5 && x < -133.5 && z > -57.5 && z < 3 || x > 133.5 && x < 218.5 && z > -77.5 && z < -36.5 || Math.abs(z + 129) < 3 || Math.abs(x) < 41 && z < -122 && z > -129 || EDGES.some(e => toEdge(e, x, z).d < e.half + .5)) return null;
-    if (lotAt(x, z, .3) || PAVED.some(p => x > p.x0 && x < p.x1 && z > p.z0 && z < p.z1)) return null; for (const b of near(x, z).boxes) if (x > b.x0 - .9 && x < b.x1 + .9 && z > b.z0 - 1.4 && z < b.z1 + 1.4) return null; return [y, tall];
+    if (lotAt(x, z, .3) || [...PAVED, ...FLOOR].some(p => x > p.x0 && x < p.x1 && z > p.z0 && z < p.z1)) return null; for (const b of near(x, z).boxes) if (x > b.x0 - .9 && x < b.x1 + .9 && z > b.z0 - 1.4 && z < b.z1 + 1.4) return null; return [y, tall];
   };
   const small = matchMedia('(pointer: coarse)').matches, turf = new Turf(scene, lawn, small ? { count: 1700, reach: 14 } : {});
 
