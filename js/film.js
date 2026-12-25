@@ -49,14 +49,14 @@ export class Film {
         #ifdef RICH
           float a=mix(1.,texture2D(shade,u).r,focus.z);
           if(focus.y>0.){ vec4 p=inv*vec4(u*2.-1.,texture2D(depth,u).r*2.-1.,1.); float k=smoothstep(focus.x,focus.x*2.3,-p.z/p.w)*focus.y; c=mix(c,texture2D(away,u).rgb,k); a=mix(a,1.,k); }
-          float l=dot(c,vec3(.3,.6,.1)); c*=mix(vec3(a),vec3(1.),smoothstep(.8,3.,l)); c+=texture2D(rays,u).rgb;
+          float l=dot(c,vec3(.3,.6,.1)); c*=mix(vec3(a),vec3(1.),smoothstep(.8,3.,l)); c+=ok(texture2D(rays,u).rgb);
         #endif
-        c+=texture2D(glow,u).rgb*bloom;
+        c+=ok(texture2D(glow,u).rgb)*bloom;
         #ifdef RICH
           if(flare.z>.001){ vec2 r=vec2(size.x/size.y,1.), s=flare.xy; float seen=0.; for(int i=0;i<9;i++) seen+=step(.99999,texture2D(depth,s+vec2(float(i%3)-1.,float(i/3)-1.)*.006).r); seen*=flare.z/9.; if(seen>.001){ vec3 g=vec3(0.); vec2 v=vec2(.5)-s; 
             #define GHOST(k,R,C) { float d=length((u-s-v*k)*r); g+=C*smoothstep(R,R*.72,d)*(.35+.65*smoothstep(0.,R,d)); }
             GHOST(.55,.035,vec3(.9,.5,.2)) GHOST(.82,.018,vec3(.3,.9,.5)) GHOST(1.25,.06,vec3(.35,.5,1.)) GHOST(1.5,.03,vec3(1.,.7,.3)) GHOST(1.95,.11,vec3(.5,.35,.8))
-            float h=length((u-s)*r); g+=vec3(1.,.8,.55)*(exp(-h*7.)*1.6+exp(-abs((u-s).y)*150.)*exp(-abs((u-s).x)*5.)*.5); c+=g*seen*.085; } }
+            float h=length((u-s)*r); g+=vec3(1.,.8,.55)*(exp(-h*7.)*1.6+exp(-abs((u-s).y)*150.)*exp(-abs((u-s).x)*5.)*.5); c+=ok(g*seen*.085); } }
         #endif
         c=film(c); float l1=dot(c,vec3(.2126,.7152,.0722));
         { float gr=max(0.,c.g-max(c.r,c.b)); c.r+=gr*.3; c.g-=gr*.1; } c=mix(vec3(l1),c,1.1-.08*dusk-.12*night); c=mix(c,c*c*(3.-2.*c),.16);                                          // richer colour, a little more contrast
@@ -88,7 +88,7 @@ export class Film {
       this.print.uniforms.flare.value.set(s.x * .5 + .5, s.y * .5 + .5, ahead && !twin && off < 1.25 ? (1 - night) * (1 - Math.max(0, off - .9) / .35) * (sunny ?? 1) : 0);
       this.run(this.beams, this.rays, { t: mips[1].texture, sun: { x: s.x * .5 + .5, y: s.y * .5 + .5 }, amount });
     }
-    this.run(this.print, null, { t: src, glow: ups[0].texture, shade: this.soft.texture, rays: this.rays.texture, bloom: .3 + .1 * dusk + .18 * night, dusk, night, tick: now * 60 % 97 | 0, away: this.far?.[1].texture ?? null, inv: camera.projectionMatrixInverse }); r.shadowMap.autoUpdate = auto;
+    this.run(this.print, null, { size: this.scene, t: src, glow: ups[0].texture, shade: this.soft.texture, rays: this.rays.texture, bloom: .3 + .1 * dusk + .18 * night, dusk, night, tick: now * 60 % 97 | 0, away: this.far?.[1].texture ?? null, inv: camera.projectionMatrixInverse }); r.shadowMap.autoUpdate = auto;
   }
   // Give up the extras, then the film itself, when a device cannot keep up. Returns false when there is nothing left to give up.
   ease() {
