@@ -32,17 +32,21 @@ const mid = i => -88 + 44 * i;
 const stop = (key, name, i, j, dx = 0) => ({ key, name, x: mid(i) + dx, z: mid(j) + 22 - 2.6 });
 export const WADIYA = { x: -44, z: 125.5 };
 // The middle of the cricket pitch, and of the volleyball court. The pitch runs along x, and so does the court.
-export const PITCH = { x: -66, z: -43.4, y: .22, end: 8.2, rx: 31, rz: 13.2 }, COURT = { x: -68, z: 123.6, y: -.04, long: 8, wide: 4.2, net: 2.25 };
+// The cricket ground lies in the open country behind the houses on the lake road. rx, rz: from the middle to the boundary rope. door: where one walks in, on the south side.
+export const PITCH = { x: 176, z: -76, y: .01, end: 8.2, rx: 40, rz: 28, x0: 126, x1: 226, z0: -111, z1: -39.5, get door() { return { x: this.x + 4, z: this.z + this.rz + 2.6 }; } }, COURT = { x: -68, z: 123.6, y: -.04, long: 8, wide: 4.2, net: 2.25 };
 
 export const PLACES = [
   { key: 'station', name: 'දුම්රිය පොළ', x: 0, z: -112.6 },
-  stop('temple', 'පන්සල', 0, 0), stop('hospital', 'රෝහල', 4, 0), stop('cricket', 'ක්‍රිකට් පිටිය', 0, 1),
+  stop('temple', 'පන්සල', 0, 0), stop('hospital', 'රෝහල', 4, 0), { key: 'cricket', name: 'ක්‍රිකට් පිටිය', x: 180, z: -24.6, at: PITCH },
   stop('school', 'පාසල', 3, 1), stop('bus', 'බස් නැවතුම', 2, 2), stop('tea', 'තේ කඩේ', 1, 3), stop('wedding', 'මංගල ශාලාව', 3, 3),
   stop('fish', 'මාළු මාකට් එක', 0, 4), stop('hotel', 'වෙරළ හෝටලය', 2, 4), stop('light', 'ප්‍රදීපාගාරය', 4, 4),
   { key: 'wadiya', name: 'වාඩිය', x: -44, z: 112.6, sea: true }, { key: 'lake', name: 'වැව', x: 170, z: -19.4 }, { key: 'estate', name: 'පොල් වත්ත', x: -170, z: 24.4 },
   { key: 'police', name: 'පොලිස් ස්ටේෂන් එක', x: -44, z: 19.4 },
   { key: 'bank', name: 'රන්වැල්ල බැංකුව', x: 88, z: -24.6 },
   { key: 'paint', name: 'තීන්ත මඩුව', x: 40, z: -68.6 },
+
+  stop('park', 'ළමා පිටිය', 0, 1),
+
 ];
 export const CORNERS = [
   stop('c1', '', 2, 0), stop('c2', '', 1, 0), stop('c3', '', 3, 0), stop('c4', '', 2, 1), stop('c5', '', 4, 1), stop('c6', '', 0, 2), stop('c7', '', 1, 2), stop('c8', '', 3, 2, 4),
@@ -237,14 +241,10 @@ export function buildTown(scene) {
     b.box(x, 9.6, z + 1, .7, 2.4, .4, '#2f9d62').box(x, 10.45, z + 1, 2.4, .7, .4, '#2f9d62'); sign(1, x, 4.38, z + 7.5, 6.4);
     palm(x - 13, z + 11); palm(x + 13, z + 11); tree(x - 12, z - 12); tree(x + 12, z - 12); add(b); }
 
-  // Cricket ground (two blocks)
+  // The children's park (two blocks). The lawn, the hall and the trees at the back are here, the rest is in park.js.
   { const x = -66, z = -44, b = new Builder(); plate(b, x, z, 78, 34, '#7fb547');
 
-    b.cyl(x, .172, z + .6, 31, .012, '#8fbf5a', { seg: 48, shade: 0, rz2: 13.2 });
-    b.box(x, .18, z + .6, 19.4, .04, 2.4, '#dcc48e', flatOpt); for (const s of [-1, 1]) { b.box(x + s * 7, .215, z + .6, .05, .012, 2.3, '#fff6e0', flatOpt); for (const k of [-.66, .66]) b.box(x + s * 7.6, .215, z + .6 + k, 1.2, .012, .05, '#fff6e0', flatOpt); }
-        for (let k = 0; k < 44; k++) if (k !== 5) { const a = k / 44 * 6.283; b.ball(x + Math.cos(a) * 31, .2, z + .6 + Math.sin(a) * 13.2, .19, .15, .17, '#f4f1e8', { m: 0 }); }
     b.hip(x + 33, 3.1, z - 11, 9, 2, 8, '#2f7d55'); solid(x + 33, z - 11, 7, 6);
-    b.box(x - 33, .16, z - 13, 6, 4.4, .5, '#1f3b2d').box(x - 33, 3.2, z - 12.7, 5, .9, .06, '#fff6e0'); solid(x - 33, z - 13, 6, .6);
     for (const k of [-37, -20, 0, 20]) tree(x + k, z - 14.6, 1.7); add(b); }
 
   // School
@@ -325,16 +325,16 @@ export function buildTown(scene) {
   // Country: coconut estate, lake, paddy and houses
   for (let x = -220; x <= -122; x += 12) for (let z = 34; z <= 100; z += 12) palm(x + R(-1.5, 1.5), z + R(-1.5, 1.5), R(1, 1.35));
   const LAKE = { x: 172, z: 42, r: 34 }; posts.push(LAKE);
-  { const b = new Builder(), field = (x, z, nx, nz) => { for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const px = x + i * 12, pz = z + j * 10; b.box(px, -.1, pz, 11, .16, 9, pick(['#a9cc4e', '#93c04a', '#b8c85a'], rnd), { shade: 0, m: M.grass }); for (let r = -3.6; r <= 3.6; r += 1.2) for (let c = -5; c <= 5; c += 1.25) { rice.push({ x: px + c, z: pz + r, r: c * 7 + r, s: R(.3, .55) * 2.3 }); pick(['#8fc046', '#a4c357', '#7fb03e'], rnd); } } };
-    field(-212, -52, 7, 6); field(140, -72, 7, 4);
+  { let b = new Builder(); const field = (x, z, nx, nz, gone) => { for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const px = x + i * 12, pz = z + j * 10; b.box(px, -.1, pz, 11, .16, 9, pick(['#a9cc4e', '#93c04a', '#b8c85a'], rnd), { shade: 0, m: M.grass }); for (let r = -3.6; r <= 3.6; r += 1.2) for (let c = -5; c <= 5; c += 1.25) { (gone ?? rice).push({ x: px + c, z: pz + r, r: c * 7 + r, s: R(.3, .55) * 2.3 }); pick(['#8fc046', '#a4c357', '#7fb03e'], rnd); } } };
+    field(-212, -52, 7, 6); { const rest = b; b = new Builder(); field(140, -72, 7, 4, []); b = rest; } // the paddy that was here made room for the cricket ground; drawing it keeps the order of the numbers
     for (let k = 0; k < 40; k++) { const a = k / 40 * 6.283; b.blob(LAKE.x + Math.cos(a) * 35.2, -.1, LAKE.z + Math.sin(a) * 35.2, R(1, 1.9), R(.5, .9), R(1, 1.9), pick(['#93887a', '#a99c8a', '#82786c'], rnd), { m: M.slab }); }
     for (const [x, z, t] of [[128, -33, 0], [148, -33, 0], [190, -33, 0], [212, -33, 0], [128, 98, 0], [150, 98, 0], [196, 98, 0], [216, 98, 0], [-132, 11, 0], [-215, 13, 0], [-150, -77, 0], [-175, -77, 0], [-205, -77, 0], [-130, -77, 0], [-242, -20, Math.PI / 2], [-242, 60, Math.PI / 2], [242, 20, -Math.PI / 2], [242, 60, -Math.PI / 2]]) house(b, x, z, t);
     [[LAKE.x - 6, LAKE.z - 37, 0], [LAKE.x + 3, LAKE.z - 37, 0]].forEach(([x, z, t], k) => { const p = statue(CROWD[k * 2], 'idle'); p.position.set(x, 0, z); still2.push(p); b.rod([x - .2, 1.1, z + .3], [x - .2, 2.6, z + 3.4], .02, '#6a4a32'); post(x, z, .3); });
     add(b); }
-  for (let k = 0; k < 330; k++) { const x = R(-330, 330), z = R(-250, 114), far = Math.abs(x) > 250 || z < -136; if (Math.abs(x) < 118 && z > -136 || !offRoad(x, z, 6.5) || Math.hypot(x - LAKE.x, z - LAKE.z) < 39 || !far && (Math.abs(x + 176) < 48 && z > -58 && z < 5 || Math.abs(x - 176) < 44 && z > -78 && z < -40) || boxes.some(b => x > b.x0 - 3 && x < b.x1 + 3 && z > b.z0 - 3 && z < b.z1 + 3)) continue; const o = { x, z, s: R(.9, 1.7), r: R(0, 6) }; const kind = rnd() < .4 ? palms : trees; if (Math.abs(z + 129) < 5.5) continue; kind.push(o); if (!far) post(x, z, .45); }
+  for (let k = 0; k < 330; k++) { const x = R(-330, 330), z = R(-250, 114), far = Math.abs(x) > 250 || z < -136; if (Math.abs(x) < 118 && z > -136 || !offRoad(x, z, 6.5) || Math.hypot(x - LAKE.x, z - LAKE.z) < 39 || !far && (Math.abs(x + 176) < 48 && z > -58 && z < 5 || Math.abs(x - 176) < 44 && z > -78 && z < -40) || boxes.some(b => x > b.x0 - 3 && x < b.x1 + 3 && z > b.z0 - 3 && z < b.z1 + 3)) continue; const o = { x, z, s: R(.9, 1.7), r: R(0, 6) }; const kind = rnd() < .4 ? palms : trees; if (Math.abs(z + 129) < 5.5) continue; if (x > PITCH.x0 && x < PITCH.x1 && z > PITCH.z0 && z < PITCH.z1 + 9) continue; kind.push(o); if (!far) post(x, z, .45); }
 
   for (const q of [-1, 1]) post(COURT.x, COURT.z + q * (COURT.wide + .55), .14);
-  spots.push({ kind: 'cricket', x: PITCH.x - 7, z: PITCH.z + 9.5, r: 2.2 }, { kind: 'volley', x: COURT.x - 8.6, z: COURT.z - 6.8, r: 2.1 }, { kind: 'race', x: 51.2, z: 116.9, r: 2.2 });
+  spots.push({ kind: 'cricket', x: PITCH.door.x, z: PITCH.door.z, r: 2.4 }, { kind: 'volley', x: COURT.x - 8.6, z: COURT.z - 6.8, r: 2.1 }, { kind: 'race', x: 51.2, z: 116.9, r: 2.2 });
   const players = []; // the card players between games
   // The wadiya: a thatched hut on the beach with a tea counter, a carrom board and a card table
   { const { x, z } = WADIYA, b = new Builder(), fl = .12;
@@ -441,8 +441,9 @@ export function buildTown(scene) {
 
   // Where grass grows and how tall: kept short on the cricket field, none in the paddies or on bare earth.
   const lawn = (x, z) => {
-    let y = -.04, tall = .19 + .17 * Math.sin(x * .21 + Math.sin(z * .13) * 2) ** 2; if (Math.abs(x) < 110 && Math.abs(z) < 110) { if (!lawns.some(l => x > l.x0 && x < l.x1 && z > l.z0 && z < l.z1)) return null; y = .16; tall *= .75; const dx = (x - PITCH.x) / PITCH.rx, dz = (z - PITCH.z) / PITCH.rz; if (dx * dx + dz * dz < 1.1) { if (Math.abs(x - PITCH.x) < 12 && Math.abs(z - PITCH.z) < 2.1) return null; tall = .085; } }
-    else if (z > 115.6 || Math.hypot(x - LAKE.x, z - LAKE.z) < 36 || x > -218.5 && x < -133.5 && z > -57.5 && z < 3 || x > 133.5 && x < 218.5 && z > -77.5 && z < -36.5 || Math.abs(z + 129) < 3 || Math.abs(x) < 41 && z < -122 && z > -129 || EDGES.some(e => toEdge(e, x, z).d < e.half + .5)) return null;
+    let y = -.04, tall = .19 + .17 * Math.sin(x * .21 + Math.sin(z * .13) * 2) ** 2; if (Math.abs(x) < 110 && Math.abs(z) < 110) { if (!lawns.some(l => x > l.x0 && x < l.x1 && z > l.z0 && z < l.z1)) return null; y = .16; tall *= .75; }
+    else if (x > PITCH.x0 && x < PITCH.x1 && z > PITCH.z0 && z < PITCH.z1) { const dx = (x - PITCH.x) / PITCH.rx, dz = (z - PITCH.z) / PITCH.rz; if (dx * dx + dz * dz < 1.03) { if (Math.abs(x - PITCH.x) < 12 && Math.abs(z - PITCH.z) < 2.1) return null; tall = .085; } }
+    else if (z > 115.6 || Math.hypot(x - LAKE.x, z - LAKE.z) < 36 || x > -218.5 && x < -133.5 && z > -57.5 && z < 3 || Math.abs(z + 129) < 3 || Math.abs(x) < 41 && z < -122 && z > -129 || EDGES.some(e => toEdge(e, x, z).d < e.half + .5)) return null;
     if (lotAt(x, z, .3) || [...PAVED, ...FLOOR, ...BANKED, ...SPRAYED].some(p => x > p.x0 && x < p.x1 && z > p.z0 && z < p.z1)) return null; for (const b of near(x, z).boxes) if (x > b.x0 - .9 && x < b.x1 + .9 && z > b.z0 - 1.4 && z < b.z1 + 1.4) return null; return [y, tall];
   };
   const small = matchMedia('(pointer: coarse)').matches, turf = new Turf(scene, lawn, small ? { count: 1700, reach: 14 } : {});

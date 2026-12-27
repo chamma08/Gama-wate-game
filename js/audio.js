@@ -139,6 +139,8 @@ export const sfx = {
   },
   rustle() { for (const d of [0, 70, 150]) setTimeout(() => noise(.09, .07, 4200 + d * 6), d); },
   munch() { for (const d of [0, 230, 470, 720]) setTimeout(() => noise(.07, .11, 1300), d); },
+  // A few bars of papare: drum and trumpet.
+  papare(v = 1) { for (let i = 0; i < 12; i++) { tone('sine', i % 3 ? 150 : 95, 50, .12, .24 * v, i * .17); if (i % 3) setTimeout(() => noise(.04, .09 * v, 3200), i * 170); } [587, 587, 698, 784, 698, 587, 523, 587].forEach((f, i) => { tone('sawtooth', f, f * 1.01, .2, .055 * v, .1 + i * .23, 2600); tone('sawtooth', f * 1.26, f * 1.27, .2, .03 * v, .1 + i * .23, 2200); }); },
   crash() { noise(.32, .6, 1100); tone('square', 120, 45, .18, .16, 0, 600); },
   // v: 1 a hard blow. A dull thump with a slap on top.
   punch(v = 1) { noise(.05, .22 + .3 * v, 1700); tone('sine', 165, 58, .1, .22 + .22 * v); noise(.11, .2 * v, 420); }, thud(v = 1) { noise(.16, .5 * v, 380); tone('sine', 92, 42, .16, .3 * v); },

@@ -38,7 +38,7 @@ export const LOOKS = {
   kid0: { skin: 1, top: '#f3f1ea', bottom: '#1f3f7a', hair: '#151210' }, kid1: { skin: 0, top: '#f3f1ea', bottom: '#f3f1ea', skirt: true, hair: '#151210', female: true }, kid2: { skin: 2, top: '#f3f1ea', bottom: '#1f3f7a', hair: '#1a1512' },
 }, SIZE = { sandun: .84, achchi: .94, little: .6, kid0: .68, kid1: .64, kid2: .72 };
 // Where each person waits when they have something to say: x, z and which way they look.
-const POST = { siri: [-6, -114.2, 1.2], bandu: [-81.5, 103.6, .2], sandun: [PITCH.x - 12, PITCH.z + 13.4, .5], achchi: [-39.6, 58.4, .3], mahout: [180.6, -9.4, 5.6], chaminda: [COURT.x + 11, COURT.z - 5.4, 5.4], mudalali: [WADIYA.x - .2, WADIYA.z - 6.6, Math.PI] };
+const POST = { siri: [-6, -114.2, 1.2], bandu: [-81.5, 103.6, .2], sandun: [PITCH.x - 6, PITCH.z + PITCH.rz + 1.9, .5], achchi: [-39.6, 58.4, .3], mahout: [180.6, -9.4, 5.6], chaminda: [COURT.x + 11, COURT.z - 5.4, 5.4], mudalali: [WADIYA.x - .2, WADIYA.z - 6.6, Math.PI] };
 // Everything somebody may ask for. after: how many parts of the story come first. The main ones follow each other, the rest wait until the player likes.
 const main = (n, who, hour, pay, post = POST[who]) => ({ id: `m${n}`, n: n - 1, who, hour, pay, post, main: true, after: n - 1, run: `part${n}`, respect: 3 }), side = (id, who, post, after, pay, o = {}) => ({ id, who, post, after, pay, run: id, respect: 1, ...o });
 export const MISSIONS = [

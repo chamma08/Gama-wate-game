@@ -39,7 +39,7 @@ const shell = (kind, thick, female, fine, curl = 0) => once(`${kind}${female}${f
 const peak = fine => once(`peak${fine}`, () => [0, 1].map(under => sheet(5, fine ? 22 : 12, (v, u) => { const q = (under ? 1 - u : u) * 2 - 1, t = q * 1.12, p = skull(t, .052), k = 1.13 + .05 * min(1, v * 4); return [p[0] * (k + .03 * v), LINE.cap(abs(t)) + .02 - .017 * v - .012 * q * q * v - under * .003, p[2] * k + .004 + .07 * v * sqrt(max(0, 1 - q * q * .93))]; })));
 
 // Torso cross-sections: height, half width, half depth, forward shift.
-const CUT = { male: [[.535, .05, .047, -.004], [.512, .078, .063, -.004], [.492, .122, .078, -.004], [.47, .16, .087, -.003], [.44, .177, .094, -.002], [.39, .186, .104, .002], [.3, .176, .117, .007], [.17, .163, .11, .005], [.04, .16, .108, .003], [-.05, .17, .12, 0], [-.095, .176, .128, 0]], female: [[.535, .046, .044, -.004], [.512, .067, .056, -.004], [.492, .104, .069, -.004], [.47, .137, .08, -.003], [.44, .153, .088, 0], [.39, .158, .103, .008], [.31, .152, .118, .016], [.17, .128, .095, .005], [.06, .132, .098, 0], [-.07, .16, .114, -.004], [-.165, .172, .12, -.004]] };
+const CUT = { male: [[.535, .05, .047, -.004], [.512, .078, .063, -.004], [.492, .122, .078, -.004], [.47, .16, .087, -.003], [.44, .177, .094, -.002], [.39, .186, .104, .002], [.3, .176, .117, .007], [.17, .163, .11, .005], [.04, .16, .108, .003], [-.05, .17, .12, 0], [-.095, .176, .128, 0]], female: [[.535, .046, .044, -.004], [.512, .067, .056, -.004], [.492, .104, .069, -.004], [.47, .137, .08, -.003], [.44, .153, .088, 0], [.39, .158, .103, .008], [.31, .152, .118, .016], [.17, .128, .095, .005], [.06, .132, .098, 0], [-.07, .165, .121, -.002], [-.165, .19, .141, 0]] };
 const trunk = (kind, v, turn, out = 0) => { const L = CUT[kind], r = v * (L.length - 1), i = min(L.length - 2, r | 0), f = r - i, k = L[i].map((a, q) => a + (L[i + 1][q] - a) * f), c = cos(turn), s = sin(turn), e = .84; return [sign(s) * abs(s) ** e * (k[1] + out), k[0], sign(c) * abs(c) ** e * (k[2] + out) + k[3]]; };
 const level = (kind, y) => { const L = CUT[kind]; let i = 0; while (i < L.length - 2 && L[i + 1][0] > y) i++; return (i + (L[i][0] - y) / (L[i][0] - L[i + 1][0])) / (L.length - 1); };
 
@@ -48,7 +48,7 @@ export function drawBody(b, look, skin) {
   const fine = !!look.fine, plain = !!look.plain, fem = !!look.female, kind = fem ? 'female' : 'male', put = (g, c, x = 0, y = 0, z = 0, o = {}) => b.add(g, c, x, y, z, 1, 1, 1, { shade: 0, ...o }), Y = .673, dark = (c, k) => `#${new THREE.Color(c).multiplyScalar(k).getHexString()}`;
   put(once(`trunk${kind}${fine}`, () => sheet(fine ? 22 : 12, fine ? 28 : 18, (v, u) => trunk(kind, v, (u * 2 - 1) * PI), { closed: true })), look.top, 0, 0, 0, { shade: .16, low: -.16, high: .3 });
   if (look.stripe) { const s = new THREE.Color(look.stripe), t = new THREE.Color(look.top), n = b.c.length, from = n - once(`trunk${kind}${fine}`).attributes.position.count * 3, k = [s.r, s.g, s.b].map((v, i) => v / Math.max(.004, [t.r, t.g, t.b][i])); for (let i = from; i < n; i += 18) { let y = 0; for (let q = 1; q < 18; q += 3) y += b.p[i + q] / 6; if (((y + .2) / .057 | 0) % 2) for (let q = 0; q < 18; q++) b.c[i + q] *= k[q % 3]; } }
-  b.lathe(0, 0, -.006, [[.062, .49], [.052, .525], [.0475, .56], [.0475, .6], [.052, .65]], skin, { shade: 0, sz: 1.02 }).ball(0, -.05, 0, .142, .11, .092, look.bottom);
+  b.lathe(0, 0, -.006, [[.062, .49], [.052, .525], [.0475, .56], [.0475, .6], [.052, .65]], skin, { shade: 0, sz: 1.02 }).ball(0, -.075, 0, .15, .125, .1, look.bottom);
   if (plain) { // seen through a window: simple head and hair only
     const g = once(`plain${fem}`, () => sheet(9, 12, (v, u) => face((u * 2 - 1) * PI, H - 2 * H * v, fem), { closed: true })), h = once(`plainhair${fem}`, () => sheet(7, 12, (v, u) => { const t = (u * 2 - 1) * PI, y = H - (H - LINE[fem ? 'long' : 'short'](abs(t))) * v, p = skull(t, y, fem); return [p[0] * 1.12, y + .012 * max(0, y / H), p[2] * 1.12]; }, { closed: true }));
     put(g, skin, 0, Y, .01).add(h, look.hair, 0, Y, .01, 1, 1, 1, { shade: 0 }); for (const s of [-1, 1]) b.box(s * .031, Y + .006, .092, .014, .007, .006, '#15100e'); return;
@@ -119,8 +119,8 @@ export function drawHand(lower, look, skin, s, up = 0, grip = 0) {
 }
 export function drawLeg(upper, lower, look, skin) {
   const bare = look.skirt, c = bare ? skin : look.bottom;
-  upper.lathe(0, 0, 0, bare ? [[.048, -.41], [.056, -.25], [.068, -.03], [.05, .03]] : [[.058, -.41], [.066, -.3], [.076, -.1], [.073, -.02], [.05, .04]], bare ? look.bottom : c, { shade: .08 }); const k = bare ? .0485 : .0615; lower.ball(0, 0, 0, k, k, k, c, { shade: 0 });
-  lower.lathe(0, 0, 0, bare ? [[.03, -.42], [.034, -.34], [.05, -.15], [.044, 0]] : [[.05, -.428], [.056, -.434], [.055, -.36], [.058, -.18], [.058, 0]], c, { shade: .06, sz: 1.06 });
+  upper.lathe(0, 0, 0, bare ? [[.048, -.41], [.056, -.25], [.068, -.03], [.05, .03]] : [[.0598, -.41], [.066, -.3], [.077, -.1], [.076, -.02], [.05, .04]], bare ? look.bottom : c, { shade: .04 }); const k = bare ? .0485 : .06; lower.ball(0, 0, 0, k, k, k, c, { shade: 0 });
+  lower.lathe(0, 0, 0, bare ? [[.03, -.42], [.034, -.34], [.05, -.15], [.044, 0]] : [[.05, -.428], [.056, -.434], [.055, -.36], [.0585, -.18], [.0598, 0]], c, { shade: .03, sz: 1.02 });
   const shoe = look.shoes ?? '#3a2618'; lower.ball(0, -.469, .058, .044, .013, .112, '#1c1512', { shade: 0 }).ball(0, -.469, -.024, .04, .013, .054, '#1c1512', { shade: 0 }); if (bare) { lower.ball(0, -.445, .05, .036, .022, .095, skin, { shade: 0 }); for (const s of [-1, 1]) lower.rod([s * .038, -.455, .035], [0, -.428, .085], .007, shoe); } else lower.ball(0, -.448, .062, .041, .034, .105, shoe, { shade: .1 }).ball(0, -.435, -.022, .038, .04, .05, shoe, { shade: .1 });
 }
 

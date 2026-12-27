@@ -1,6 +1,6 @@
 // Everything drawn over the 3D view: status, dashboard, navigator, map and panels.
 import { LOTS } from './parking.js';
-import { NODES, EDGES, PLACES, WADIYA } from './town.js';
+import { NODES, EDGES, PLACES, WADIYA, PITCH } from './town.js';
 import { save, COSTS } from './save.js';
 import { T, LIFE, UPGRADES, MENU, rupees } from './text.js';
 import { lasts } from './voice.js';
@@ -46,12 +46,12 @@ function dash(v) {
 const K = 3, X0 = -262, Z0 = -146, W = 524, H = 304; let sheet; const mx = x => (x - X0) * K, mz = z => (z - Z0) * K;
 function base() {
   if (sheet) return sheet; sheet = document.createElement('canvas'); sheet.width = W * K; sheet.height = H * K; const g = sheet.getContext('2d'), rect = (x0, z0, x1, z1, c) => { g.fillStyle = c; g.fillRect(mx(x0), mz(z0), (x1 - x0) * K, (z1 - z0) * K); };
-  rect(X0, Z0, 262, 158, '#3c4a3a'); rect(X0, 116, 262, 139, '#8d7d58'); rect(X0, 138, 262, 158, '#1d5266'); for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) rect(-105 + i * 44, -105 + j * 44, -71 + i * 44, -71 + j * 44, '#4b4d4c'); rect(-105, -61, -27, -27, '#4f7a3f'); rect(27, -17, 105, 17, '#6d7f3c'); rect(-218, -57, -134, 3, '#6d7f3c'); rect(134, -77, 218, -37, '#6d7f3c'); rect(-226, 28, -116, 104, '#35513a'); g.fillStyle = '#1d5266'; g.beginPath(); g.arc(mx(172), mz(42), 35 * K, 0, 7); g.fill();
+  rect(X0, Z0, 262, 158, '#3c4a3a'); rect(X0, 116, 262, 139, '#8d7d58'); rect(X0, 138, 262, 158, '#1d5266'); for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) rect(-105 + i * 44, -105 + j * 44, -71 + i * 44, -71 + j * 44, '#4b4d4c'); rect(-105, -61, -27, -27, '#4f7a3f'); rect(27, -17, 105, 17, '#6d7f3c'); rect(-218, -57, -134, 3, '#6d7f3c'); { const P = PITCH; rect(P.x0 + 2, P.z0 + 2, P.x1 - 2, P.z1, '#4f7a3f'); g.fillStyle = '#5a9a48'; g.strokeStyle = 'rgba(255,246,220,0.7)'; g.lineWidth = 3; g.beginPath(); g.ellipse(mx(P.x), mz(P.z), P.rx * K, P.rz * K, 0, 0, 7); g.fill(); g.stroke(); rect(P.x - 9, P.z - 1.6, P.x + 9, P.z + 1.6, '#b79468'); } rect(-226, 28, -116, 104, '#35513a'); g.fillStyle = '#1d5266'; g.beginPath(); g.arc(mx(172), mz(42), 35 * K, 0, 7); g.fill();
   for (const [c, add] of [['#22262a', 4], ['#c9cbc8', 0]]) { g.strokeStyle = c; g.lineCap = 'round'; for (const e of EDGES) { g.lineWidth = (e.half * 1.7 + add * .6) * K; g.beginPath(); g.moveTo(mx(e.x0), mz(e.z0)); g.lineTo(mx(e.x1), mz(e.z1)); g.stroke(); } }
   g.strokeStyle = '#8a8d90'; g.lineWidth = 5; g.setLineDash([9, 6]); g.beginPath(); g.moveTo(0, mz(-129)); g.lineTo(W * K, mz(-129)); g.stroke(); g.setLineDash([]);
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 17px sans-serif'; for (const l of LOTS) if (l.mark) { const x = mx(l.x), z = mz(l.z); g.fillStyle = '#2563c9'; g.fillRect(x - 11, z - 11, 22, 22); g.fillStyle = '#fff'; g.fillText('P', x, z + 1); } g.textBaseline = 'alphabetic'; return sheet;
 }
-const spot = p => p.key === 'wadiya' ? WADIYA : p;
+const spot = p => p.key === 'wadiya' ? WADIYA : p.at ?? p;
 const dot = (g, x, z, r, c, edge = '#14161a') => { g.beginPath(); g.arc(x, z, r, 0, 7); g.fillStyle = c; g.fill(); g.lineWidth = r * .32; g.strokeStyle = edge; g.stroke(); };
 const arrow = (g, s) => { g.beginPath(); g.moveTo(0, -s); g.lineTo(s * .72, s * .8); g.lineTo(0, s * .4); g.lineTo(-s * .72, s * .8); g.closePath(); g.fillStyle = '#fff'; g.fill(); g.lineWidth = s * .16; g.strokeStyle = '#14161a'; g.stroke(); };
 const trail = (g, path, w) => { if (!path || path.length < 2) return; g.strokeStyle = '#2f9bff'; g.lineWidth = w; g.lineJoin = g.lineCap = 'round'; g.beginPath(); path.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](mx(p.x), mz(p.z))); g.stroke(); };

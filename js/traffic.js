@@ -25,7 +25,7 @@ const FLEET = [
 
 // Where buses pick people up: the piece of road they drive along, and how far down it.
 // The last word is the place beside it.
-export const HALTS = [[[1, 2], [2, 2], 16, 'cricket'], [[3, 3], [2, 3], 16, 'bus'], [[3, 3], [3, 2], 15, 'bus'], [[2, 5], [3, 5], 7, 'hotel'], [[3, 4], [4, 4], 7, 'wedding'], [[2, 1], [1, 1], 16, 'temple'], [[4, 1], [5, 1], 15.5, 'hospital'], [[3, 2], [4, 2], 15.5, 'school'], [[0, 5], [1, 5], 15.5, 'fish'], [[2, 0], [3, 0], 15.5, 'station'], [[0, 1], [1, 1], 15.5, 'temple']];
+export const HALTS = [[[1, 2], [2, 2], 16, 'park'], [[3, 3], [2, 3], 16, 'bus'], [[3, 3], [3, 2], 15, 'bus'], [[2, 5], [3, 5], 7, 'hotel'], [[3, 4], [4, 4], 7, 'wedding'], [[2, 1], [1, 1], 16, 'temple'], [[4, 1], [5, 1], 15.5, 'hospital'], [[3, 2], [4, 2], 15.5, 'school'], [[0, 5], [1, 5], 15.5, 'fish'], [[2, 0], [3, 0], 15.5, 'station'], [[0, 1], [1, 1], 15.5, 'temple']];
 // Where the timekeeper of the bus stand is spoken to.
 export const STAND = { x: -8.4, z: 6.7 };
 export const haltOf = key => HALTS.findIndex(h => nameOf(h[0], h[1]) === key);

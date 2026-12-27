@@ -25,7 +25,9 @@ export const LAMPS = `
   vec3 lampA(vec3 p){ return vec3(clamp(floor((p.x+99.)/22.+.5)*22.-99.,-99.,99.),5.95,clamp(floor((p.z-4.3+66.)/44.+.5)*44.-66.,-66.,66.)+4.3); }
   vec3 lampB(vec3 p){ vec3 l=vec3(clamp(floor((p.x-4.3+110.)/44.+.5)*44.-110.,-110.,110.)+4.3,6.05,clamp(floor((p.z+88.)/44.+.5)*44.-88.,-88.,88.)); if((abs(l.x+61.7)<1.&&abs(l.z+44.)<1.)||(abs(l.x-70.3)<1.&&abs(l.z)<1.)) l.y=900.; return l; }
   vec3 lampC(vec3 p){ return vec3(clamp(floor((p.x+80.)/44.+.5)*44.-80.,-80.,96.),6.05,114.4); }
-  vec3 lampLight(vec3 p, vec3 n){ return vec3(1.,.67,.36)*40.*(oneLamp(p,n,lampA(p))+oneLamp(p,n,lampB(p))+oneLamp(p,n,lampC(p))); }`;
+  // The four floodlights of the cricket ground (PITCH in town.js).
+  vec3 flood(vec3 p, vec3 n){ vec2 q=(p.xz-vec2(176.,-76.))/vec2(58.,46.); float k=1.-smoothstep(.5,1.,length(q)); if(k<=0.) return vec3(0.); return vec3(1.,.95,.84)*k*.8*(.24+.38*max(dot(n,vec3(-.5,.7,.51)),0.)+.38*max(dot(n,vec3(.5,.7,.51)),0.)+.2*max(dot(n,vec3(0.,.6,-.8)),0.)); }
+  vec3 lampLight(vec3 p, vec3 n){ return flood(p,n)+vec3(1.,.67,.36)*40.*(oneLamp(p,n,lampA(p))+oneLamp(p,n,lampB(p))+oneLamp(p,n,lampC(p))); }`;
 function dress(mat, world) {
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, { uTime: shared.time, uNight: shared.night, uWet: shared.wet, uRain: shared.rain, uSky: shared.sky, uSun: shared.sun, uSunDir: shared.sunDir });
