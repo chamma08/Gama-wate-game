@@ -1,6 +1,6 @@
 // The dog goes along: it runs to the vehicle, jumps in, sits there with its ears and tongue in the wind, and jumps out again.
 import * as THREE from 'three';
-import { Builder, M, gloss } from './builder.js';
+import { Builder, M, gloss, pack } from './builder.js';
 import { swing, hasDoor, guestSeat } from './doors.js';
 import { sfx } from './audio.js';
 import { V } from './village-text.js';
@@ -32,7 +32,7 @@ export class DogRide {
   at(x, z) { const v = this.v, s = Math.sin(v.h), c = Math.cos(v.h); return [v.x + c * x + s * z, v.z - s * x + c * z]; }
   // Ears that can move, and a tongue.
   dress(d) {
-    const bits = d.bones.head.children.find(m => m.isMesh && m !== d.lids), g = bits.geometry.index ? bits.geometry.toNonIndexed() : bits.geometry, P = g.attributes.position, take = f => { const o = new THREE.BufferGeometry(); for (const k in g.attributes) { const a = g.attributes[k], l = []; for (let i = 0; i < P.count; i += 3) if (f(i)) for (let j = 0; j < 3 * a.itemSize; j++) l.push(a.array[i * a.itemSize + j]); o.setAttribute(k, new THREE.Float32BufferAttribute(l, a.itemSize)); } return o; };
+    const bits = d.bones.head.children.find(m => m.isMesh && m !== d.lids), g = bits.geometry.index ? bits.geometry.toNonIndexed() : bits.geometry, P = g.attributes.position, take = f => { const o = new THREE.BufferGeometry(); for (const k in g.attributes) { const a = g.attributes[k], l = []; for (let i = 0; i < P.count; i += 3) if (f(i)) for (let j = 0; j < 3 * a.itemSize; j++) l.push(a.getComponent(i + (j / a.itemSize | 0), j % a.itemSize)); o.setAttribute(k, new THREE.Float32BufferAttribute(l, a.itemSize)); } return pack(o); };
     const ear = i => Math.min(P.getY(i), P.getY(i + 1), P.getY(i + 2)) > .684 && P.getZ(i) < .37 ? Math.sign(P.getX(i) + P.getX(i + 1) + P.getX(i + 2)) : 0, whole = bits.geometry; bits.geometry = take(i => !ear(i));
     const ears = [-1, 1].map(s => { const m = new THREE.Mesh(take(i => ear(i) === s).translate(-s * .036, -.692, -.338), gloss), o = new THREE.Group(); o.position.set(s * .036, .692, .338).add(bits.position); m.castShadow = true; o.add(m); d.bones.head.add(o); return o; });
     const b = new Builder(M.plain); b.ball(0, -.004, .028, .0155, .005, .034, '#d8606f', { m: M.leather, shade: 0 }).ball(0, -.014, .06, .0145, .014, .012, '#cf5262', { m: M.leather, shade: 0 }); const tongue = new THREE.Mesh(b.geometry(), gloss); tongue.position.set(0, -.012, .058); tongue.visible = false; d.bones.jaw.add(tongue);

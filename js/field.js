@@ -17,7 +17,7 @@ export const TREES = [[52, -8, 1.2], [53, 9, 1.3], [45.5, 25, 1.1], [44, -25, 1.
 let grown = null;
 function broad() {
   if (grown) return grown;
-  const b = new Builder(), k = cards(), r = random(77), bark = '#8d7258', limbs = [], tips = [];
+  const b = new Builder(M.bark), k = cards(), r = random(77), bark = '#8d7258', limbs = [], tips = [];
   b.rod([0, -.3, 0], [.12, 1.6, .05], .42, bark).rod([.12, 1.5, .05], [-.05, 3.1, 0], .35, bark); for (let s = 0; s < 6; s++) b.rod([Math.cos(s * 1.05) * .15, .5, Math.sin(s * 1.05) * .15], [Math.cos(s * 1.05) * .85, -.12, Math.sin(s * 1.05) * .85], .13, bark);
   for (let i = 0; i < 6; i++) { const a = i * 1.047 + (r() - .5) * .4, l = 1.75 + r() * .5, e = [Math.cos(a) * l, 4.3 + r() * .7, Math.sin(a) * l]; b.rod([-.05, 2.7, 0], e, .19, bark); limbs.push([a, e]); }
   for (const [a, e] of limbs) for (const s of [-1, 1]) { const q = a + s * .42, l = 3.3 + r() * .6, t = [Math.cos(q) * l, 5 + r() * .9, Math.sin(q) * l]; b.rod(e, t, .1, bark); tips.push([...t, 1.35 + r() * .3]); }
@@ -37,7 +37,7 @@ export function grove(list, solid = () => {}, y = 0) { const g = new THREE.Group
 
 // A small village house: painted walls, a tiled roof over a verandah, a door and barred windows. Its front faces +z.
 export function cottage(b, w, wall, trim, door) {
-  const h = 2.5, d = 2.7; b.box(0, 0, 0, w + .5, .26, d + 1.9, '#b7a78c').box(0, .26, -.45, w, h, d, wall).box(0, .26, -.45, w + .04, .55, d + .04, trim);
+  const h = 2.5, d = 2.7; b.box(0, 0, 0, w + .5, .26, d + 1.9, '#b7a78c').box(0, .26, -.45, w, h, d, wall).box(0, .26, -.45, w + .04, .55, d + .04, trim, { m: M.plaster });
   b.at(0, 0, .15, PI / 2, () => b.gable(0, h + .22, 0, d + 2.2, 1.35, w + 1.1, '#b4502f')); b.box(0, h + .14, 1.36, w + .7, .1, .1, '#6a4a32');
   const f = d / 2 - .43; b.box(0, .26, f, 1.14, 2.08, .09, '#fff6e0').box(0, .26, f + .03, .92, 1.96, .09, door);
   for (const s of [-1, 1]) { const x = s * w * .32; b.box(x, 1.08, f, 1.34, 1.2, .09, '#fff6e0').box(x, 1.16, f + .02, 1.14, 1.04, .09, '#2d4a55'); for (let i = -2; i <= 2; i++) b.box(x + i * .22, 1.16, f + .075, .035, 1.04, .03, '#fffaf0'); for (const q of [-1, 1]) b.box(x + q * .86, 1.08, f + .03, .34, 1.2, .05, door); }

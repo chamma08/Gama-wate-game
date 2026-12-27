@@ -23,7 +23,7 @@ export const bayOf = (key, i = 0) => LOTS.find(l => l.key === key).bays[i];
 
 // A few have tar, white lines, a kerb stone at the head of each bay and one blue board. The rest is ground worn bare by wheels.
 export function paintLots(b, sign, post, id) {
-  const o = { shade: 0 }, line = { shade: 0, m: M.plain }, white = '#efeade';
+  const o = { shade: 0 }, line = { shade: 0, m: M.line }, white = '#efeade';
   for (const l of LOTS) {
     if (!l.mark) { if (!l.town) for (const k of l.bays) { b.box(k.x, l.y - .055, k.z, k.long * (l.nose ? .55 : 1), .06, l.nose ? k.long * .95 : k.wide * .95, '#a98f68', o).box(k.x + .3, l.y - .053, k.z - .15, k.long * (l.nose ? .36 : .8), .06, l.nose ? k.long * .7 : k.wide * .6, '#9a815c', o); } continue; }
     const south = l.turn === W || l.z > 112, side = south ? 1 : -1, y = l.y; b.box(l.x, y - .06, l.z, l.w + .3, .06, l.d + .1, '#4f4d50', o);

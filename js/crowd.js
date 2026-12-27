@@ -37,6 +37,8 @@ export class Crowd {
   // The stall: tea, ginger beer, short eats, king coconuts, a price board, and chairs in front.
   stand(solid) {
     const b = new Builder(M.plain), { x, z } = STALL, y = Y, w = 4.4, d = 2.6, P = { m: M.paint }, o = { shade: 0 };
+    // Everything in these browns is timber: boards, poles, shelves.
+    const timber = new Set(['#8a6a48', '#7a5638', '#9a6b3f', '#8d6038', '#c79a5e', '#a9783f', '#8a5a30']); for (const k of ['box', 'cyl', 'rod']) { const draw = b[k]; b[k] = (...q) => { const i = q.findIndex(v => typeof v === 'string'); if (timber.has(q[i]) && !q[i + 1]?.m) q[i + 1] = { ...q[i + 1], m: M.wood }; return draw.apply(b, q); }; }
     for (const i of [-1, 1]) for (const j of [-1, 1]) b.cyl(x + i * w / 2, y, z + j * d / 2, .055, j < 0 ? 2.62 : 2.2, '#8a6a48', { seg: 9 }); for (const i of [-1, 1]) b.rod([x + i * w / 2, y + 2.6, z - d / 2], [x + i * w / 2, y + 2.18, z + d / 2], .04, '#7a5638'); for (const j of [-1, 1]) b.rod([x - w / 2, y + (j < 0 ? 2.6 : 2.18), z + j * d / 2], [x + w / 2, y + (j < 0 ? 2.6 : 2.18), z + j * d / 2], .04, '#7a5638');
     // A cloth roof that hangs between its poles, with a waved edge
     const n = small ? 16 : 28, m = 6, roof = (i, j) => { const u = i / n, v = j / m; return [x - w / 2 - .2 + u * (w + .4), y + 2.66 - .46 * v - Math.sin(v * PI) * .09 - Math.abs(Math.sin(u * PI * 2)) * .05, z - d / 2 - .45 + v * (d + .75)]; }, tone = i => Math.floor(i / n * 7) % 2 ? '#f4f1e8' : '#2b6cb0', f = this.flags = new Builder(M.cloth);

@@ -1,6 +1,6 @@
 // Doors that open, and the way a person gets into and out of every kind of vehicle.
 import * as THREE from 'three';
-import { Builder, M, gloss } from './builder.js';
+import { Builder, M, gloss, pack } from './builder.js';
 import { tinted } from './machines.js';
 import { pose, settle, reach } from './models.js';
 
@@ -13,7 +13,7 @@ const specOf = (v, side = -1) => v.kind === 'bus' || v.kind === 'lorry' ? side <
 // Cut the triangles of a mesh along three planes. What lies inside moves to the door.
 function cut(mesh, [z0, z1, y0, belt, W, top], glass, m) {
   const g = mesh.geometry, names = Object.keys(g.attributes), size = names.map(n => g.attributes[n].itemSize), P = g.attributes.position, N = g.attributes.normal, stay = names.map(() => []), go = names.map(() => []);
-  const vertex = i => names.map((n, k) => Array.from({ length: size[k] }, (_, q) => g.attributes[n].array[i * size[k] + q])), at = names.indexOf('position'), mix = (a, b, t) => a.map((v, k) => v.map((x, q) => names[k] === 'm' ? x : x + (b[k][q] - x) * t));
+  const vertex = i => names.map((n, k) => Array.from({ length: size[k] }, (_, q) => g.attributes[n].getComponent(i, q))), at = names.indexOf('position'), mix = (a, b, t) => a.map((v, k) => v.map((x, q) => names[k] === 'm' ? x : x + (b[k][q] - x) * t));
   const planes = [p => p[2] - z0, p => z1 - p[2], p => p[1] - y0, p => top - p[1]], fan = (list, poly) => { for (let i = 1; i < poly.length - 1; i++) for (const v of [poly[0], poly[i], poly[i + 1]]) v.forEach((x, k) => list[k].push(...x)); };
   const split = (poly, f) => { const a = [], b = []; poly.forEach((p, i) => { const q = poly[(i + 1) % poly.length], d = f(p[at]), e = f(q[at]); (d >= 0 ? a : b).push(p); if (d >= 0 !== e >= 0) { const m = mix(p, q, d / (d - e)); a.push(m); b.push(m); } }); return [a, b]; };
   for (let i = 0; i < P.count; i += 3) {
@@ -21,7 +21,7 @@ function cut(mesh, [z0, z1, y0, belt, W, top], glass, m) {
     // Only the outer skin: below the window everything at the side, above it only glass and its rubber.
     if (x > -W + (y > belt ? .32 : .09) || y > belt + .02 && !glass && !dark || y > belt && nx > -.45) { fan(stay, tri); continue; } let poly = tri; for (const f of planes) { const [a, b] = split(poly, f); if (b.length > 2) fan(stay, b); poly = a; if (a.length < 3) break; } if (poly.length > 2) fan(go, poly);
   }
-  const make = l => { const o = new THREE.BufferGeometry(); names.forEach((n, k) => o.setAttribute(n, new THREE.Float32BufferAttribute(l[k], size[k]))); return o; }; g.dispose(); mesh.geometry = make(stay); return make(go);
+  const make = l => { const o = new THREE.BufferGeometry(); names.forEach((n, k) => o.setAttribute(n, new THREE.Float32BufferAttribute(l[k], size[k]))); return pack(o); }; g.dispose(); mesh.geometry = make(stay); return make(go);
 }
 // Turn a vehicle's painted-on door into a real one, with a lining, and a dark space behind it.
 function hinge(v, side = -1) {
