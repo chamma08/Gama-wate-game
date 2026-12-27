@@ -146,6 +146,7 @@ export class Pets {
   // who: the player. ride: true in a moving vehicle. push(b): keeps it out of walls. floor(x, z): ground height.
   update(dt, who, ride, push, floor) {
     for (const b of this.list) {
+      if (b.rides) { b.group.visible = true; b.rides(Math.min(dt, .05)); continue; } // in a vehicle: dogride.js
       const dx = who.x - b.x, dz = who.z - b.z, d = Math.hypot(dx, dz); b.group.visible = d < 80; b.busy -= dt; b.alert -= dt; b.dash -= dt; if (d > 80 && b.mode !== 'follow') { if (b.mode === 'back') { b.x = b.homeX ?? b.x; b.z = b.homeZ ?? b.z; } continue; }
       b.homeX ??= b.x; b.homeZ ??= b.z; b.homeH ??= b.h; let tx = b.x, tz = b.z, want = 0, turn = null; const dog = b.kind === 'dog' || b.kind === 'cat', ape = b.kind === 'monkey', big = b.kind === 'elephant';
       if (ride && !big && d < 4.2 && b.busy < 0) { b.dash = 1.3; b.goX = b.x - dx / d * 6; b.goZ = b.z - dz / d * 6; if (b.mode === 'home') b.mode = 'back'; }

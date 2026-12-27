@@ -14,6 +14,7 @@ import { park, setDown } from './parking.js';
 import { LAW, rupees } from './text.js';
 import { Patrol, OFFICER } from './patrol.js';
 import { AT } from './station.js';
+import { V } from './village-text.js';
 import { LINES, SAY, TITLES, NAMES, voiceOf, FUND, GAIN, CREDITS, ABOUT, JOBS } from './script.js';
 
 // A sheet of old paper with somebody's words on it.
@@ -138,8 +139,11 @@ export class Story {
   }
   async mount(text, v) { this.aim(text, { x: v.x, z: v.z, r: 2.6, live: v }); await this.wait(() => this.me.vehicle === v); this.aim('', null); }
   aim(text, goal) { if (this.task !== text || !this.goal !== !goal || goal && (goal.x !== this.goal.x || goal.z !== this.goal.z)) { this.task = text; this.goal = goal; this.panel(); } }
-  async play(kind, text) { // win a match, however many tries it takes
-    const s = this.town.spots.find(s => s.kind === kind); this.won = null; this.toPlay(); this.aim(text, { x: s.x, z: s.z, r: 1.6 }); this.playSport(kind); this.fade(false); await this.wait(() => this.won === kind); await this.wait(() => this.state() === 'play'); this.aim('', null);
+  async play(kind, text) { // a match of the story. False when it was lost or left: start() then asks whether to try again.
+    const s = this.town.spots.find(s => s.kind === kind); this.won = this.lost_ = null; this.toPlay(); this.aim(text, { x: s.x, z: s.z, r: 1.6 }); this.playSport(kind); this.fade(false); await this.wait(() => this.state() === 'play'); this.aim('', null);
+    if (this.won === kind) return true; this.why = this.lost_ === kind ? SAY.lostGame : V.leftGame; this.clearSay(); this.dismissAll();
+    // Back beside whoever asked for the match, so that "not now" leaves the player in front of them.
+    const m = this.mission, [px, pz, h] = m.post, x = px + Math.cos(h) * 1.35, z = pz - Math.sin(h) * 1.35; this.walker.reset(x, z, h); this.walker.y = this.town.height(x, z); this.place(m.who, px, pz, h); this.place('hero', x, z, h); this.focus = { x, z }; return false;
   }
 
   // ---- filming
@@ -250,8 +254,8 @@ export class Story {
     const S = POST.sandun; this.place('sandun', S[0], S[1], S[2]); await this.wait(() => { const b = this.me.body, D = Math.hypot(b.x - S[0], b.z - S[1]); this.aim(SAY.back, { x: S[0], z: S[1], r: 3 }); this.hintSay = Math.hypot(d.x - b.x, d.z - b.z) > 22 ? SAY.far : this.me.vehicle && D < 12 ? SAY.out : ''; return D < 3.4 && !this.me.vehicle && Math.hypot(d.x - S[0], d.z - S[1]) < 9; }); this.hintSay = ''; this.aim('', null);
     await this.open('lostEnd', x, z); this.place('sandun', x, z, .6); this.place('hero', x + 1.5, z + 1.2, -2.3); Object.assign(d, { x: x + .2, z: z + .95, h: 3.3, busy: 12, glad: 8, loyal: false, mode: 'stay' }); this.fade(false); sfx.bark(true); await this.talk('lostEnd'); d.busy = 0; d.mode = 'back'; this.clearSay();
   }
-  async part4() {
-    const [x, z] = POST.sandun; await this.open('match', x, z); this.unride(); this.place('sandun', x, z, .6); this.place('hero', x + 1.2, z + 1.1, -2.3); this.fade(false); await this.shot([x - 2, 5.5, z + 9], [PITCH.x, 0, PITCH.z], { to: [x + 1, 3.6, z + 6.5], look: [PITCH.x - 6, .6, PITCH.z + 4], fov: 46, time: 2.6 }); await this.talk('match'); await this.fade(true); await this.play('cricket', SAY.win);
+  async part4(again) {
+    const [x, z] = POST.sandun; if (!again) { await this.open('match', x, z); this.unride(); this.place('sandun', x, z, .6); this.place('hero', x + 1.2, z + 1.1, -2.3); this.fade(false); await this.shot([x - 2, 5.5, z + 9], [PITCH.x, 0, PITCH.z], { to: [x + 1, 3.6, z + 6.5], look: [PITCH.x - 6, .6, PITCH.z + 4], fov: 46, time: 2.6 }); await this.talk('match'); } await this.fade(true); if (!await this.play('cricket', SAY.win)) return 'failed';
     const h = this.walker; await this.open('matchEnd', h.x, h.z); this.place('hero', h.x, h.z, 0); this.place('sandun', h.x + 1.1, h.z + .9, -2.4).play('joy', { loop: true }); this.fade(false); await this.hold(1); this.person('sandun').act = null; await this.talk('matchEnd'); this.clearSay();
   }
   async part5() {
@@ -261,8 +265,8 @@ export class Story {
     this.hintSay = ''; let give = false; this.canes = null; G.removeFromParent(); this.aim(SAY.feed, { x: e.x, z: e.z, r: 3 }); this.offer = { live: e, r: 4.4, text: SAY.give, run: () => { give = true; } }; await this.wait(() => give); this.offer = null; this.aim('', null);
     await this.open('hungryEnd', e.x, e.z); this.unride(); const s = Math.sin(e.h), c = Math.cos(e.h); e.busy = 20; this.avoid = e; this.place('hero', e.x + s * 3.3 + c * .3, e.z + c * 3.3 - s * .3, e.h + Math.PI); this.place('mahout', e.x + s * 3.7 + c * 1.9, e.z + c * 3.7 - s * 1.9, e.h - 2.6); e.eat = 3; sfx.munch(); this.fade(false); await this.shot([e.x + s * 6 - c * 3.6, 2.3, e.z + c * 6 + s * 3.6], [e.x + s * 1.4, 1.6, e.z + c * 1.4], { to: [e.x + s * 5.2 - c * 2.6, 1.9, e.z + c * 5.2 + s * 2.6], fov: 48, time: 2.8 }); e.glad = 4; sfx.animal('elephant'); await this.hold(1.6); await this.talk('hungryEnd'); e.busy = 0; this.clearSay();
   }
-  async part6() {
-    const [x, z] = POST.chaminda; await this.open('bet', x, z); this.unride(); this.place('chaminda', x, z, -1.4); this.place('hero', x - 1.6, z + .1, 1.5); this.fade(false); await this.talk('bet'); await this.fade(true); this.dismiss('chaminda'); await this.play('volley', SAY.beat);
+  async part6(again) {
+    const [x, z] = POST.chaminda; if (!again) { await this.open('bet', x, z); this.unride(); this.place('chaminda', x, z, -1.4); this.place('hero', x - 1.6, z + .1, 1.5); this.fade(false); await this.talk('bet'); } await this.fade(true); this.dismiss('chaminda'); if (!await this.play('volley', SAY.beat)) return 'failed';
     const h = this.walker; await this.open('betEnd', h.x, h.z); this.place('hero', h.x, h.z, 1.4); this.place('chaminda', h.x + 1.6, h.z + .1, -1.5).play('sad', { hold: true }); this.fade(false); await this.hold(1.2); this.person('chaminda').act = null; await this.talk('betEnd'); this.clearSay();
   }
   async part7() {
@@ -338,7 +342,6 @@ export class Story {
     // One after another they walk away, and nobody looks back
     const hero = this.person('hero'); hero.act = null; hero.play('sad', { hold: true }); crowd.forEach((a, i) => { const s = a.x < X ? -1 : 1; setTimeout(() => { if (this.cop) a.go(a.x + s * (16 + i), a.z + 1.5 + (i % 3), 1.15); }, 500 + i * 330); }); this.person('siri').go(X - 7, Z - 2.6, .9); await this.shot([X - .4, 1.7, Z - 3.6], [X - .4, 1.3, Z + 1.3], { to: [X + 2, 6.8, Z - 11], look: [X, .8, Z + 2], fov: 46, time: 7 }); await this.fade(true); this.cop.gone(); this.cop = null;
   }
-  jail(also) { const hero = this.place('hero', -50.45, 5.9, Math.PI / 2); hero.floor = hero.y = .42; hero.face = Math.PI / 2; hero.rest = 'sit'; this.focus = { x: AT.cell[0], z: AT.cell[1] }; if (also) this.place(also, -46.1, 7.2, -1.75); return hero; }
 
   // ---- village jobs
   // Two people talking where one of them waits.
@@ -374,7 +377,7 @@ export class Story {
   async nuts() {
     const at = this.post('nuts'); await this.chat_('nuts', 'gardener', at); await this.pick([[-163, 38.6], [-170.4, 41], [-176, 36.8], [-181.4, 42.2], [-175, 48.4], [-164.4, 51.6], [-157.2, 45], [-151.4, 38]], SAY.nut, thingOf.nut); const v = this.lend(5, null, [-158, 27.4, -Math.PI / 2]), m = [-79.6, 104.6, .1]; await this.anyRide(SAY.ride, v); this.place('bandu', ...m).greets = true; await this.reach(SAY.market, m[0], 107.4, { r: 6.5 }); await this.chat_('nutsEnd', 'bandu', m, { go: false });
   }
-  async duel() { const at = this.post('duel'); await this.chat_('duel', 'chaminda', at); this.dismiss('chaminda'); const s = this.town.spots.find(s => s.kind === 'carrom' && Math.hypot(s.x - at[0], s.z - at[1]) < 20); this.won = this.lost = null; this.aim(SAY.carrom, { x: s.x, z: s.z, r: 1.6 }); await this.wait(() => this.won === 'carrom'); await this.wait(() => this.state() === 'play'); this.aim('', null); await this.chat_('duelEnd', 'chaminda', at, { go: false }); }
+  async duel(again) { const at = this.post('duel'); if (!again) await this.chat_('duel', 'chaminda', at); this.dismiss('chaminda'); const s = this.town.spots.find(s => s.kind === 'carrom' && Math.hypot(s.x - at[0], s.z - at[1]) < 20); this.won = this.rose = null; this.aim(SAY.carrom, { x: s.x, z: s.z, r: 1.6 }); await this.wait(() => this.rose === 'carrom' && this.state() === 'play'); this.aim('', null); if (this.won !== 'carrom') { this.why = V.leftGame; const b = this.me.body; this.place('hero', b.x, b.z, b.h); return 'failed'; } await this.chat_('duelEnd', 'chaminda', at, { go: false }); }
   async teas(again) {
     const at = POST.mudalali; if (!again) await this.chat_('teas', 'mudalali', at); const c = this.lend(2, null, [WADIYA.x + 3, 113.2, Math.PI / 2]), P = [[-62.4, 104.5], [-28.4, 104.5], [26.6, 104.5], [27.6, 82], [-16, 72.4]]; await this.mount(SAY.cycle, c); this.timer = 125;
     const who = P.map(([x, z], i) => { const n = `a${i}`; LOOKS[n] ??= { ...this.looks[i % this.looks.length], fine: false }; const a = this.place(n, x, z, Math.abs(x) > 27 && z < 100 ? -Math.PI / 2 : 0); a.greets = true; return a; }); const r = await this.before((async () => { const left = [...who]; while (left.length) { let best = null; await this.wait(() => { const b = this.me.body; best = left.reduce((p, a) => Math.hypot(a.x - b.x, a.z - b.z) < Math.hypot(p.x - b.x, p.z - b.z) ? a : p); this.aim(SAY.tea(P.length - left.length, P.length), { x: best.x, z: best.z, r: 3 }); return Math.hypot(best.x - b.x, best.z - b.z) < 4.6 && Math.abs(b.speed) < 3; }); left.splice(left.indexOf(best), 1); best.greets = false; best.play('joy'); sfx.pay(); } })()); if (r === 'late') return this.fail();
@@ -428,8 +431,8 @@ export class Story {
   flash() { const f = $('flash'); f.className = ''; void f.offsetWidth; f.className = 'on'; }
   tally(k) { const t = $('tally'); t.hidden = false; t.firstElementChild.style.transform = `scaleX(${clamp(k, 0, 1)})`; } tallyOff() { $('tally').hidden = true; }
   async credits(side = 'good') {
-    const bad = side === 'bad', X = WADIYA.x, Z = 116.8; this.toFilm(); if (bad) { this.quick = false; this.preload('badCell'); this.dismissAll(); this.setHour(21); this.jail('siri'); this.fade(false); await this.shot([-44.4, 1.9, 10.7], [-49.6, 1.0, 6.4], { to: [-45.2, 1.75, 10.1], fov: 44, time: 3.4 }); await this.talk('badCell', { wide: 'keep' }); } else this.sparks.start(X, Z + 26); this.clearSay(); const c = $('credits'); c.replaceChildren(...[LAW.closing[side], ...CREDITS, [SAY.end, ''], [LAW.still[side], ''], [SAY.thanks, '']].map(([a, b]) => { const p = document.createElement('p'), s = document.createElement('b'), i = document.createElement('span'); s.textContent = a; i.textContent = b; p.append(s, i); return p; })); c.hidden = false; this.quick = false; this.fade(false);
-    if (bad) { this.dismiss('siri'); await this.shot([-47.7, 1.5, 8.2], [-50.5, .95, 5.9], { to: [-44.9, 1.9, 10.4], look: [-50.2, 1, 6], fov: 40, end: 48, time: 24, soft: false }); c.hidden = true; await this.fade(true); this.dismissAll(); this.quick = false; this.rain = 0; this.setHour(6.4, true); this.person('hero').floor = 0; this.toPlay(...AT.out); return this.fade(false); }
+    const bad = side === 'bad', X = WADIYA.x, Z = 116.8; this.toFilm(); if (bad) { this.quick = false; this.preload('badCell'); this.dismissAll(); this.setHour(21); this.fade(false); await this.room.visit(this, 'siri'); await this.talk('badCell', { wide: 'keep' }); } else this.sparks.start(X, Z + 26); this.clearSay(); const c = $('credits'); c.replaceChildren(...[LAW.closing[side], ...CREDITS, [SAY.end, ''], [LAW.still[side], ''], [SAY.thanks, '']].map(([a, b]) => { const p = document.createElement('p'), s = document.createElement('b'), i = document.createElement('span'); s.textContent = a; i.textContent = b; p.append(s, i); return p; })); c.hidden = false; this.quick = false; this.fade(false);
+    if (bad) { this.dismiss('siri'); await this.room.alone(this); c.hidden = true; await this.fade(true); this.room.show(false); this.dismissAll(); this.quick = false; this.rain = 0; this.setHour(6.4, true); this.person('hero').floor = 0; this.toPlay(...AT.out); return this.fade(false); }
     await this.shot([X + 15, 2.4, Z - 13], [X, 3.4, Z + 8], { to: [X - 12, 4.6, Z - 15], look: [X, 6, Z + 10], fov: 52, time: 24, soft: false }); c.hidden = true; this.sparks.stop(); await this.fade(true); this.dismissAll(); this.quick = false; this.toPlay(X, Z - 3, 0); await this.fade(false);
   }
   clearWaits() { for (const w of this.waits.splice(0)) w.no(STOP); }

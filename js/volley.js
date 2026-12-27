@@ -29,7 +29,7 @@ export class VolleyCourt {
 }
 
 // ---- One match. auto: nobody plays, everybody is led by the computer.
-function match({ scene, court, hero, input, touch, say = () => {}, hush = () => {}, result, shake = () => {}, dust = () => {}, auto = false, near = () => 1 }) {
+function match({ scene, court, hero, input, touch, say = () => {}, hush = () => {}, result, shake = () => {}, dust = () => {}, auto = false, near = () => 1, event = '' }) {
   const quiet = new Proxy({}, { get: () => () => {} }), ui = auto ? quiet : arena, big = auto ? () => {} : (t, k) => board.big(t, k), K = auto ? {} : kept('volley'), side = court.side;
   const loud = auto ? new Proxy({}, { get: (_, n) => v => { const q = near(); if (q > .06 && ['pop', 'cheer'].includes(n)) sfx[n]((v ?? 1) * q * .7); } }) : sfx;
   const me = auto ? null : new Athlete(null, scene, hero), [mate, r0, r1, fourth] = court.men, sides = [[me ?? fourth, mate], [r0, r1]], all = sides.flat(), ball = new Ball(scene, R, ballShape(R)); ball.mesh.material = ballSkin(K.ball);
@@ -166,9 +166,11 @@ function match({ scene, court, hero, input, touch, say = () => {}, hush = () => 
     if (cfg.kind === 'cup') { if (won) { K.cup = (K.cup ?? 0) + 1; if (K.cup >= 3) { K.cup = 0; K.cups = (K.cups ?? 0) + 1; title = T.cupWon; extra = result?.(true, { ...cfg, bonus: 1500 }); } else extra = [extra, T.cupNext(T.villages[K.cup])].filter(Boolean).join('. '); } else { K.cup = 0; extra = T.cupLost; } store(); } if (cfg.kind === 'day' && won && K.day !== today()) { K.day = today(); store(); extra = result?.(true, { ...cfg, bonus: 300 }); }
     const W = won ? [me, mate, fourth] : [r0, r1]; for (const a of [...all, fourth]) { a.stop(); a.act = null; a.steer = null; a.shown = W.includes(a); } W.forEach((a, i) => { a.put(wx([-1.6, -.4, -.2][i]), wz([0, 1.15, -1.2][i]), -PI / 2); a.face = -PI / 2; a.play(i ? 'joy' : 'dance', { loop: true }); }); ball.mesh.visible = false; cut = true; const s = sets.scores ?? [];
     ui.final({ title, kind: won ? 'good' : 'bad', line: s.join(', '), stats: [[T.kills, stats.kills], [T.aces, stats.aces], [T.blocks, stats.blocks], [T.digs, stats.digs], [T.top, T.speed(Math.round(stats.top))], [T.long, stats.long]], prize: extra, best: [T.bestKills, rec.value, rec.fresh], again: cfg.kind === 'cup' && won && K.cup ? [T.nextMatch, () => cup()] : [A.again, () => begin({ ...cfg })], share: T.share(stats.kills, won), menu: [A.menu, () => lobby()], leave: [T.leave, () => leave()] });
+    if (event === 'story') document.querySelector('.arFinal .arRow button:nth-child(2)')?.remove();
   }
   const cup = () => { const n = K.cup ?? 0; begin({ kind: 'cup', sets: n === 2 ? 3 : 1, to: 7, level: .8 + n * .75, only: false }); }, TILE = () => { const n = today(); return { kind: 'day', sets: 1, to: [7, 11, 9][n % 3], level: 1 + n % 2, only: false }; };
-  function lobby() { phase = 'lobby'; dr = null; act = ''; play = null; swing = null; hideMarks(); ui.tag(''); ui.coach(null); cfg.sets = K.sets === 3 ? 3 : 1; cfg.to = [7, 11, 15].includes(K.to) ? K.to : 7; cfg.level = [0, 1, 2].includes(K.level) ? K.level : 0; cfg.kind = ''; pose_(); menu(); }
+  function lobby() { if (event === 'story' && cfg.kind === 'story') return leave(); // the match of the story has no menu of its own
+    phase = 'lobby'; dr = null; act = ''; play = null; swing = null; hideMarks(); ui.tag(''); ui.coach(null); cfg.sets = K.sets === 3 ? 3 : 1; cfg.to = [7, 11, 15].includes(K.to) ? K.to : 7; cfg.level = [0, 1, 2].includes(K.level) ? K.level : 0; cfg.kind = ''; pose_(); menu(); }
   function menu() {
     const D = TILE(), done = K.day === today(), ranks = [[T.names[0], 14], [T.names[1], 11], [T.names[2], 9], [T.names[3], 6], [T.names[4], 4]]; if (K.bestKills) ranks.push([save.name || A.you, K.bestKills, true]); ranks.sort((a, z) => z[1] - a[1]);
     arena.lobby({

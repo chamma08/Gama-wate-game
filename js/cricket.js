@@ -244,13 +244,18 @@ function match({ scene, ground, hero, input, touch, say = () => {}, result, shak
     needOthers(); for (const a of everybody()) { a.stop(); a.act = null; a.steer = null; a.take(false); } const foes = cfg.side || S.first ? [...rivals, ...ground.men.slice(1, 3)] : [ground.bowlerMan, ...ground.men.slice(1, 4)]; roll(mo.end(w < 0 ? 'tie' : won ? 'won' : 'lost', [mate, ...ours.slice(1, 5)], foes, title === T.cupWon)); if (title === T.cupWon) talk('cup'); ball.mesh.visible = false; for (const m of [spot, ring, still, arrow, grab]) m.visible = false; cut = true;
     const next = cfg.kind === 'cup' && won && K.cup ? [T.nextMatch, () => cup()] : [A.again, () => begin({ ...cfg, intro: false })];
     ui.final({ title, kind: won ? 'good' : 'bad', line: line2, stats: batted ? [[T.runsWord, stats.runs], [T.ballsWord, stats.balls], ['4', stats.fours], ['6', stats.sixes]] : [[T.wicketsWord, stats.wickets], [T.gave, S.runs[1]]], prize: extra, best: rec ? [T.bestRuns(T.rule[cfg.rules]), rec.value, rec.fresh] : [T.bestBalls, K.bestBall ?? 0, false], again: next, share: batted ? T.shareBat(stats.runs, stats.balls, won) : T.shareBowl(stats.wickets, S.runs[1]), menu: [A.menu, () => lobby()], leave: [T.leave, () => leave()] });
+    plain();
   }
+
+  // The match of the story: once it is over there is only "again" and "leave".
+  function plain() { if (event === 'story') document.querySelector('.arFinal .arRow button:nth-child(2)')?.remove(); }
 
   // ---- the start screen
   const need = (o, side, rules) => Math.round(({ 1: 11, 2: 19, 5: 31 }[o]) * (side ? 1.05 : .95) * (rules === 'world' ? 1.08 : 1));
   const TILE = { day() { const n = today(), rules = n % 2 ? 'world' : 'village', o = n % 3 ? 1 : 2, side = n % 4 === 3 ? 1 : 0; return { intro: true, kind: 'day', rules, overs: o, side, quick: true, level: 1, target: need(o, side, rules) + n % 5 - 1 }; } };
   const cup = () => { const n = K.cup ?? 0; begin({ intro: true, kind: 'cup', rules: cfg.rules, overs: 2, side: n % 2, quick: true, level: 1 + n * .9, target: need(2, n % 2, cfg.rules) + (n % 2 ? -n : n * 2) }); };
   function lobby() {
+    if (event === 'story' && cfg.kind === 'story') return leave(); // the match of the story has no menu of its own
     S = null; phase = 'lobby'; cfg.rules = K.rules ?? 'village'; cfg.overs = [1, 2, 5].includes(K.overs) ? K.overs : 1; cfg.quick = K.quick ?? true; cfg.level = 1; cfg.kind = ''; pose_(); menu();
   }
   function menu() {

@@ -1,6 +1,6 @@
 // Best score, money, home, vehicles and everything else that belongs to the player, kept in this browser.
 const KEY = 'tuk-tuk-hustle-v1';
-export const save = { best: 0, bank: 500, shifts: 0, bus: null, energy: 80, water: 85, carrom: 0, omi: 0, cricket: 0, volley: 0, story: 0, muted: false, music: true, tilt: false, tiltTold: false, mouse: true, aim: 5, play: {}, name: '', lang: 'si', health: 100, day: 1, hour: 7.5, seen: false, intro: false, at: null, house: 0, acct: null, extra: [], own: [], rent: [], works: {}, jobs: [], runs: 0, respect: 0, track: '', goals: null, cars: {}, look: null, beds: [null, null, null, null, null, null, null, null], grown: 0, bag: {}, kit: { water: 1, biscuit: 1 }, torch: { on: false, left: 0, told: 0 }, fish: {}, caught: 0, bonds: {}, partner: '', wed: false, season: null, mart: { day: 0, sent: 0, gave: 0 }, law: { k: 0, stars: 0, n: 0, fine: 0, jailed: 0, vouch: 0, end: '', shops: {} }, up: { engine: 0, tyres: 0, seats: 0, horn: 0 } };
+export const save = { pick: { day: 0, told: 0, held: 0 }, best: 0, bank: 500, shifts: 0, bus: null, energy: 80, water: 85, carrom: 0, omi: 0, cricket: 0, volley: 0, story: 0, muted: false, music: true, tilt: false, tiltTold: false, mouse: true, aim: 5, play: {}, name: '', lang: 'si', health: 100, day: 1, hour: 7.5, seen: false, intro: false, at: null, house: 0, acct: null, extra: [], own: [], rent: [], works: {}, jobs: [], runs: 0, respect: 0, track: '', goals: null, cars: {}, look: null, beds: [null, null, null, null, null, null, null, null], grown: 0, bag: {}, kit: { water: 1, biscuit: 1 }, torch: { on: false, left: 0, told: 0 }, fish: {}, caught: 0, bonds: {}, partner: '', wed: false, season: null, mart: { day: 0, sent: 0, gave: 0 }, law: { k: 0, stars: 0, n: 0, fine: 0, jailed: 0, vouch: 0, end: '', shops: {} }, up: { engine: 0, tyres: 0, seats: 0, horn: 0 } };
 Object.assign(save, { paint: {}, reg: [] }); // new colours of vehicles, and vehicles from the road that were registered
 save.drop = null; // DropMe on the telephone
 try {
@@ -20,6 +20,7 @@ try {
   if (s.acct && typeof s.acct === 'object') save.acct = s.acct; // ledger.js checks it
   if (s.drop && typeof s.drop === 'object') save.drop = s.drop; // dropme.js checks it
   if (s.kit && typeof s.kit === 'object') { save.kit = {}; for (const k in s.kit) if (/^[a-z]{3,8}$/.test(k) && num(s.kit[k], 20) > 0) save.kit[k] = num(s.kit[k], 20); } if (s.torch && typeof s.torch === 'object') save.torch = { on: !!s.torch.on, left: num(s.torch.left, 9999), told: num(s.torch.told, 2) }; // bag.js checks both
+  if (s.pick && typeof s.pick === 'object') save.pick = { day: Math.min(num(s.pick.day), save.day), told: num(s.pick.told, 1), held: num(s.pick.held, 8000) }; // pickpocket.js: the last day he came, the first warning, what he got away with
   if (s.look && typeof s.look === 'object') save.look = s.look;
   if (s.paint && typeof s.paint === 'object') save.paint = s.paint; if (Array.isArray(s.reg)) save.reg = s.reg; // papers.js checks both
   for (const k in save.up) save.up[k] = num(s.up?.[k], 3);
