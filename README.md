@@ -38,7 +38,7 @@ Carry up to 20 things in the bag: water, food, medicine, a torch and batteries. 
 |---|---|---|
 | Move or drive | W A S D | Left thumb |
 | Steer by tilting | | Turn on “Tilt the phone to steer” in the pause menu, then hold the left thumb down to go |
-| Look around | Drag the mouse | Drag on the right side |
+| Look around | Move the mouse (its speed is in the pause menu; Esc gives the pointer back) | Drag on the right side |
 | Get in, get out, talk | E | Yellow button |
 | Horn, jump | Space | Blue button |
 | Fishing: cast, hook, reel in (hold) | Space or E | Yellow button |
