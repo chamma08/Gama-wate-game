@@ -4,7 +4,7 @@ A 3D open-world game set in a small Sri Lankan coastal village, in Sinhala or En
 
 The village is called Ranwella (රන්වැල්ල). A diesel train stops at its station all day.
 
-Drive a three-wheeler, bus, lorry, tractor, car, motorbike or bicycle, carry passengers, walk the beach, play cricket, two-a-side beach volleyball (with a short lesson, a cup and slow-motion replays), race three-wheelers through the village, play carrom and Omi, and sit down for a tea at the wadiya.
+Drive a three-wheeler, bus, lorry, tractor, car, motorbike or bicycle, carry passengers with the DropMe app on your phone, walk the beach, play cricket, two-a-side beach volleyball (with a short lesson, a cup and slow-motion replays), race three-wheelers through the village, play carrom and Omi, and sit down for a tea at the wadiya.
 
 The game asks for your name and everyone in the village uses it. The story has 15 chapters, and the last one is your choice: it ends well or badly, depending on how you have lived, and there are 11 smaller village jobs, one of them about Grandpa's old three-wheeler. Take them in your own time: people with something for you have a **!** over their heads.
 
@@ -28,9 +28,20 @@ From 1 December to 6 January there is a Christmas tree on the beach, with Santa 
 
 The village has 29 open shops of 14 kinds. Walk up to a counter to buy food, medicine or presents, get a haircut, try on clothes, sell the harvest, carry parcels for the post office, or work behind the counter. Shutters come down at night. Each kind of shop is drawn in `js/shopfront.js`, and what can be done there is in `js/shops.js`.
 
+The paint shop (තීන්ත මඩුව) stands on the north side of the village. Drive into the booth and stop: pick one of 12 colours (and a hood for three-wheelers), and the painter sprays it, takes the dents out and the police lose interest, unless they are watching. A stolen vehicle without new paint is recognised after two seconds. Painted vehicles can be registered in your name there, also those pulled out of the traffic. One person can have two vehicles; grandpa's three-wheeler and the bicycle do not count. Sell one in My life or at the shop to make room. The rules are in `js/papers.js`.
+
 The Ranwella Bank stands beside the village shops. Open an account at the counter, put money in and take it out, lock some away for a better rate, and use the card at any of the four cash machines. The manager gives loans: you sign the paper, an instalment leaves the account every morning, and after three missed payments the bank takes back a vehicle. Paying on time builds trust, and trust opens bigger loans. You can also work a shift behind the counter. The rules are in `js/ledger.js`.
 
 Carry up to 20 things in the bag: water, food, medicine, a torch and batteries. Shops ask whether you want something now or in the bag. Empty bottles are filled again at the clay water pots by the road. The torch runs on batteries, which last about one night. The bag is in `js/bag.js`.
+
+## The phone and DropMe
+
+Press **C** to take out your phone. It shows the map, your life, your bank account, your bag and your open objectives, and it has **DropMe**, the ride app of the village.
+
+- **Drive.** Nobody waves at you while you are offline, so driving is just driving. Go online in a three-wheeler, motorbike, car or van of your own and the phone rings when somebody wants a ride: who, from where, to where and for how much. Accept with **Y** or decline with **N** within 15 seconds. DropMe keeps 10 % of the fare, passengers give you stars, and 5 rides in a day bring a bonus. No hires in a stolen vehicle, during a mission or with the police behind you.
+- **Get a ride.** Choose a place and a three-wheeler, motorbike or car. The driver comes to you, you get in, look around on the way, get out early or skip the trip, then pay in cash and rate the driver.
+
+The 3-minute challenge has passengers on every corner, as before.
 
 ## Controls
 
@@ -46,6 +57,8 @@ Carry up to 20 things in the bag: water, food, medicine, a torch and batteries. 
 | Punch | F | Red button |
 | Hat on or off | H | Button in the pause menu |
 | Bag | B | Bag button |
+| Phone | C | Phone button |
+| A DropMe hire: accept, decline | Y, N | Buttons on the card |
 | Torch on or off | Q | Torch button, after dark |
 | Map | M | Tap the round map |
 | My life: jobs, friends, farm and fishing, house, vehicles, businesses | L | House button |

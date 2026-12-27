@@ -21,7 +21,7 @@ export const level = (k = save.law.k) => LEVELS.filter(n => k >= n).length;
 export class Law {
   // o: scene, world, town, people, traffic, me, walker, fleet, damage, story, life, street, popup, deal, voice, seen, open, hour, setHour, alight, leaveCar (get out in a hurry), part, goTo
   constructor(o) { Object.assign(this, o); this.t = 0; this.stars = save.law.stars; this.calls = []; this.men = []; this.vans = []; this.hot = new Set(); this.hide = 0; this.last = { x: 0, z: 0 }; this.spot = 0; this.hold = 0; this.wait = 0; this.word = 0; this.respect = save.respect; this.stage = ''; this.night = 0; this.box = $('wanted'); this.box.replaceChildren(...[0, 1, 2].map(() => { const s = document.createElement('i'); s.textContent = '★'; return s; })); }
-  reset() { this.street.clear(); for (const p of this.vans) p.gone(); this.vans = []; this.men = []; this.calls = []; this.hot.clear(); for (const v of [...this.fleet]) if (v.loot) this.scrap(v); this.damage.mendAll(); this.stars = save.law.stars; this.hide = 0; this.last = { x: this.walker.x, z: this.walker.z }; this.respect = save.respect; this.owe = null; if (this.desk) { this.desk.face_.gone(); this.desk.gone(); this.desk = null; } this.show(); }
+  reset() { this.street.clear(); for (const p of this.vans) p.gone(); this.vans = []; this.men = []; this.calls = []; this.hot.clear(); for (const v of [...this.fleet]) if (v.loot) this.scrap(v); this.damage.mendAll(); this.stars = save.law.stars; this.hide = 0; this.last = { x: this.walker.x, z: this.walker.z }; this.respect = save.respect; this.owe = null; if (this.desk) { this.desk.face_.gone(); this.desk.gone(); this.desk = null; } this.show(); this.papers?.fresh(); }
 
   // ---- a good name and a bad one
   karma(n, quiet) {
@@ -64,7 +64,7 @@ export class Law {
   }
   // Pull the driver out of a vehicle that stands in the road, and drive off in it.
   jack(o) {
-    const at = this.street.beside(o), look = o.look, args = o.paint, kind = o.kind, x = o.x, z = o.z, h = o.h; for (const v of this.fleet.filter(v => v.loot && v !== this.me.vehicle).slice(0, -1)) this.scrap(v);
+    const at = this.street.beside(o), look = o.look, args = o.paint, kind = o.kind, x = o.x, z = o.z, h = o.h; for (const v of this.fleet.filter(v => v.loot && v !== this.me.vehicle && !this.papers?.clean.has(v)).slice(0, -1)) this.scrap(v);
     this.traffic.clear(x, z, 1.5); const v = new Vehicle(this.scene, kind, x, z, h, ...args); v.loot = true; this.fleet.push(v); this.hot.add(v); const b = this.street.add(look, at[0], at[1], h - Math.PI / 2, 'owner', 'idle', { brave: o.id % 3 === 0 }); this.street.fall(b, -Math.cos(h), Math.sin(h), 3.6); b.then_ = 1; this.street.say(b, HURT.mine2); this.crime('jack', at, { who: b, sure: true }); this.street.upset(x, z, b); return v;
   }
   scrap(v) { const i = this.fleet.indexOf(v); if (i >= 0) this.fleet.splice(i, 1); v.group.removeFromParent(); this.hot.delete(v); this.damage.mend(v); }
@@ -88,10 +88,22 @@ export class Law {
     for (const q of this.street.list) if (q.watch && !q.settled && q.t > 1) { const d = hyp(q.a.x - b.x, q.a.z - b.z); if (q.helped) { q.watch = false; } else if (d > 32) { q.watch = false; this.ignored(q); } }
     this.calls = this.calls.filter(c => { if (c.caller && (c.caller.gone || !['phone', 'limpless'].includes(c.caller.state))) return !!(c.caller = null) || (c.why && !c.why.beaten && !c.why.gone); if (this.t < c.at) return true; if (c.caller && !c.caller.gone) this.street.set(c.caller, 'limpless'); this.raise(c.stars, c); return false; });
     // A stolen vehicle is recognised when the police see it.
+    if (!this.stars) this.known(dt, b);
     if (!this.stars) { for (const p of this.vans) this.drive(p, dt, b); return; }
     this.spotted = this.watching(b); if (this.spotted) { this.hide = 0; this.last = { x: b.x, z: b.z }; } else { this.hide += dt; if (this.hide > 13 + 6 * this.stars) this.cool(); } this.show(); if (!this.stars) return;
     if ((this.wait -= dt) <= 0) { this.wait = 4; this.send(b); } for (const p of this.vans) this.drive(p, dt, b); if (this.spotted && this.t > this.word) { const m = this.men.filter(q => q.state === 'chase').sort((p, q) => hyp(p.a.x - b.x, p.a.z - b.z) - hyp(q.a.x - b.x, q.a.z - b.z))[0]; this.word = this.t + rnd(5, 8); if (m && hyp(m.a.x - b.x, m.a.z - b.z) < 26) this.street.say(m, this.me.vehicle ? HURT.pullOver : Math.random() < .5 ? HURT.halt : HURT.stay); }
   }
+  // Officers on their way home and the one at the station look twice at a vehicle that is missing from somebody's yard. Now and then a van comes past for no other reason. New paint helps.
+  known(dt, b) {
+    const v = this.me.vehicle; if (!v || !this.hot.has(v) || this.stealing || this.calls.length) { this.look = 0; return; }
+    if (Math.abs(v.speed) > 3 && (this.beat = (this.beat ?? 45) - dt) < 0 && !this.vans.length) { this.beat = rnd(60, 95); const p = new Patrol(this.scene, this.world, 'police', 2); p.put(...roadSpot(b, 62, 120, this.seen)); p.leaving = true; p.t = 0; p.round = 26; p.home = { x: b.x, z: b.z }; p.bang = what => { if (hyp(v.x - p.v.x, v.z - p.v.z) < 5) sfx.crash(); }; this.vans.push(p); }
+    for (const p of this.vans) if (p.round) { p.round -= dt; if (p.round > 0) p.home = { x: b.x, z: b.z }; else { p.round = 0; p.home = { x: -44, z: 22 }; } }
+    this.look = this.eyes(b, 30) ? (this.look ?? 0) + dt : Math.max(0, (this.look ?? 0) - dt); if (this.look < 2) return; this.look = 0; for (const p of this.vans) { p.leaving = false; p.home = null; p.round = 0; } this.raise(1, b); this.popup(this.papers?.words().known ?? L.wanted[0]);
+  }
+  // Is anybody from the police near enough to see this place, whatever they are doing?
+  eyes(b, r) { return [...this.men.filter(m => !m.gone && !['fall', 'floored'].includes(m.state)).map(m => m.a), ...this.vans.map(p => p.v), ...(this.desk ? [this.desk] : [])].some(o => hyp(o.x - b.x, o.z - b.z) < r && this.street.sees(o.x, o.z, b.x, b.z)); }
+  // Nobody looks for this vehicle or for the player any more.
+  forget(v) { this.hot.delete(v); this.calls = []; this.stealing = null; this.look = 0; if (this.stars) { this.stars = 1; this.cool(this.papers?.words().free); } }
   clear() { for (const m of this.men) if (!m.gone) this.street.drop(m); this.men = []; for (const p of this.vans) p.gone(); this.vans = []; }
   watching(b) { const y = this.me.vehicle ? 58 : 44; return this.men.some(m => !m.gone && !['fall', 'floored'].includes(m.state) && hyp(m.a.x - b.x, m.a.z - b.z) < y && this.street.sees(m.a.x, m.a.z, b.x, b.z)) || this.vans.some(p => !p.leaving && hyp(p.v.x - b.x, p.v.z - b.z) < y && this.street.sees(p.v.x, p.v.z, b.x, b.z)); }
   // More stars, more of them. The first one often comes on foot.
@@ -103,7 +115,7 @@ export class Law {
   belt(p) { if (p.userData.belt) return; const g = this.beltShape ??= new THREE.CylinderGeometry(.165, .17, .055, 18, 1, true), m = new THREE.Mesh(g, this.leather ??= new THREE.MeshStandardMaterial({ color: '#2a1a10', roughness: .5, side: THREE.DoubleSide })); m.scale.set(1, 1, .74); m.position.y = .06; p.userData.hips.add(m); p.userData.belt = m; }
   // One van: come, follow, stop when the player stops, let the others out.
   drive(p, dt, b) {
-    const v = p.v, car = this.me.vehicle, to = this.spotted ? b : this.last, d = hyp(to.x - v.x, to.z - v.z), out = this.men.filter(m => m.van === p && !m.gone); p.siren = !p.leaving; if (p.leaving) { p.tick(dt, p.home ??= { x: -44, z: 22 }, { top: 10, halt: out.length > 0 && p.t % 20 < 12 }); if (hyp(v.x - b.x, v.z - b.z) > 70 && !this.seen(v.x, v.z) || p.t > 400) { for (const m of out) this.street.drop(m); p.gone(); this.vans.splice(this.vans.indexOf(p), 1); } return; } p.wail(b);
+    const v = p.v, car = this.me.vehicle, to = this.spotted ? b : this.last, d = hyp(to.x - v.x, to.z - v.z), out = this.men.filter(m => m.van === p && !m.gone); p.siren = !p.leaving; if (p.leaving) { p.tick(dt, p.home ??= { x: -44, z: 22 }, { top: 10, halt: out.length > 0 && p.t % 20 < 12 }); if (!(p.round > 0) && hyp(v.x - b.x, v.z - b.z) > 70 && !this.seen(v.x, v.z) || p.t > 400) { for (const m of out) this.street.drop(m); p.gone(); this.vans.splice(this.vans.indexOf(p), 1); } return; } p.wail(b);
     const slow = Math.abs(b.speed ?? 0) < 3.4, close = d < (car ? 9 : 12), halt = out.length > 0 || close && (!car || slow) && this.spotted || !this.spotted && d < 9; const ahead = car && d < 26 && (to.x - v.x) * Math.sin(v.h) + (to.z - v.z) * Math.cos(v.h) > 0 && this.street.sees(v.x, v.z, to.x, to.z);
     p.tick(dt, to, { top: car ? clamp(Math.abs(b.speed) + 3, 11, 23) : 15, direct: !!ahead, halt, traffic: this.traffic, near: car ? 3.5 : 6 });
     if (halt && Math.abs(v.speed) < 1.6 && p.crew > 0 && (close || !this.spotted)) { p.crew--; const s = Math.sin(v.h), c = Math.cos(v.h), q = p.crew ? -1 : 1; this.man(v.x + c * q * 1.6 + s * .6, v.z - s * q * 1.6 + c * .6, v.h, p); sfx.open?.(); }

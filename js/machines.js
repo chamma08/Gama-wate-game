@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Builder, M, gloss } from './builder.js';
 import { Labels } from './labels.js';
+import { coat, dyed, born } from './coat.js';
 
 const BLACK = '#17171a', RUBBER = '#1c1c1f', STEEL = '#c4c8cb', dark = { m: M.matte }, chrome = { m: M.chrome }, glass = { m: M.glass }, light = { m: M.light }, flat = { m: M.matte, shade: 0 };
 const thing = b => b.mesh({ material: gloss }), B = () => new Builder(M.plain), P = () => new Builder(M.paint);
@@ -78,7 +79,7 @@ function assemble({ body, panes, labels, wheels, drive, seat, pose, screen, lamp
 }
 // Lamps: a chrome bowl, a bright middle and a clear cover over both.
 function lamp(b, x, y, z, r, { tilt = 0, turn = 0, flatten = .45, ring = STEEL, core = '#fff1c9' } = {}) { b.ball(x, y, z, r * 1.12, r * 1.12, r * flatten, ring, { ...chrome, rx: tilt, ry: turn }).ball(x + Math.sin(turn) * r * flatten * .5, y, z + r * flatten * .5, r * .9, r * .9, r * flatten * .8, core, { ...light, rx: tilt, ry: turn }); }
-const plateNo = c => { let h = 7; for (const k of c) h = h * 31 + k.charCodeAt(0) >>> 0; return h % 8; }, pickOf = (c, list, salt = 0) => list[(plateNo(c) + salt) % list.length];
+const plateNo = c => { c = born(c); let h = 7; for (const k of c) h = h * 31 + k.charCodeAt(0) >>> 0; return h % 8; }, pickOf = (c, list, salt = 0) => list[(plateNo(c) + salt) % list.length];
 
 // The three-wheeler: rounded cowl, upright screen, canvas hood stretched over hoops, engine cover at the back.
 // A garland of marigolds and jasmine over the nose of a three-wheeler.
@@ -91,7 +92,8 @@ export function garland() {
 export function tuk(c = '#c4201a', trim = '#f2b61b', state = '', STEEL = state === 'old' ? '#8a7059' : '#c4c8cb', chrome = { m: state === 'old' ? M.rusty : M.chrome }) {
   // state: Grandpa's stands rusty and patched until it is repaired, then it is the smartest one in the village.
   const id = c, old = state === 'old', neat = state === 'new'; if (old) { c = '#44735a'; trim = '#8a7a50'; } if (neat) { c = '#12693a'; trim = '#e8b93c'; }
-  const b = old ? new Builder(M.rusty) : P(), L = new Labels(), no = plateNo(id), rear = old ? '#48423c' : '#1e1d20', W = .645;
+  if (!old) c = dyed(c, id);
+  const b = old ? new Builder(M.rusty) : P(), L = new Labels(), no = plateNo(id), rear = old ? '#48423c' : coat.hood || '#1e1d20', W = .645;
   const low = track([-1.42, .46], [-1.3, .36], [-.4, .33]), belt = track([-1.44, .9], [-1.36, .99], [-1.1, 1.0], [-.8, 1.0], [-.62, .84], [-.5, .6], [-.36, .5]), wide = track([-1.45, .5], [-1.41, .57], [-1.33, .625], [-1.1, W], [-.36, W]);
   const back = hull({ from: -1.45, to: -.36, step: .12, low, belt, wide, crown: () => 0, arches: [[-.92, .33, .27]], bulge: .01 }); cover(skin(back, (i, j) => j === 0 ? 'under' : j < 8 ? 'paint' : back[i][0][2] < -1.3 ? 'paint' : '', { ends: ['paint', 0] }), { paint: [b, c], under: [b, '#1a1a1c', dark] });
   // Cowl: rings at rising heights, each running from the middle of the nose round to the side.
@@ -147,6 +149,7 @@ const CARS = {
   van: { from: -2.2, to: 2.2, wheels: [1.42, -1.25, .31, .19], W: .84, low: [[-2.2, .42], [-2.05, .3], [-.9, .25], [1.0, .25], [1.95, .27], [2.2, .42]], belt: [[-2.2, .98], [-2.12, 1.08], [1.2, 1.08], [1.62, 1.06], [1.95, .94], [2.14, .78], [2.2, .64]], wide: [[-2.2, .72], [-2.12, .79], [-1.8, .83], [0, .84], [1.5, .83], [2.0, .76], [2.2, .62]], crown: [[-2.2, .0], [1.4, .02], [2.0, .04], [2.2, .02]], cab: [-2.17, 1.78], roof: [[-2.17, 1.09], [-2.13, 1.6], [-2.05, 1.82], [-1.8, 1.9], [0, 1.94], [.86, 1.92], [1.12, 1.85], [1.3, 1.7], [1.78, 1.02]], top: .7, back: -2.02, front: 1.12, posts: [[.3, .4], [-.86, -.78]], solid: [], drive: [-.4, .74, .72], rows: [-1.6, -.7] },
 };
 export function car(c = '#cfccc2', style = 'saloon', extra) {
+  if (coat.body) extra = null; c = dyed(c);
   const S = CARS[style], b = P(), pane = P(), L = new Labels(), no = plateNo(c + style), [zf, zr, R, wt] = S.wheels, arches = [[zf, R + .055, R - .005], [zr, R + .055, R - .005]], belt = track(...S.belt), wide = track(...S.wide), [c0, c1] = S.cab, van = style === 'van';
   const body = hull({ from: S.from, to: S.to, low: track(...S.low), belt, wide, crown: track(...S.crown), arches, keep: [c0, c1, S.to - .04, S.to - .1, S.from + .04] }), mid = i => (body[i][0][2] + body[i + 1][0][2]) / 2;
   cover(skin(body, (i, j) => j === 0 ? 'under' : j >= 8 && inside(mid(i), [[c0, c1]]) ? '' : 'paint', { ends: ['paint', 'paint'] }), { paint: [b, c], under: [b, '#161618', dark] });
@@ -241,6 +244,7 @@ export function lorry(c = '#d9822b', art = 0, load = 0) {
 const stripeOf = i => ['#e9b61e', '#e6e0d0', '#c1321f'][i % 3];
 
 export function motorbike(c = '#1f4f9e') {
+  c = dyed(c);
   const b = P(), L = new Labels(), no = plateNo(c), rod = (a, z, r, k = '#222', o = dark) => b.rod(a, z, r, k, o);
   // Frame, engine with its fins, chain case
   rod([0, .78, .44], [0, .52, .3], .026); rod([0, .52, .3], [0, .27, .2], .022); rod([0, .76, .4], [0, .68, -.3], .024); for (const s of [-1, 1]) { rod([s * .07, .68, -.12], [s * .08, .32, -.1], .018); rod([s * .09, .66, -.32], [s * .1, .56, -.82], .013); rod([s * .1, .31, -.66], [s * .08, .33, -.08], .017); }
@@ -254,6 +258,7 @@ export function motorbike(c = '#1f4f9e') {
   L.back('plateB', no, 0, .56, -1.04, .2, .14); return assemble({ body: b, labels: L, wheels: [[0, .72, .31, .085, 18, 1], [0, -.66, .31, .1, 18]], drive: [0, .76, -.16], seat: [0, .78, -.56], lamps: [[0, .7, -1.01], [.13, .66, -1.005], [.17, .84, .56]], pose: 'bike' });
 }
 export function bicycle(c = '#14532d') {
+  c = dyed(c);
   const b = P(), r = .015, seat = [0, .78, -.2], head = [0, .84, .36], neck = [0, .68, .4], crank = [0, .3, -.04], hub = [0, .34, -.5], steel = [STEEL, chrome];
   // The roadster everybody's grandfather rode: rod brakes, carrier, stand and a dynamo lamp.
   b.rod(crank, seat, r, c).rod([0, .765, -.17], head, r, c).rod(crank, neck, r, c).rod(neck, head, .019, c); b.low = true; for (const s of [-1, 1]) { b.rod([s * .05, hub[1], hub[2]], [s * .012, .74, -.19], .008, c).rod([s * .05, hub[1], hub[2]], [s * .02, .3, -.04], .009, c).rod([s * .05, .34, .56], [s * .035, .7, .4], .012, c).rod([0, .99, .35], [s * .24, 1.0, .28], .011, ...steel).rod([s * .24, 1.0, .28], [s * .27, .98, .12], .011, ...steel).rod([s * .27, .985, .17], [s * .272, .98, .07], .017, BLACK, dark).rod([s * .2, .975, .29], [s * .22, .965, .14], .005, ...steel).rod([s * .06, .3, -.04], [s * .075, .3 + s * .15, -.04], .011, ...steel).round(s * .13, .29 + s * .15, -.04, .09, .022, .065, .008, BLACK, dark).rod([s * .06, .34, -.5], [s * .07, .7, -.52], .006, '#222', dark).rod([s * .07, .7, -.3], [s * .07, .7, -.78], .007, '#222', dark).rod([s * .02, .34, .56], [s * .03, .68, .62], .004, '#222', dark); } for (const z of [-.36, -.48, -.6, -.72]) b.rod([-.07, .7, z], [.07, .7, z], .006, '#222', dark);
@@ -262,6 +267,7 @@ export function bicycle(c = '#14532d') {
   return assemble({ body: b, wheels: [[0, .56, .34, .04, 24, 1], [0, -.5, .34, .04, 24]], drive: [0, .84, -.24], pose: 'cycle' });
 }
 export function tractor(c = '#b3271f') {
+  c = dyed(c);
   const b = P(), L = new Labels(), grey = '#6c7074';
   const nose = [.12, .3, .7, 1.1, 1.38, 1.5, 1.54].map((z, i) => { const w = [.25, .25, .245, .24, .23, .2, .16][i], T = [1.22, 1.23, 1.22, 1.19, 1.15, 1.1, 1.04][i], y = .74; return [[0, y], [w, y], [w + .005, y + .2], [w, T - .06], [w * .75, T - .012], [0, T]].map(([x, v]) => [x, v, z]); }); cover(skin(nose, (i, j) => j === 0 ? 'under' : 'paint', { ends: ['under', 'grille'], crease: .8 }), { paint: [b, c], under: [b, '#1c1c1f', dark], grille: [b, '#1c1c1f', dark] });
   b.round(0, .46, .55, .3, .34, 1.7, .05, grey, dark).round(0, .42, -.62, .44, .52, .8, .08, grey, dark).cyl(-.62, .66, -.72, .17, 1.24, '#5a5e62', { rz: -Math.PI / 2, ...dark }).round(0, .5, 1.42, .16, .16, .2, .03, '#5a5e62', dark).rod([-.56, .4, 1.24], [.56, .4, 1.24], .045, '#5a5e62', dark); b.low = true; for (let i = 0; i < 6; i++) b.box(0, .78 + i * .045, 1.552, .3, .012, .01, STEEL, chrome); for (const s of [-1, 1]) { for (let i = 0; i < 5; i++) b.box(s * .252, .86, .7 + i * .12, .008, .16, .05, '#1c1c1f', flat); lamp(b, s * .32, 1.08, 1.36, .075); }
@@ -273,3 +279,4 @@ export function tractor(c = '#b3271f') {
   for (const { k: w, r } of out.rolling) if (r > .5) { const q = B(); q.low = true; for (let i = 0; i < 18; i++) for (const s of [-1, 1]) { const a = (i + (s > 0 ? .5 : 0)) / 18 * 6.283; q.add(new THREE.BoxGeometry(.19, .05, .05).rotateY(s * .6).translate(s * .085, r - .005, 0).rotateX(a).toNonIndexed(), RUBBER, 0, 0, 0, 1, 1, 1, flat); } w.add(thing(q)); }
   return out;
 }
+export { plateNo };

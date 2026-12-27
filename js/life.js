@@ -16,9 +16,12 @@ import { SEASON } from './calendar.js';
 import { PLACES_ } from './fishing.js';
 import { FRIENDS, bond, hearts } from './pals.js';
 import { STAND } from './traffic.js';
+import { words, nameOf } from './paintwords.js';
+import { AT } from './workshop.js';
 
 const $ = id => document.getElementById(id), HOUSE = [5000, 3000, 6000, 8000, 10000], EXTRA = { garden: 2500, garage: 4000, solar: 6000 }, FREE = [2, 6], STEPS = [0, 4, 12, 24, 38, 54];
 export const PRICE = v => ({ tuk: 12000, bike: 8000, cycle: 1200, van: 35000, tractor: 20000, lorry: 45000, bus: 80000 })[v.kind] ?? (v.style === 'hatch' ? 22000 : 30000);
+const MAX = 2; // vehicles in one person's name, as in papers.js
 const sum = l => l.reduce((a, b) => a + b, 0), make = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids.filter(k => k != null)); return e; };
 
 export class Life {
@@ -41,11 +44,16 @@ export class Life {
   bill() { return Math.min(Math.round(save.bank * .1 / 10) * 10, 1000); }
 
   // ---- vehicles
-  free(v) { const i = this.fleet.indexOf(v); return !this.open() || FREE.includes(i) || save.own.includes(i) || save.rent.includes(i) || this.story.lent.has(v); }
+  free(v) { const i = this.fleet.indexOf(v); return !this.open() || FREE.includes(i) || save.own.includes(i) || save.rent.includes(i) || this.story.lent.has(v) || !!this.papers?.clean.has(v); }
   mine(i) { return FREE.includes(i) || save.own.includes(i); }
   name(v) { return T.vehicle[v.kind]; }
   // Bought over the phone from "My life". Everybody in the village knows whose vehicle is whose.
-  buy(i) { const v = this.fleet[i], n = this.name(v); if (!this.pay(PRICE(v))) return; save.own.push(i); save.respect += 2; store(); this.popup(LIFE.bought(n)); this.draw(); }
+  buy(i) { if (this.papers.full()) return this.tooMany(); const v = this.fleet[i], n = this.name(v); if (!this.pay(PRICE(v))) return; save.own.push(i); this.papers.bought(v); save.respect += 2; store(); this.popup(LIFE.bought(n)); this.draw(); }
+  // Two are the most one person may have. Selling is asked about first, and leads back to this page.
+  tooMany() { const W = words(), P = this.papers; this.closePanel(); this.deal({ title: P.count() > MAX ? W.over : W.full, tag: LIFE.cars, text: W.fullText, note: W.rule, buttons: [...P.owned().slice(0, 4).map(([i, v]) => [W.sellOne(nameOf(v), rupees(P.value(v))), () => this.askSell(i), !P.canSell(i)]), [W.no, () => this.show('cars')]] }); }
+  askSell(i) { const W = words(), P = this.papers, v = this.fleet[i], n = rupees(P.value(v)), name = nameOf(v); this.closePanel(); this.deal({ title: W.ask(name), tag: LIFE.cars, text: W.askText(n), note: P.damage.of(v) > 8 ? W.dented : '', buttons: [[W.yes, () => { if (P.sell(i)) { sfx.pay(); this.show('cars'); this.popup(W.sold(name, n)); } }], [W.no, () => this.show('cars')]] }); }
+  // Above the list: how many there are, and where a stolen one gets its papers.
+  carsHead() { const W = words(), n = this.papers.count(), go = this.go(AT.out[0], AT.out[1] + 1, W.shop); go[0] = W.toShop; const b = make('button', 'plain', go[0]); b.onclick = go[1]; const p = make('div', 'ptCount', make('b', '', W.mine), make('span', '', W.count(n, MAX)), make('span', 'ptPips', ...Array.from({ length: Math.max(MAX, n) }, (_, i) => make('i', i < n ? 'on' : '')))); return make('div', 'ptHead', p, make('p', 'small', `${W.rule} ${W.life}`), b); }
   bring(i) { const v = this.fleet[i], b = this.me.body; if (this.me.vehicle === v || this.story.busy) return; const home = save.extra.includes('garage') && onPlot(b.x, 12) && b.z > 100; if (home && !this.fleet.some(o => o !== v && Math.hypot(o.x - CARPORT.x, o.z - CARPORT.z) < 6)) v.reset(CARPORT.x, CARPORT.z, CARPORT.h); else park(v, this.fleet, undefined, { x: b.x, z: b.z }); this.closePanel(); this.popup(LIFE.brought(this.name(v))); this.goTo({ x: v.x, z: v.z, name: this.name(v), quiet: true }); }
 
   // ---- the house
@@ -85,13 +93,14 @@ export class Life {
     const s = this.season(), n = s.found.length; if (s.on && !save.season.prize) rows.unshift(this.row(X.jobs[SEASON], X.jobText, `${n}/12 · ${SAY.prize(rupees(3000))}`, [this.go(SANTA.x, SANTA.z - 1.6, X.name)], 'big'));
     const all = MISSIONS.filter(m => m.main), at = Math.min(save.story, all.length), saga = make('div', 'saga', make('p', '', make('b', '', `${SAY.story} ${at}/${all.length}`), make('span', '', at >= all.length ? SAY.allDone : `${Math.round(at / all.length * 100)}%`)), make('i', '', ...all.map((_, i) => make('u', i < at ? 'on' : i === at ? 'now' : ''))), make('ol', '', ...all.map((m, i) => { const li = make('li', i < at ? 'on' : i === at ? 'now' : '', i <= at ? S.title_(m) : SAY.secret); return li; })));
     rows.push(this.row(BUS.job.title, BUS.job.text, `${save.bus?.n ? `${BUS.job.done(save.bus.n, rupees(save.bus.best))} · ` : ''}${BUS.job.pay(rupees(450), rupees(1100))}`, [this.go(STAND.x, STAND.z, BUS.keeper)]));
+    if (this.dropRow) rows.push(this.dropRow());
     return [saga, rows.length ? make('ul', 'rows', ...rows) : make('p', '', LIFE.noJobs), done.length ? make('p', 'small', `${LIFE.done}: ${done.map(m => S.title_(m)).join(', ')}`) : null, save.story ? (() => { const b = make('button', 'plain', LIFE.fresh); b.disabled = S.busy; b.onclick = () => { this.closePanel(); this.deal({ title: LIFE.fresh, tag: '', text: LIFE.freshAsk, note: '', buttons: [[LIFE.yes, () => { save.story = 0; save.jobs = []; save.track = ''; store(); S.abandon(); }], [LIFE.no, null]] }); }; return b; })() : null];
   }
   tab_home() {
     const h = save.house, here = this.near(DOOR.x, DOOR.z - 1, 9), cost = HOUSE[h], bar = make('div', 'pips', ...HOUSE.map((_, i) => make('i', i < h ? 'on' : ''))), rows = []; if (h < 5) rows.push(this.row(LIFE.next[h], LIFE.houseText[h], rupees(cost), [here ? [LIFE.next[h], () => this.build(), funds() < cost || this.story.busy] : this.go(DOOR.x, DOOR.z - 1.4, LIFE.home)], 'big')); else rows.push(this.row(LIFE.house[5], LIFE.houseText[5], '', [here ? [LIFE.sleep, () => this.sleep(), this.story.busy || !this.tired()] : this.go(DOOR.x, DOOR.z - 1.4, LIFE.home)], 'big'));
     for (const k in EXTRA) { const has = save.extra.includes(k); rows.push(this.row(LIFE.extra[k], h < 5 ? LIFE.needAll : LIFE.extraText[k], has ? LIFE.own : rupees(EXTRA[k]), has || h < 5 ? [] : [here ? [LIFE.extra[k], () => this.addExtra(k), funds() < EXTRA[k]] : this.go(DOOR.x, DOOR.z - 1.4, LIFE.home)], h < 5 ? 'dim' : '')); } return [make('h3', '', LIFE.house[h]), bar, make('ul', 'rows', ...rows)];
   }
-  tab_cars() { const order = this.fleet.map((v, i) => i).filter(i => !this.fleet[i].npc && !this.fleet[i].loot).sort((a, b) => this.mine(b) - this.mine(a) || PRICE(this.fleet[a]) - PRICE(this.fleet[b])); return [make('ul', 'rows', ...order.map(i => { const v = this.fleet[i], own = this.mine(i), rent = save.rent.includes(i); return this.row(this.name(v), `${v.top} km/h`, own ? FREE.includes(i) ? `${LIFE.own}, ${LIFE.grandpa}` : LIFE.own : rent ? LIFE.rented : LIFE.others, [own || rent ? [LIFE.bring, () => this.bring(i), this.story.busy || this.me.vehicle === v] : [LIFE.buyIt(this.name(v), rupees(PRICE(v))), () => this.buy(i), funds() < PRICE(v) || this.story.busy], own ? null : this.go(v.x, v.z, this.name(v))], own ? 'big' : ''); })), make('p', 'small', LIFE.notYours)]; }
+  tab_cars() { const order = this.fleet.map((v, i) => i).filter(i => !this.fleet[i].npc && !this.fleet[i].loot).sort((a, b) => this.mine(b) - this.mine(a) || PRICE(this.fleet[a]) - PRICE(this.fleet[b])); return [this.carsHead(), make('ul', 'rows', ...order.map(i => { const v = this.fleet[i], own = this.mine(i), rent = save.rent.includes(i); return this.row(nameOf(v), `${v.top} km/h`, own ? FREE.includes(i) ? `${LIFE.own}, ${LIFE.grandpa}` : LIFE.own : rent ? LIFE.rented : LIFE.others, [own || rent ? [LIFE.bring, () => this.bring(i), this.story.busy || this.me.vehicle === v] : [LIFE.buyIt(this.name(v), rupees(PRICE(v))), () => this.buy(i), funds() < PRICE(v) || this.story.busy], own ? FREE.includes(i) ? null : [words().sell(rupees(this.papers.value(v))), () => this.askSell(i), !this.papers.canSell(i), true] : this.go(v.x, v.z, this.name(v))], own ? 'big' : ''); })), make('p', 'small', LIFE.notYours)]; }
   // The field, the bag and the biggest fish.
   tab_farm() {
     const F = this.farm(), n = { empty: 0, dry: 0, grow: 0, ripe: 0 }; save.beds.forEach((_, i) => { n[F.state(i)]++; }); const state = Object.entries(n).filter(([, c]) => c).map(([k, c]) => `${FARM.state[k]} ${c}`).join(' · '), bag = Object.entries(save.bag).filter(([, [c]]) => c > 0), thing = k => FARM.crops[k] ?? FISHING.names[k] ?? PALS.gifts[k] ?? k, best = Object.entries(save.fish).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, kg]) => `${thing(k)} ${kg < 1 ? kg.toFixed(2) : kg.toFixed(1)} kg`).join(' · ');

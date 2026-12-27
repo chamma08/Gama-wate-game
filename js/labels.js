@@ -1,8 +1,9 @@
 // Everything written or painted on vehicles: number plates, route boards, stickers and lorry art. One picture holds them all.
 import * as THREE from 'three';
+import { coat } from './coat.js';
 
 const S = 2048, FONT = '"Noto Sans Sinhala", sans-serif', HEAD = '"Gemunu Libre", "Noto Sans Sinhala", sans-serif';
-const PLATES = ['WP ABH-4127', 'SP QR-7031', 'WP BDC-2286', 'SG CAK-9540', 'WP AAF-6618', 'CP KV-1395', 'WP BGN-8072', 'NW GF-5463'];
+export const PLATES = ['WP ABH-4127', 'SP QR-7031', 'WP BDC-2286', 'SG CAK-9540', 'WP AAF-6618', 'CP KV-1395', 'WP BGN-8072', 'NW GF-5463'];
 const ROUTES = [['17', 'වෙරළ – පන්සල'], ['100', 'ප්‍රදීපාගාරය – රෝහල'], ['138', 'රන්වැල්ල – ටවුම'], ['22', 'වාඩිය – පාසල'], ['4', 'වත්ත – මාළු මාකට්'], ['48', 'වැව – දුම්රිය පොළ']];
 const BACKS = ['හෙමින් යමු මල්ලි', 'අම්මගේ ආශිර්වාදය', 'සුබ ගමන්', 'ගම වටේ රවුමක්'], TOPS = ['සුදු මල්ලි', 'රජ්ජුරුවෝ', 'සිංහ පැටියා', 'සඳ කුමාරි'], SIDES = ['මීටර් ටැක්සි', 'ටැක්සි', 'ගම වටේ'];
 const NAMES = ['සිහින කුමාරි', 'රන් මැණිකේ', 'මුහුදු රජ'];
@@ -12,6 +13,10 @@ const spots = {}, row = (name, n, x, y, w, h, across) => { for (let i = 0; i < n
 row('plateF', 8, 0, 0, 256, 60, 8); row('plateB', 8, 0, 60, 128, 56, 8); row('school', 1, 1024, 60, 768, 100, 1); row('board', 6, 0, 170, 680, 90, 3); row('tukBack', 4, 0, 350, 512, 72, 4); row('tukTop', 4, 0, 422, 512, 56, 4); row('tukSide', 3, 0, 480, 256, 128, 3); row('busName', 3, 768, 480, 426, 64, 3); row('depot', 1, 768, 548, 900, 100, 1);
 row('railName', 1, 0, 1796, 900, 100, 1); row('railNo', 4, 904, 1796, 280, 100, 4); row('railTo', 1, 0, 1900, 900, 86, 1); row('railClass', 1, 904, 1900, 100, 100, 1);
 row('busArt', 3, 0, 660, 1024, 200, 2); row('lorryArt', 3, 0, 1070, 1024, 200, 2); row('lorryBack', 3, 0, 1480, 540, 176, 3); row('lorryTop', 3, 0, 1670, 660, 122, 3);
+
+// Four more plates, for vehicles that were registered at the paint shop. They sit in a free corner of the picture.
+PLATES.push('NW CBR-2031', 'WP CAT-5519', 'SP BHK-3307', 'NW QX-8240'); for (let i = 0; i < 4; i++) { spots[`plateF${8 + i}`] = [1008 + i * 256, 1904, 256, 60]; spots[`plateB${8 + i}`] = [1008 + i * 128, 1966, 128, 56]; }
+export const plateText = i => PLATES[i] ?? '';
 
 let sheet = null;
 function draw() {
@@ -45,7 +50,7 @@ function draw() {
 export class Labels {
   constructor() { this.p = []; this.n = []; this.t = []; this.i = []; }
   // o: middle, u: half its width to the reader's right, v: half its height upwards.
-  put(name, o, u, v) { const [x, y, w, h] = spots[name], k = this.p.length / 3, n = new THREE.Vector3(...u).cross(new THREE.Vector3(...v)).normalize(); for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { this.p.push(o[0] + u[0] * a + v[0] * b, o[1] + u[1] * a + v[1] * b, o[2] + u[2] * a + v[2] * b); this.n.push(n.x, n.y, n.z); this.t.push((x + 2 + (w - 4) * (a + 1) / 2) / S, 1 - (y + 2 + (h - 4) * (1 - b) / 2) / S); } this.i.push(k, k + 1, k + 2, k, k + 2, k + 3); return this; }
+  put(name, o, u, v) { if (coat.plate != null && name.startsWith('plate')) name = name.slice(0, 6) + coat.plate; const [x, y, w, h] = spots[name], k = this.p.length / 3, n = new THREE.Vector3(...u).cross(new THREE.Vector3(...v)).normalize(); for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { this.p.push(o[0] + u[0] * a + v[0] * b, o[1] + u[1] * a + v[1] * b, o[2] + u[2] * a + v[2] * b); this.n.push(n.x, n.y, n.z); this.t.push((x + 2 + (w - 4) * (a + 1) / 2) / S, 1 - (y + 2 + (h - 4) * (1 - b) / 2) / S); } this.i.push(k, k + 1, k + 2, k, k + 2, k + 3); return this; }
   // tilt leans the top away from the reader.
   front(name, i, x, y, z, w, h, tilt = 0) { return this.put(name + i, [x, y, z], [w / 2, 0, 0], [0, h / 2 * Math.cos(tilt), h / 2 * Math.sin(tilt)]); }
   back(name, i, x, y, z, w, h, tilt = 0) { return this.put(name + i, [x, y, z], [-w / 2, 0, 0], [0, h / 2 * Math.cos(tilt), h / 2 * Math.sin(tilt)]); }

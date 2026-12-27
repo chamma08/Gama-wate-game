@@ -104,6 +104,8 @@ export function hush(who) { who === undefined ? lastAsk.clear() : lastAsk.delete
 export const speaking = () => talking.size;
 
 export const sfx = {
+  // The telephone: DropMe rings, a hire taken, a hire let go, a message.
+  ring() { [659, 784, 988, 784, 1175].forEach((f, i) => { tone('triangle', f, f, .15, .1, i * .13, 5200); tone('sine', f * 2, f * 2, .12, .035, i * .13, 7000); }); }, taken() { [784, 988, 1319].forEach((f, i) => tone('triangle', f, f, .16, .1, i * .09, 5200)); }, refused() { [587, 440].forEach((f, i) => tone('triangle', f, f, .15, .08, i * .12, 3600)); }, ping() { [1175, 1568].forEach((f, i) => tone('sine', f, f, .14, .08, i * .1, 7000)); },
   horn() { for (const d of [0, .15]) { tone('square', 523, 519, .12, .09, d, 2600); tone('square', 659, 655, .12, .07, d, 2600); } },
   // near: 1 beside you, 0 far away. Angry drivers lean on it.
   traffic(big, near = 1, angry = false) { const v = .035 + .065 * near, type = big ? 'sawtooth' : 'square', [a, b] = big ? [233, 294] : [392, 494], beats = angry ? [[0, .13], [.18, .13], [.36, .55]] : Math.random() < .5 ? [[0, .1], [.16, .16]] : [[0, .3]]; for (const [d, l] of beats) { tone(type, a, a * .99, l, v, d, 900 + near * 1500); tone(type, b, b * .99, l, v * .7, d, 900 + near * 1500); } },

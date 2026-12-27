@@ -41,7 +41,7 @@ export function resolve(o, ends, r, world, self) {
 }
 
 export class Vehicle {
-  constructor(scene, kind, x, z, h, ...look) { Object.assign(this, KINDS[kind], KINDS[kind].make(...look), { kind, style: kind === 'car' ? look[1] ?? 'saloon' : null, home: [x, z, h] }); scene.add(this.group); this.reset(x, z, h); }
+  constructor(scene, kind, x, z, h, ...look) { this.made = look; Object.assign(this, KINDS[kind], KINDS[kind].make(...look), { kind, style: kind === 'car' ? look[1] ?? 'saloon' : null, home: [x, z, h] }); scene.add(this.group); this.reset(x, z, h); }
   reset(x, z, h) { Object.assign(this, { x, z, h, vx: 0, vz: 0, y: 0, vy: 0, steer: 0, speed: 0, roll: 0, pitch: 0, dip: 0, nudge: 0, crashWait: 0, holeWait: 0, surface: 0, slip: 0, yaw: 0, stopped: false, rollV: 0, pitchV: 0, skid: 0 }); this.place(0, 0); }
   update(dt, input, load, up, world, { hit, bump }) {
     const s = this, max0 = s.max * (1 + .1 * up.engine), acc = s.acc * (1 + .15 * up.engine), brake = s.brake * (1 + .15 * up.tyres), grip = s.grip * (1 + .22 * up.tyres);

@@ -25,7 +25,9 @@
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/arena.css">
 <link rel="stylesheet" href="css/bank.css">
+<link rel="stylesheet" href="css/phone.css">
 <link rel="stylesheet" href="css/bag.css">
+<link rel="stylesheet" href="css/paint.css">
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/" } }</script>
 </head>
 <body data-screen="loading">
@@ -51,7 +53,7 @@
     <p class="hook">අතේ රු. 500යි. සීයගේ පරණ ත්‍රීවීල් එකයි. මුළු ගමක්ම ඔයා එනකම්!</p><p class="sub">මුහුද අයිනේ ගෙයක් හදනවද, බිස්නස් කරනවද, හොරෙක් පස්සේ එළවනවද? තීරණය ඔයාගේ!</p>
     <div class="row"><button id="storyGo" class="main" disabled></button><button id="challenge" class="plain" disabled>විනාඩි 3 අභියෝගය</button><button id="garage" class="plain">ගරාජය</button><button id="lang" class="plain" lang="en"></button></div>
     <dl><div><dt>අතේ සල්ලි</dt><dd id="bank"></dd></div><div><dt>අභියෝගයේ හොඳම ගාණ</dt><dd id="best"></dd></div></dl>
-    <ul class="how keys"><li class="wasd"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>යන්න</span></li><li class="pc"><kbd>මවුස්</kbd><span>වටපිට බලන්න</span></li><li><kbd>E</kbd><span>නගින්න, බහින්න, කතා කරන්න</span></li><li><kbd>Space</kbd><span>හෝන්, පනින්න</span></li><li><kbd>Shift</kbd><span>දුවන්න</span></li><li><kbd>F</kbd><span>ගහන්න</span></li><li><kbd>M</kbd><span>සිතියම</span></li><li><kbd>L</kbd><span>මගේ ජීවිතය</span></li><li><kbd>B</kbd><span>මගේ බෑගය</span></li><li><kbd>Q</kbd><span>ටෝච් එක</span></li><li><kbd>J</kbd><span>කරන්න තියෙන දේවල්</span></li><li><kbd>T</kbd><span>පාර පෙන්නන්න</span></li><li><kbd>H</kbd><span>තොප්පිය</span></li><li><kbd>P</kbd><span>නවත්තන්න</span></li></ul>
+    <ul class="how keys"><li class="wasd"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>යන්න</span></li><li class="pc"><kbd>මවුස්</kbd><span>වටපිට බලන්න</span></li><li><kbd>E</kbd><span>නගින්න, බහින්න, කතා කරන්න</span></li><li><kbd>Space</kbd><span>හෝන්, පනින්න</span></li><li><kbd>Shift</kbd><span>දුවන්න</span></li><li><kbd>F</kbd><span>ගහන්න</span></li><li><kbd>M</kbd><span>සිතියම</span></li><li><kbd>L</kbd><span>මගේ ජීවිතය</span></li><li><kbd>B</kbd><span>මගේ බෑගය</span></li><li><kbd>C</kbd><span>ෆෝන් එක</span></li><li><kbd>Q</kbd><span>ටෝච් එක</span></li><li><kbd>J</kbd><span>කරන්න තියෙන දේවල්</span></li><li><kbd>T</kbd><span>පාර පෙන්නන්න</span></li><li><kbd>H</kbd><span>තොප්පිය</span></li><li><kbd>P</kbd><span>නවත්තන්න</span></li></ul>
     <p class="how touch">වම් ඇඟිල්ලෙන් යන්න. දකුණු පැත්ත ඇදලා වටපිට බලන්න. කහ බොත්තමෙන් නගින්න, බහින්න, කතා කරන්න.</p>
   </div>
 </main>
@@ -125,6 +127,7 @@
   <div id="spMeter" hidden><i></i><b></b></div><p id="spSay" class="say" role="status"></p><div id="arena" hidden></div></section>
 
 <section id="branch" class="screen"><div id="bankBox"></div></section>
+<section id="paintShop" class="screen"><div id="paintBox"></div></section>
 
 <section id="film" aria-label="කතාව"><i class="bar1"></i><i class="bar2"></i><p id="filmTitle"><b></b><span></span></p><p id="filmSay" role="status" hidden><b></b><span></span></p>
   <div id="filmWin" role="status" hidden><h2></h2><p class="sum"></p><p></p><div class="tin"><i></i></div><p class="mine"></p></div>
