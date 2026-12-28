@@ -33,6 +33,8 @@ export class Damage {
     const s = Math.sin(h), c = Math.cos(h), lx = -(nx * c - nz * s), lz = -(nx * s + nz * c), front = Math.max(...v.circles) + v.r, side = v.r, k = Math.min(front / Math.max(.05, Math.abs(lz)), side / Math.max(.05, Math.abs(lx))), size = clamp(.45 + power * .055, .5, 1.15), deep = clamp(power * (Math.abs(lz) > .6 ? .026 : .02), .07, .38), seed = M.n * 2.3; at.set(lx * k, .75, lz * k); way.set(-lx, 0, -lz).normalize();
     // How far a point gives way: most in the middle, in folds.
     const give = (q, out) => { const d = Math.hypot(q.x - at.x, (q.y - at.y) * .8, q.z - at.z); if (d > size || q.y < .16) return out.set(0, 0, 0); const k = (1 - d / size) ** 1.35, rough = noise(q.x * 9 + seed, q.y * 9, q.z * 9), fold = .4 - Math.abs(noise(q.x * 3.6, q.y * 4.4 + seed, q.z * 3.6)) * 1.5, f = k * deep * (1 + rough * .28 + fold * .75); return out.copy(way).multiplyScalar(f).setY(-f * .16); };
+    // A lamp that is crushed goes out.
+    for (const [i, l] of (v.lamps ?? []).entries()) for (const q of [-1, 1]) if (give(p.set(l[0] * q, l[1], l[2]), d0).length() > .02) (v.dark ??= new Set()).add(i * 10 + q);
     root.updateWorldMatrix(true, true); inv.copy(root.matrixWorld).invert(); const E = .025;
     for (const o of this.parts(v, root)) {
       m.multiplyMatrices(inv, o.matrixWorld); const g0 = o.geometry; g0.boundingSphere ?? g0.computeBoundingSphere(); if (p.copy(g0.boundingSphere.center).applyMatrix4(m).distanceTo(at) > g0.boundingSphere.radius + size) continue;
@@ -63,7 +65,7 @@ export class Damage {
   // What is behind the skin of the doors gives way too, or it would show through the dent.
   lining(v, bent) { v.lean?.traverse(o => { const k = o.userData.within; if (k === undefined) return; if (k) o.position.x = bent ? -k * DEEP : 0; else o.scale.x = bent ? (o.userData.wide[1] - DEEP - .11) / o.userData.wide[0] : 1; }); }
   // As good as new.
-  mend(v) { const M = this.marks.get(v); if (!M) return; for (const [o, g] of M.list) { if (o.geometry !== g) o.geometry.dispose(); o.geometry = g; } for (const s of M.cracks ?? []) { s.removeFromParent(); s.geometry.dispose(); } this.marks.delete(v); v.harm = 0; this.lining(v, false); }
+  mend(v) { const M = this.marks.get(v); if (!M) return; for (const [o, g] of M.list) { if (o.geometry !== g) o.geometry.dispose(); o.geometry = g; } for (const s of M.cracks ?? []) { s.removeFromParent(); s.geometry.dispose(); } this.marks.delete(v); v.harm = 0; v.dark = null; this.lining(v, false); }
   mendAll() { for (const v of [...this.marks.keys()]) this.mend(v); }
   // Steam first, then black smoke.
   tick(dt, b) {

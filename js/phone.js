@@ -47,7 +47,7 @@ const SCREENS = {
 const title = (ph, k) => el('header', '', pic(`icon ${k}`, ICON[k]), el('b', '', W.apps[k]));
 
 // ---- in the hand
-const HIP = new THREE.Vector3(-.24, -.06, .13), FACE = new THREE.Vector3(-.055, .405, .325), EYES = new THREE.Vector3(0, .69, .13), at = new THREE.Vector3(), N = new THREE.Vector3(), U = new THREE.Vector3(), L = new THREE.Vector3(), F = new THREE.Vector3(), A = new THREE.Vector3(), face = new THREE.Matrix4(), turn = new THREE.Quaternion(), aim = new THREE.PerspectiveCamera();
+const HIP = new THREE.Vector3(-.24, -.06, .13), FACE = new THREE.Vector3(-.075, .485, .39), EYES = new THREE.Vector3(0, .69, .13), at = new THREE.Vector3(), N = new THREE.Vector3(), U = new THREE.Vector3(), L = new THREE.Vector3(), F = new THREE.Vector3(), A = new THREE.Vector3(), face = new THREE.Matrix4(), turn = new THREE.Quaternion(), aim = new THREE.PerspectiveCamera();
 // As big as a real one: a dark glass front with the home screen, a coloured back with its cameras, keys on the side.
 const TILE = { drop: '#6a45f0', map: '#dff0e2', life: '#ff8a5c', bank: '#2f9c8a', bag: '#f2a02f', notes: '#f4c33d', help: '#e5473c' };
 function handset() {

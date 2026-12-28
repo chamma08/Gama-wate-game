@@ -73,7 +73,17 @@ const level = (kind, y) => { const L = CUT[kind]; let i = 0; while (i < L.length
 
 // Everything above the hips, at the heights the old figures used: hips 0, head centre .7.
 // Long hair of a man, falling to the collar behind the ears, for a scanned head.
-export const mane = c => { const b = new Builder(M.hair), prof = [[.19, .066, .078], [.155, .0795, .0915], [.11, .084, .096], [.06, .083, .088], [.01, .082, .076], [-.05, .086, .08]]; for (const inner of [0, 1]) { const n = b.c.length, g = sheet(16, 48, (v, u) => { const q = v * 4.999, i = q | 0, f = q - i, s = f * f * (3 - 2 * f), [y, rx, rz] = prof[i].map((a, k) => a + (prof[i + 1][k] - a) * s), w = inner ? 1 - u : u, t = 1.62 + w * (2 * PI - 3.24), rim = min(1, min(w, 1 - w) * 9), k = (.9 + .1 * rim) * (1 + .014 * sin(w * 61) * min(1, v * 3)) - inner * .07; return [sin(t) * rx * k, y - .02 * v * v * sin(w * PI) + .004 * sin(w * 43) * v, cos(t) * rz * k - .001]; }, {}); b.add(g, c, 0, 0, 0, 1, 1, 1, { shade: 0 }); for (let i = n; i < b.c.length; i += 3) { const h = (inner ? .55 : 1) * (.86 + .2 * sin(Math.atan2(b.p[i], b.p[i + 2]) * 53)); for (let q = 0; q < 3; q++) b.c[i + q] *= h; } } return b.geometry(); };
+// Hair down to the neck: many locks that start on the crown, lie on the head and fall inwards below its widest place. far(t, y): how far the head reaches from its middle, in the direction t at the height y.
+export const mane = (c, far, few) => {
+  const b = new Builder(M.hair), G = (i, k) => { const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); };
+  for (const [layer, n, lift] of few ? [[0, 13, .005], [1, 12, .011]] : [[0, 21, .004], [1, 20, .009], [2, 17, .014]]) for (let i = 0; i < n; i++) {
+    const w = (i + .5 + (G(i, layer) - .5) * .5) / n, t0 = 1.5 + w * (2 * PI - 3), top = .188 - .05 * G(i, layer + 3) - .035 * Math.abs(w - .5) * 2, end = -.052 + .022 * G(i, layer + 7) + .012 * layer, sway = (G(i, layer + 11) - .5) * .16, wave = 3 + 2 * G(i, 5), wide = (2 * PI - 3) / n * 1.75, tone = .74 + .42 * G(i, layer + 17), rows = few ? 8 : 13, path = []; let r = 0;
+    for (let k = 0; k <= rows; k++) { const v = k / rows, y = top + (end - top) * v, side = Math.min(1, Math.min(w, 1 - w) * 2 * n / 3), t = t0 + sway * v * v + Math.sin(v * wave + i) * .022 * v + (w < .5 ? 1 : -1) * .16 * step(.17, .05, y) * (1 - step(0, .3, Math.min(w, 1 - w))); const at = far(t, y) + (-.007 + (lift + .007) * step(0, .3, v)) * (.55 + .45 * side); r = Math.max(at, r - .42 * (top - end) / rows); path.push([t, y, r]); }
+    const from = b.c.length, g = sheet(rows, few ? 6 : 8, (v, u) => { const q = Math.min(rows - 1e-6, v * rows), k = q | 0, f = q - k, [t, y, r] = path[k].map((a, z) => a + (path[k + 1][z] - a) * f), a = -u * 2 * PI, fat = (1 - .82 * step(.72, 1, v)) * (.55 + .45 * step(0, .2, v)), T = t + Math.cos(a) * wide * .5 * fat, R = r + Math.sin(a) * .0065 * fat - Math.cos(a) ** 2 * .003; return [Math.sin(T) * R, y, Math.cos(T) * R]; }, { closed: true });
+    b.add(g, c, 0, 0, 0, 1, 1, 1, { shade: 0 }); for (let i = from; i < b.c.length; i += 3) { const h = tone * (.8 + .2 * step(-.05, .06, b.p[i + 1])) * (1 + .12 * Math.sin(Math.atan2(b.p[i], b.p[i + 2]) * 160)); for (let q = 0; q < 3; q++) b.c[i + q] *= h; }
+  }
+  return b.geometry();
+};
 // The neck as radius and height. Scanned heads are drawn in to the same shape, so there is no step where they end.
 export const NECK = fem => fem ? [[.052, .525], [.046, .555]] : [[.056, .525], [.0525, .555]];
 export function drawBody(b, look, skin) {

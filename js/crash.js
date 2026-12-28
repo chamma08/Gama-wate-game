@@ -49,7 +49,7 @@ export class Crash {
   // One that stands at the roadside slides and turns until its tyres hold it.
   shove(v, push, power, nx, nz, x, z) {
     const rx = x - v.x, rz = z - v.z, s = Math.sin(v.h), c = Math.cos(v.h); v.vx -= nx * push * .8; v.vz -= nz * push * .8; v.spin = clamp((v.spin || 0) + (rz * -nx - rx * -nz) * push * .2, -3, 3); this.rock(v, -(nx * c - nz * s), -(nx * s + nz * c), push); this.damage.hit(v, power * .85, -nx, -nz); if ((v.kind === 'bike' || v.kind === 'cycle') && power > 3.6 && !v.fell) v.fell = nx * c - nz * s > 0 ? 1 : -1; this.coast(v, 1.6);
-    if (power > 5.5 && !this.life.free(v) && !this.law.hot.has(v) && !(this.t < (v.told ?? 0))) { v.told = this.t + 20; this.law.crime('crash', v); }
+    if (power > 5.5 && !this.life.free(v) && !this.law.hot.has(v) && !(this.t < (v.told ?? 0))) { v.told = this.t + 20; if (Math.random() < .3 || !this.streets.quarrel.owner(v, power)) this.law.crime('crash', v); }
   }
   coast(v, time) { v.coasting = true; this.moving.set(v, Math.max(time, this.moving.get(v) ?? 0)); }
   // Back on its wheels.

@@ -4,6 +4,7 @@ import { Athlete, gesture, lengthOf } from './sport.js';
 import { resolve } from './vehicles.js';
 import { reach } from './models.js';
 import { Fight, FISTS } from './fight.js';
+import { Quarrel } from './quarrel.js';
 import { Arrest, carrying, tuck } from './arrest.js';
 import { Builder, M, gloss } from './builder.js';
 import { Patrol, MEDIC, roadSpot } from './patrol.js';
@@ -21,7 +22,7 @@ export const isChild = c => c.p.scale.x < .9;
 
 export class Street {
   // o: scene, town, world, people, traffic, me, walker, fleet, damage, puffs, popup, voice(who, female, text, at, loud), goTo, deal, life, story, shake, seen(x, z), open, law (set later)
-  constructor(o) { Object.assign(this, o); this.t = 0; this.list = []; this.swing = null; this.mad = 0; this.low = null; this.amb = null; this.next = 130; this.wallet = null; this.back = 0; this.v3 = new THREE.Vector3(); this.arrest = new Arrest(this); this.fight = new Fight(this); }
+  constructor(o) { Object.assign(this, o); this.t = 0; this.list = []; this.swing = null; this.mad = 0; this.low = null; this.amb = null; this.next = 130; this.wallet = null; this.back = 0; this.v3 = new THREE.Vector3(); this.arrest = new Arrest(this); this.fight = new Fight(this); this.quarrel = new Quarrel(this); }
   get free() { return this.open() && !this.story.busy; }
 
   // ---- people with a body of their own
@@ -78,7 +79,7 @@ export class Street {
   // The player's vehicle against people. Children always get away in time.
   runOver(v) {
     const sp = hyp(v.vx, v.vz); if (sp < 3.4) return; const s = Math.sin(v.h), c = Math.cos(v.h); const touch = (x, z) => v.circles.some(k => hyp(v.x + s * k - x, v.z + c * k - z) < v.r + .24);
-    const got = (b, x, z) => { const power = Math.min(16, sp), side = (x - v.x) * c - (z - v.z) * s; this.fall(b, v.vx + c * side * 3, v.vz - s * side * 3, power); sfx.thud(); sfx.crash(); this.shake(.1); this.damage.hit(v, 3 + power * .22, -v.vx / sp, -v.vz / sp); v.vx *= .72; v.vz *= .72; this.say(b, some(HURT.fallen)); b.heavy = power > 8.5; b.mine = true; if (b.role === 'police') return this.law.crime('cop', b.a, { who: b }); this.gather(b); this.law.accident(b); };
+    const got = (b, x, z) => { const power = Math.min(16, sp), side = (x - v.x) * c - (z - v.z) * s; this.fall(b, v.vx + c * side * 3, v.vz - s * side * 3, power); sfx.thud(); sfx.crash(); this.shake(.1); this.damage.hit(v, 3 + power * .22, -v.vx / sp, -v.vz / sp); v.vx *= .72; v.vz *= .72; this.say(b, some(HURT.fallen)); b.heavy = power > 8.5; b.mine = true; if (b.role === 'police') return this.law.crime('cop', b.a, { who: b }); this.gather(b); this.law.accident(b); setTimeout(() => this.quarrel.speakUp(b), 5200); };
     for (const f of this.people.list) if (f.state !== 'away' && f.state !== 'act' && f.state !== 'board' && !isChild(f) && Math.abs(f.x - v.x) < 6 && Math.abs(f.z - v.z) < 6 && touch(f.x, f.z)) got(this.take(f, 'idle'), f.x, f.z);
     for (const b of [...this.list]) if (!b.cast && !['fall', 'floored', 'rise', 'sit'].includes(b.state) && !(b.c && isChild(b.c)) && b.role !== 'medic' && this.t > (b.safe ?? 0) && touch(b.a.x, b.a.z)) { b.safe = this.t + 2; if (b.role === 'pick') { this.pick.struck(b, v.vx, v.vz); continue; } if (b.role === 'thief') { this.caught(b, true); continue; } got(b, b.a.x, b.a.z); }
   }
@@ -86,7 +87,7 @@ export class Street {
   gather(b) { let i = 0; for (const c of this.near(b.a.x, b.a.z, 24)) { if (i > 3) break; const q = this.take(c, 'come'); q.at = b; q.ring = i * 1.7 + rnd(0, .6); q.for = rnd(16, 26); if (i === 0) q.word = HURT.look; if (i === 1) q.word = HURT.come; i++; } }
   // The other driver switches off the engine and gets out to look.
   getsOut(v, power, fault) {
-    if (v.out || v.cabin || this.story.busy || this.list.some(b => b.role === 'driver' && !b.done) || v.kind === 'bus') return null; v.out = true; v.stun = 1e3; v.hush = 0; const s = Math.sin(v.h), c = Math.cos(v.h), at = this.beside(v); const b = this.add(v.look, at[0], at[1], v.h, 'driver', fault ? 'inspect' : 'sorry', { car: v, power, cost: clamp(Math.round(power * 45 / 50) * 50, 150, 900), brave: v.id % 3 > 0 }); b.a.p.visible = true; sfx.open?.(); const P = this.me.body, dx = P.x - v.x, dz = P.z - v.z, on = clamp(dx * s + dz * c, -v.half - .6, v.half + .6), out = Math.sign(dx * c - dz * s) || -1; b.spot = Math.abs(on) > v.half - .2 ? [v.x + s * Math.sign(on) * (v.half + .75) - c * .7, v.z + c * Math.sign(on) * (v.half + .75) + s * .7] : [v.x + s * on + c * out * (v.r + .8), v.z + c * on - s * out * (v.r + .8)]; return b;
+    if (v.out || v.cabin || this.story.busy || this.list.some(b => b.role === 'driver' && !b.done) || v.kind === 'bus') return null; v.out = true; v.stun = 1e3; v.hush = 0; const s = Math.sin(v.h), c = Math.cos(v.h), at = this.beside(v); const b = this.add(v.look, at[0], at[1], v.h, 'driver', fault ? 'inspect' : 'sorry', { car: v, look: v.look, power, cost: clamp(Math.round(power * 45 / 50) * 50, 150, 900), brave: v.id % 3 > 0 }); if (fault) this.quarrel.begin(b); b.a.p.visible = true; sfx.open?.(); const P = this.me.body, dx = P.x - v.x, dz = P.z - v.z, on = clamp(dx * s + dz * c, -v.half - .6, v.half + .6), out = Math.sign(dx * c - dz * s) || -1; b.spot = Math.abs(on) > v.half - .2 ? [v.x + s * Math.sign(on) * (v.half + .75) - c * .7, v.z + c * Math.sign(on) * (v.half + .75) + s * .7] : [v.x + s * on + c * out * (v.r + .8), v.z + c * on - s * out * (v.r + .8)]; return b;
   }
   // The rider of a motorbike in the traffic is thrown off, and the bike lies in the road.
   unseat(v, power, dx, dz) {
@@ -116,7 +117,7 @@ export class Street {
       if (A.stage === 'tend') { const dx = m.a.x - b.a.x, dz = m.a.z - b.a.z, l = hyp(dx, dz) || 1; if (A.t < 4) { if (l > 1.05) m.a.go(b.a.x + dx / l * .9, b.a.z + dz / l * .9, 2); else m.a.stop(); m.a.face = Math.atan2(-dx, -dz); if (l < 1.3) m.a.rest = 'pick'; return; }
         if (!A.from) { A.from = [b.a.x, b.a.z, b.a.h]; this.set(b, 'bed'); b.a.play('floored', { loop: true, rate: .6 }); } const k = clamp((A.t - 4) / 1.3, 0, 1), q = k * k * (3 - 2 * k), h = B.rotation.y, X = B.position.x + Math.sin(h) * .84, Z = B.position.z + Math.cos(h) * .84; b.a.x = A.from[0] + (X - A.from[0]) * q; b.a.z = A.from[1] + (Z - A.from[1]) * q; b.a.h = A.from[2] + turnTo(A.from[2], h) * q; b.up = .6 * Math.min(1, q * 1.5);
         if (A.t > 5.4) { m.a.rest = 'idle'; m.a.go(B.position.x - Math.sin(h) * 1.3, B.position.z - Math.cos(h) * 1.3, 2); m.a.face = h; if (hyp(m.a.x - B.position.x + Math.sin(h) * 1.3, m.a.z - B.position.z + Math.cos(h) * 1.3) < .3 || A.t > 8.5) { m.a.h = h; m.a.tweak = pushing; this.say(b, HURT.saved, false); A.stage = 'load'; A.t = 0; } } return; }
-      if (A.stage === 'load') { const x = v.x - s * 4.2, z = v.z - c * 4.2; this.walk(m, x, z, 1.7, dt); const h = B.rotation.y; b.a.x = B.position.x + Math.sin(h) * .84; b.a.z = B.position.z + Math.cos(h) * .84; b.a.h = b.a.face = h; b.up = .6; if (hyp(m.a.x - x, m.a.z - z) > 1 && A.t < 18) return; const c0 = b.c; this.drop(b); if (c0) { c0.state = 'away'; c0.x = c0.z = 999; c0.p.visible = false; } this.drop(m); B.removeFromParent(); A.bed = A.m = null; sfx.door(); A.stage = 'go'; A.t = 0; A.to = { x: 88, z: -66 }; if (b.mine) this.law.helped(b, 2); this.popup(L.safe); return; }
+      if (A.stage === 'load') { const x = v.x - s * 4.2, z = v.z - c * 4.2, lx = (m.a.x - v.x) * c - (m.a.z - v.z) * s, lz = (m.a.x - v.x) * s + (m.a.z - v.z) * c; A.side ??= lx < 0 ? -1 : 1; const wide = A.side * (v.r + 1.15), at = (p, q) => this.walk(m, v.x + c * p + s * q, v.z - s * p + c * q, 1.9, dt); if (lz > -3.6 && !A.past) { if (lz > 0 && Math.abs(lx) < v.r + .75) at(wide, Math.max(lz, Math.max(...v.circles) + v.r + 2)); else at(wide, -4.4); } else { A.past = true; this.walk(m, x, z, 1.7, dt); } /* round the ambulance, not through it */ const h = B.rotation.y; b.a.x = B.position.x + Math.sin(h) * .84; b.a.z = B.position.z + Math.cos(h) * .84; b.a.h = b.a.face = h; b.up = .6; if (hyp(m.a.x - x, m.a.z - z) > 1 && A.t < 18) return; const c0 = b.c; this.drop(b); if (c0) { c0.state = 'away'; c0.x = c0.z = 999; c0.p.visible = false; } this.drop(m); B.removeFromParent(); A.bed = A.m = null; sfx.door(); A.stage = 'go'; A.t = 0; A.to = { x: 88, z: -66 }; if (b.mine) this.law.helped(b, 2); this.popup(L.safe); return; }
     }
     if (A.stage === 'walk') { if (lost) { this.drop(m); A.m = null; A.stage = 'go'; return; } const dx = m.a.x - b.a.x, dz = m.a.z - b.a.z, l = hyp(dx, dz) || 1; this.walk(m, b.a.x + dx / l * .75, b.a.z + dz / l * .75, 3.6, dt); m.a.face = Math.atan2(-dx, -dz); if (l < 1 || A.t > 12) { m.a.stop(); m.a.rest = 'pick'; A.stage = 'tend'; A.t = 0; } return; }
     if (A.stage === 'tend') { m.a.rest = 'pick'; if (A.t > 3.4) { this.say(b, HURT.saved, false); this.set(b, 'rise'); b.then = 'carried'; b.car_ = v; m.a.rest = 'idle'; A.stage = 'load'; A.t = 0; } return; }
@@ -130,15 +131,15 @@ export class Street {
 
   // ---- what the person in front of the player can be asked. The talk box calls these.
   title(k) { return L.who[k] ?? L.who.folk; }
-  greet(a) { const b = a.body; this.talking = b; const t = b.role === 'driver' ? b.state === 'sorry' || b.kind_ ? HURT.pardon : HURT.see : b.role === 'police' ? HURT.what : b.state === 'sit' || b.state === 'floored' ? some(HURT.fallen) : HURT.stopIt; this.tell_(b, t); }
+  greet(a) { const b = a.body; this.talking = b; const t = b.ask ? this.quarrel.greet(b) : b.role === 'driver' ? b.state === 'sorry' || b.kind_ ? HURT.pardon : HURT.see : b.role === 'police' ? HURT.what : b.state === 'sit' || b.state === 'floored' ? some(HURT.fallen) : HURT.stopIt; this.tell_(b, t); }
   tell_(b, t) { tell(t); b.until = this.t + lasts(t); this.voice(b, b.female, t, null, false); }
   gone() { this.talking = null; }
   menu(a) {
-    const b = a.body, A = L.act; if (b.role === 'driver') return b.state === 'sorry' ? [['fine', A.fine], ['take', A.take(rupees(200))], ['bye', A.bye]] : [['sorry', A.sorry, b.asked], ['pay', A.pay(rupees(b.cost)), save.bank < b.cost], ['argue', A.argue, b.argued], ['bye', A.bye]];
+    const b = a.body, A = L.act; if (b.ask) return this.quarrel.menu(b); if (b.role === 'driver') return b.state === 'sorry' ? [['fine', A.fine], ['take', A.take(rupees(200))], ['bye', A.bye]] : [['sorry', A.sorry, b.asked], ['pay', A.pay(rupees(b.cost)), save.bank < b.cost], ['argue', A.argue, b.argued], ['bye', A.bye]];
     const l = []; if (!b.heavy) l.push(['lift', A.lift]); l.push(['amb', b.wait ? A.coming : A.amb, !!this.amb]); l.push(['money', A.money(rupees(300)), save.bank < 300 || b.paid]); if (!b.robbed) l.push(['wallet', A.wallet]); l.push(['bye', A.bye]); return l;
   }
   answer(a, id) {
-    const b = a.body; if (id === 'bye') return 'bye'; const end = t => { this.tell_(b, t); return 'bye'; };
+    const b = a.body; if (id === 'bye') return 'bye'; const end = t => { this.tell_(b, t); return 'bye'; }; if (b.ask) { const [t, over] = this.quarrel.answer(b, id) ?? [HURT.see]; if (over) return end(t); this.tell_(b, t); return; }
     if (b.role === 'driver') {
       if (id === 'fine') { this.law.karma(3); this.leave(b); return end(HURT.thanks); } if (id === 'take') { save.bank += 200; store(); sfx.pay(); this.leave(b); return end(HURT.medicine); }
       if (id === 'sorry') { b.asked = true; if (Math.random() < .5 + save.law.k / 180 - b.power * .02) { this.law.karma(1); this.leave(b); return end(HURT.forgiven); } this.tell_(b, HURT.notEnough); return; }
@@ -152,7 +153,7 @@ export class Street {
   }
   leave(b) { b.done = true; b.t = 0; b.state = 'back'; }
   // The person the action button would speak to.
-  option(w, meet) { let best = null, n = 1.9; for (const b of this.list) { const ok = b.role === 'driver' ? !b.done && ['inspect', 'argue', 'sorry'].includes(b.state) && b.t > .8 : ['floored', 'sit'].includes(b.state); if (!ok || b.role === 'police') continue; const d = hyp(b.a.x - w.x, b.a.z - w.z) - (b.role === 'driver' ? .7 : 0); if (d < n) { n = d; best = b; } } if (best) { best.a.gap = best.role === 'driver' ? 1.35 : 1.05; return { text: best.role === 'driver' ? L.driver : L.help, run: () => meet(best.a) }; } const W = this.wallet; if (W && !W.got && hyp(W.x - w.x, W.z - w.z) < 1.5) return { text: L.pick, run: () => this.found() }; return null; }
+  option(w, meet) { this.meetWith = meet; let best = null, n = 1.9; for (const b of this.list) { const ok = b.role === 'driver' ? !b.done && ['inspect', 'argue', 'sorry'].includes(b.state) && b.t > .8 : ['floored', 'sit'].includes(b.state); if (!ok || b.role === 'police') continue; let d = hyp(b.a.x - w.x, b.a.z - w.z) - (b.role === 'driver' ? .7 : 0); if (b.role !== 'driver' && d < 1.9 && !b.helped && !b.wait) d -= 3; /* the hurt come first */ if (d < n) { n = d; best = b; } } if (best) { best.a.gap = best.role === 'driver' ? 1.35 : 1.05; return { text: best.role === 'driver' ? best.car ? L.driver : L.speak : L.help, run: () => meet(best.a) }; } const W = this.wallet; if (W && !W.got && hyp(W.x - w.x, W.z - w.z) < 1.5) return { text: L.pick, run: () => this.found() }; return null; }
 
   // ---- taking what belongs to others
   // From somebody who walks by: some pay, some shout and run, some hit back.
@@ -204,7 +205,7 @@ export class Street {
       const d = hyp(a.x - pb.x, a.z - pb.z); if (d > 100 && b.role !== 'police') { if (b.car && !b.done) this.fled(b); this.drop(b); continue; } if (hyp(a.vx, a.vz) > .1 && b.state !== 'in') resolve(a, [0], .28, this.world, b); if (d < .92 && d > .01 && b.max && (b.state === 'fight' || b.state === 'stun') && !this.me.vehicle && !this.low) { const k = Math.min(.92 - d, dt * 4) / d; a.x += (a.x - pb.x) * k; a.z += (a.z - pb.z) * k; } /* nobody stands inside the other one */ a.update(dt); if (b.c) { b.c.x = a.x; b.c.z = a.z; b.c.h = b.c.face = a.h; } a.p.visible = !(this.talking && this.talking !== b && hyp(a.x - this.camera.position.x, a.z - this.camera.position.z) < 1.9); if (this.town.surface(a.x, a.z) === 0) this.traffic.walkers.push(a); }
   }
   // The other driver watched the player drive off.
-  fled(b) { if (b.state === 'sorry' || b.done) return; this.law.crime('crash', b.car, { who: b, sure: true }); }
+  fled(b) { if (b.state === 'sorry' || b.done) return; this.law.crime('crash', b.car ?? b.a, { who: b, sure: true }); }
   act(b, dt, pb) {
     const a = b.a, w = this.walker, d = hyp(pb.x - a.x, pb.z - a.z), look = () => { a.face = Math.atan2(pb.x - a.x, pb.z - a.z); }; b.t += dt; const talk = (b.until ?? 0) > this.t;
     if (b.cast && !['fall', 'floored', 'rise'].includes(b.state)) return this.arrest.act(b, dt, pb, d); if (this.law.think(b, dt, pb, d)) return;
@@ -227,15 +228,15 @@ export class Street {
       case 'after': { // running behind a stolen vehicle, or behind the thief
         const g = this.thief && b.c === this.thief.c ? this.thief.b.a : pb; this.walk(b, g.x, g.z, 3.9, dt); if (b.t > (b.for ?? 8)) this.set(b, b.role === 'owner' ? 'off' : 'limpless'); break; }
       case 'off': this.away(b, pb.x, pb.z, 1.5, dt); if (b.t > 14 && !this.seen(a.x, a.z) || d > 55) this.drop(b); break;
-      case 'come': { const q = b.at; if (q.gone || b.t > b.for) { this.set(b, 'limpless'); break; } const s = b.ring, x = q.a.x + Math.sin(s) * 2.3, z = q.a.z + Math.cos(s) * 2.3; if (hyp(x - a.x, z - a.z) > .5) this.walk(b, x, z, b.t < 6 ? 3.2 : 1.6, dt); else { a.stop(); a.face = Math.atan2(q.a.x - a.x, q.a.z - a.z); a.rest = talk ? 'talk' : ['fold', 'hips', 'head', 'idle'][Math.floor(s * 7) % 4]; } if (b.word && b.t > 1.2) { this.say(b, b.word); b.word = null; } break; }
+      case 'come': { const q = b.at; if (q.gone || b.t > b.for) { this.set(b, 'limpless'); break; } const s = b.ring, x = q.a.x + Math.sin(s) * (b.wide ?? 2.3), z = q.a.z + Math.cos(s) * (b.wide ?? 2.3); if (hyp(x - a.x, z - a.z) > .5) this.walk(b, x, z, b.t < 6 ? 3.2 : 1.6, dt); else { a.stop(); a.face = Math.atan2(q.a.x - a.x, q.a.z - a.z); a.rest = talk ? 'talk' : ['fold', 'hips', 'head', 'idle'][Math.floor(s * 7) % 4]; } if (b.word && b.t > 1.2) { this.say(b, b.word); b.word = null; } break; }
       case 'stalk': { // from behind, quicker as he comes near
         const c = this.thief?.c; if (!c || c.state === 'away' || c.state === 'board' || c.state === 'act' || b.t > 16) { this.lose(); this.set(b, 'limpless'); break; } const D = hyp(c.x - a.x, c.z - a.z); if (D > .8) { const h = c.face ?? c.h ?? 0, back = D > 3 ? 1.2 : .3; this.walk(b, c.x - Math.sin(h) * back, c.z - Math.cos(h) * back, D > 6 ? 3.6 : 2.9, dt); if (D < 3) a.go(c.x, c.z, 3.2); } else this.seize(b, c); break; }
       case 'run': { a.top = 5.3; const tired = b.t > 8, [x, z] = b.goal; this.walk(b, x, z, tired ? 3.6 : 5.1, dt); if (hyp(x - a.x, z - a.z) < 4) b.goal = roadSpot(a, 50, 110, () => false); break; }
       case 'inspect': case 'argue': {
-        if (b.state === 'inspect') { if (b.t < 6 && hyp(b.spot[0] - a.x, b.spot[1] - a.z) > .35) { a.go(...b.spot, 1.9); break; } a.stop(); a.face = Math.atan2(b.car.x - a.x, b.car.z - a.z); a.rest = b.t % 5 < 2.5 ? 'head' : 'hips'; if (b.t > 2 && !b.spoke) { b.spoke = true; this.say(b, HURT.see); if (this.me.vehicle) this.popup(L.getDown); } if (b.t > 5 || d < 3) this.set(b, 'argue'); break; }
-        if (d < 14) look(); a.stop(); a.rest = talk || this.talking === b ? 'talk' : 'hips'; if (this.talking === b) b.t = Math.min(b.t, 20); if (d > 34) { this.say(b, HURT.dontRun); this.fled(b); this.leave(b); } else if (b.t > 38) { if (!b.argued) this.fled(b); this.leave(b); } else if (b.t > 14 && !b.again && this.me.vehicle) { b.again = true; this.say(b, HURT.see); } break; }
+        if (b.state === 'inspect') { if (b.t < 6 && hyp(b.spot[0] - a.x, b.spot[1] - a.z) > .35) { a.go(...b.spot, 1.9); break; } a.stop(); a.face = Math.atan2(b.car.x - a.x, b.car.z - a.z); a.rest = b.t % 5 < 2.5 ? 'head' : 'hips'; b.look0 ??= b.t; if (b.ask) { if (!b.cried) { b.cried = true; a.play(b.mood ? 'rage' : 'facepalm'); } if (b.t > b.look0 + .5 && this.quarrel.open(b, d)) break; if (b.t > b.look0 + 1.5) this.set(b, 'argue'); break; } if (b.t > 2 && !b.spoke) { b.spoke = true; this.say(b, HURT.see); if (this.me.vehicle) this.popup(L.getDown); } if (b.t > 5 || d < 3) this.set(b, 'argue'); break; }
+        if (b.ask) { this.quarrel.tick(b, dt, pb, d); break; } if (d < 14) look(); a.stop(); a.rest = talk || this.talking === b ? 'talk' : 'hips'; if (this.talking === b) b.t = Math.min(b.t, 20); if (d > 34) { this.say(b, HURT.dontRun); this.fled(b); this.leave(b); } else if (b.t > 38) { if (!b.argued) this.fled(b); this.leave(b); } else if (b.t > 14 && !b.again && this.me.vehicle) { b.again = true; this.say(b, HURT.see); } break; }
       case 'sorry': if (b.t > .8) { if (d > 1.7) a.go(pb.x, pb.z, 3); else { a.stop(); look(); a.rest = talk ? 'talk' : 'idle'; } if (!b.spoke && d < 5) { b.spoke = true; this.say(b, HURT.pardon); } } if (b.t > 24 && this.talking !== b || d > 30) this.leave(b); break;
-      case 'back': { if (this.talking === b) break; const [x, z] = this.beside(b.car); if (hyp(x - a.x, z - a.z) > .5 && b.t < 9) a.go(x, z, 2); else { sfx.door(); this.drop(b); } break; }
+      case 'back': { if (this.talking === b) break; if (!b.car) { this.set(b, b.c ? 'limpless' : 'off'); break; } const [x, z] = this.beside(b.car); if (hyp(x - a.x, z - a.z) > .5 && b.t < 9) a.go(x, z, 2); else { sfx.door(); this.drop(b); } break; }
     }
   }
 }

@@ -7,6 +7,7 @@ import { Patrol, OFFICER, roadSpot } from './patrol.js';
 import { AT, inStation } from './station.js';
 import { save, store } from './save.js';
 import { count } from './stats.js';
+import { CHARGES } from './script.js';
 import { LAW as L, HURT, T, rupees } from './text.js';
 import { tell } from './talk.js';
 import { say, lasts, ready } from './voice.js';
@@ -33,7 +34,7 @@ export class Law {
   // Which side the last chapter would take.
   get side() { return save.law.k < 0 ? 'bad' : 'good'; }
   helped(b, n) { this.forgive(b); this.karma(n === 2 ? 5 : 3); }
-  forgive(b) { b.settled = true; this.calls = this.calls.filter(c => c.why !== b); }
+  forgive(b) { b.settled = true; for (const c of this.calls) if (c.why === b) this.drop(c.kind); this.calls = this.calls.filter(c => c.why !== b); }
   // Somebody was knocked down. Whoever stops and helps is forgiven. Whoever drives on is not.
   accident(b) { this.karma(-3); if (this.stars) return this.crime('hit', b.a, { who: b }); b.watch = true; }
   ignored(b) { if (b.settled) return; b.settled = true; this.crime('hit', b.a, { who: b, sure: true }); }
@@ -43,8 +44,12 @@ export class Law {
   crime(kind, at, { who = null, sure = false } = {}) {
     const [bad, stars, fine] = CRIMES[kind]; this.karma(-bad); save.law.n++; save.law.fine = Math.min(9000, save.law.fine + fine); if (stars > 1) save.respect = Math.max(0, save.respect - 1); this.respect = save.respect; store(); this.report(kind, at, who, undefined, sure);
   }
+  // What was done since the last fine, so that the officer can say it.
+  note(kind) { const d = save.law.did; d[kind] = Math.min(99, (d[kind] ?? 0) + 1); }
+  drop(kind) { const d = save.law.did; if (d[kind] > 1) d[kind]--; else delete d[kind]; }
+  get charges() { return CHARGES.filter(k => save.law.did[k]); }
   report(kind, at, who, wait, sure) {
-    const stars = CRIMES[kind][1], x = at.x, z = at.z; if (kind === 'cop' || this.men.some(b => hyp(b.a.x - x, b.a.z - z) < 30 && !['fall', 'floored'].includes(b.state))) return this.raise(stars, at);
+    this.note(kind); const stars = CRIMES[kind][1], x = at.x, z = at.z; if (kind === 'cop' || this.men.some(b => hyp(b.a.x - x, b.a.z - z) < 30 && !['fall', 'floored'].includes(b.state))) return this.raise(stars, at);
     const eyes = this.street.near(x, z, 22, c => this.street.sees(c.x, c.z, x, z)); let by = eyes.find(c => c.p.scale.x > .9) ?? null; const able = who && !who.beaten && who.state !== 'floored'; if (!by && !able && !sure) { if (!SUB[kind]) this.popup(L.unseen); return; }
     let caller = null; if (by) { caller = this.street.take(by, 'phone'); caller.for = 5; } this.calls.push({ stars, x, z, why: who, caller, at: this.t + (wait ?? rnd(3.4, 5.6)), kind }); if (caller) setTimeout(() => { if (!caller.gone && caller.state === 'phone') this.street.say(caller, HURT.police); }, 700);
   }
@@ -85,7 +90,7 @@ export class Law {
     this.t += dt; const b = this.me.body, free = this.open() && !this.story.busy; if (save.respect !== this.respect) { if (save.respect > this.respect) this.karma((save.respect - this.respect) * 1.4); this.respect = save.respect; }
     this.turn(); this.station(dt, b, free); if (this.story.busy) { if (this.men.length || this.vans.length) this.clear(); return; }
     if (this.owe && playing && !this.busy) return this.judge();
-    if (this.stealing) { const s = this.stealing; s.t += dt; if (this.me.vehicle === s.v) { this.stealing = null; if (s.near) { const v = s.v, h = v.h + rnd(2, 4); let x = v.x, z = v.z; for (let k = 0; k < 8; k++) { const q = h + k, X = v.x + Math.sin(q) * 7, Z = v.z + Math.cos(q) * 7; if (this.town.surface(X, Z) && this.street.sees(X, Z, v.x, v.z)) { x = X; z = Z; break; } } const o = this.street.owner(this.traffic.cars[(this.fleet.indexOf(v) * 5 + 3) % this.traffic.cars.length].look, x, z, Math.atan2(v.x - x, v.z - z), HURT.mine, false); this.crime('steal', v, { who: o, sure: true }); } else { this.karma(-6); save.law.fine += 500; this.popup(L.unseen); } } else if (s.t > 9) { this.hot.delete(s.v); this.stealing = null; } }
+    if (this.stealing) { const s = this.stealing; s.t += dt; if (this.me.vehicle === s.v) { this.stealing = null; if (s.near) { const v = s.v, h = v.h + rnd(2, 4); let x = v.x, z = v.z; for (let k = 0; k < 8; k++) { const q = h + k, X = v.x + Math.sin(q) * 7, Z = v.z + Math.cos(q) * 7; if (this.town.surface(X, Z) && this.street.sees(X, Z, v.x, v.z)) { x = X; z = Z; break; } } const o = this.street.owner(this.traffic.cars[(this.fleet.indexOf(v) * 5 + 3) % this.traffic.cars.length].look, x, z, Math.atan2(v.x - x, v.z - z), HURT.mine, false); this.crime('steal', v, { who: o, sure: true }); } else { this.karma(-6); this.note('steal'); save.law.fine += 500; this.popup(L.unseen); } } else if (s.t > 9) { this.hot.delete(s.v); this.stealing = null; } }
     for (const q of this.street.list) if (q.watch && !q.settled && q.t > 1) { const d = hyp(q.a.x - b.x, q.a.z - b.z); if (q.helped) { q.watch = false; } else if (d > 32) { q.watch = false; this.ignored(q); } }
     this.calls = this.calls.filter(c => { if (c.caller && (c.caller.gone || !['phone', 'limpless'].includes(c.caller.state))) return !!(c.caller = null) || (c.why && !c.why.beaten && !c.why.gone); if (this.t < c.at) return true; if (c.caller && !c.caller.gone) this.street.set(c.caller, 'limpless'); this.raise(c.stars, c); return false; });
     // A stolen vehicle is recognised when the police see it.
@@ -140,16 +145,16 @@ export class Law {
   async arrest(b) {
     if (this.busy) return; count('arrested', { stars: this.stars }); this.busy = true; this.hold = 0; this.owe = { fine: Math.max(200, Math.round(save.law.fine / 50) * 50), stars: this.stars }; save.law.jailed++; const x = this.walker.x, z = this.walker.z, v = this.me.vehicle; if (v) this.alight(); S: { const w = this.walker, k = b.a; this.clear(); this.street.clear(); this.calls = []; this.stars = save.law.stars = 0; store(); this.show();
       await this.story.playScene(async s => {
-        s.preload('caught'); s.toFilm(); s.quick = false; s.focus = { x: w.x, z: w.z }; const h = Math.atan2(k.x - w.x, k.z - w.z), sn = Math.sin(h), cs = Math.cos(h); const hero = s.place('hero', w.x, w.z, h), p = s.place('police', w.x + sn * 1.35, w.z + cs * 1.35, h + Math.PI); hero.rest = 'yield'; s.person('police'); this.belt(p.p); hero.rest = 'yield'; await s.shot([w.x + cs * 3 + sn * .7, 1.7 + hero.y, w.z - sn * 3 + cs * .7], [w.x + sn * .6, 1.25 + hero.y, w.z + cs * .6], { to: [w.x + cs * 2.6 + sn * .7, 1.6 + hero.y, w.z - sn * 2.6 + cs * .7], fov: 44, time: 1 }); hero.rest = 'yield'; await s.talk('caught', { wide: 'keep' });
-        this.giveBack(); await s.fade(true); s.dismissAll(); s.quick = false; const [gx, gz, gh] = AT.guest, [ox, oz, oh] = AT.officer; if (this.desk) this.desk.p.visible = false; s.place('hero', gx, gz, gh); this.belt(s.place('police', ox, oz, oh).p); s.focus = { x: gx, z: gz }; s.fade(false); await s.shot([-45.3, 2.1, 10.9], [-41.7, 1.2, 7.7], { to: [-44.6, 1.9, 10.4], fov: 46, time: 1.8 }); await s.talk('station', { wide: 1 }); s.dismissAll(); if (this.desk) this.desk.p.visible = true; s.toPlay(gx, gz, gh);
+        s.preload('caught'); s.preload('charge'); s.toFilm(); s.quick = false; s.focus = { x: w.x, z: w.z }; const h = Math.atan2(k.x - w.x, k.z - w.z), sn = Math.sin(h), cs = Math.cos(h); const hero = s.place('hero', w.x, w.z, h), p = s.place('police', w.x + sn * 1.35, w.z + cs * 1.35, h + Math.PI); hero.rest = 'yield'; s.person('police'); this.belt(p.p); hero.rest = 'yield'; await s.shot([w.x + cs * 3 + sn * .7, 1.7 + hero.y, w.z - sn * 3 + cs * .7], [w.x + sn * .6, 1.25 + hero.y, w.z + cs * .6], { to: [w.x + cs * 2.6 + sn * .7, 1.6 + hero.y, w.z - sn * 2.6 + cs * .7], fov: 44, time: 1 }); hero.rest = 'yield'; await s.talk('caught', { wide: 'keep' });
+        this.giveBack(); await s.fade(true); s.dismissAll(); s.quick = false; const [gx, gz, gh] = AT.guest, [ox, oz, oh] = AT.officer; if (this.desk) this.desk.p.visible = false; s.place('hero', gx, gz, gh); this.belt(s.place('police', ox, oz, oh).p); s.focus = { x: gx, z: gz }; s.fade(false); await s.shot([-45.3, 2.1, 10.9], [-41.7, 1.2, 7.7], { to: [-44.6, 1.9, 10.4], fov: 46, time: 1.8 }); await s.talk('station', { wide: 1 }); for (const k of this.charges.slice(0, 3)) { const i = CHARGES.indexOf(k); await s.talk('charge', { from: i, to: i + 1, wide: 'keep' }); } s.dismissAll(); if (this.desk) this.desk.p.visible = true; s.toPlay(gx, gz, gh);
       }); } this.busy = false;
   }
   // Four ways out: pay, wait, offer money under the table, or have a friend speak for you.
   judge() {
-    const o = this.owe, day = save.day, friend = save.law.k > 10 && save.respect >= 10 && save.law.vouch < day; this.deal({ title: L.court, tag: L.levels[level()], text: L.courtText(rupees(o.fine)), note: L.cash(rupees(save.bank)), buttons: [
+    const o = this.owe, day = save.day, friend = save.law.k > 10 && save.respect >= 10 && save.law.vouch < day; const did = this.charges; this.deal({ title: L.court, tag: did.length ? '' : L.levels[level()], text: (did.length ? `${L.did}\n${did.map(k => `• ${L.charge[k]}${save.law.did[k] > 1 ? `, ${L.times(save.law.did[k])}` : ''}`).join('\n')}\n\n` : '') + L.courtText(rupees(o.fine)), note: L.cash(rupees(save.bank)), buttons: [
       [L.payFine(rupees(o.fine)), () => { save.bank -= o.fine; sfx.pay(); this.done(o); this.across('fined'); }, save.bank < o.fine], [L.stay, () => { this.done(o); this.cell(); }], [L.bribe(rupees(Math.round(o.fine / 2))), () => this.bribe(o), save.bank < o.fine / 2 || o.tried], ...(friend ? [[L.vouch, () => { save.law.vouch = day + 3; this.done(o); this.across('vouched'); }]] : [])] });
   }
-  done() { this.owe = null; save.law.fine = 0; store(); }
+  done() { this.owe = null; save.law.fine = 0; save.law.did = {}; store(); }
   bribe(o) { const n = Math.round(o.fine / 2); if (Math.random() < .45) { save.bank -= n; this.karma(-4); this.done(o); this.across('bribed'); } else { o.tried = true; o.fine = Math.round(o.fine * 1.5 / 50) * 50; this.karma(-3); this.across('refused', true); } }
   // The officer says one thing across the desk.
   async across(key, again) { await this.story.playScene(async s => { s.toFilm(); s.preload(key); s.quick = false; const [gx, gz, gh] = AT.guest, [ox, oz, oh] = AT.officer; if (this.desk) this.desk.p.visible = false; s.place('hero', gx, gz, gh); this.belt(s.place('police', ox, oz, oh).p); s.focus = { x: gx, z: gz }; s.cam = null; s.shot([-43.2, 1.7, 9.4], [-41.5, 1.45, 6.6], { fov: 40, time: 2 }); await s.talk(key, { wide: 'keep' }); await s.fade(true); s.dismissAll(); if (this.desk) this.desk.p.visible = true; again ? s.toPlay(gx, gz, gh) : s.toPlay(...AT.out); await s.fade(false); }); }
@@ -175,7 +180,7 @@ export class Law {
   onDuty() { return !!this.street.thief || !!this.street.amb || !!this.street.pick?.on; }
   answer(a, id) {
     if (id === 'bye') return 'bye'; if (id === 'purse') { this.street.carry = 0; save.respect += 1; save.bank += 100; store(); this.respect = save.respect; this.karma(8); sfx.pay(); this.popup(L.handed(rupees(100))); this.speak(a, HURT.well); return 'give'; }
-    if (id === 'own') { const n = this.debt(); if (save.bank < n) return; save.bank -= n; save.law.fine = 0; store(); sfx.pay(); this.karma(5); this.speak(a, HURT.payGo); return 'give'; } if (id === 'duty') { this.speak(a, HURT.well); this.street.next = 6; this.street.turn = false; this.popup(L.patrol); return 'bye'; }
+    if (id === 'own') { const n = this.debt(); if (save.bank < n) return; save.bank -= n; save.law.fine = 0; save.law.did = {}; store(); sfx.pay(); this.karma(5); this.speak(a, HURT.payGo); return 'give'; } if (id === 'duty') { this.speak(a, HURT.well); this.street.next = 6; this.street.turn = false; this.popup(L.patrol); return 'bye'; }
   }
   // The last chapter opens again when the player has become somebody else since.
   turn() { const E = save.law; if (!E.end || this.story.busy || !this.story.over) return; if (E.end === 'bad' && E.k >= 25 || E.end === 'good' && E.k <= -35) { E.end = ''; save.story--; store(); this.popup(L.again); this.story.panel(); } }
