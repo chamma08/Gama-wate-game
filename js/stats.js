@@ -2,7 +2,7 @@
 import { save } from './save.js';
 
 // The project's own public key (phc_…) and where the project lives: https://us.i.posthog.com or https://eu.i.posthog.com. Without a key nothing here does anything.
-const KEY = '', HOST = 'https://eu.i.posthog.com';
+const KEY = 'phc_wivFYaekvrgdouZ3kkbwYs99tdz4SFvEkuwHKQ8QmgQQ', HOST = 'https://us.i.posthog.com';
 const PLACE = 'gama-wate-stats', IDLE = 30 * 60e3, DAY = 24 * 3600e3, MOST = 200;
 // Not from the developer's own computer or home network, and not inside other pages.
 const away = !/^(localhost$|127\.|10\.|192\.168\.|\[|$)|claude/.test(location.hostname);
