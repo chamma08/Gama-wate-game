@@ -161,6 +161,11 @@ export function lay(p, i, spot, target, thumb, pole) {
   for (let n = 0; n < 5; n++) { F.copy(dir).addScaledVector(A, -dir.dot(A)).normalize(); m.makeBasis(v3().crossVectors(A, F), F.clone().negate(), A); dir = reach(p, i, T.clone().sub(v3(spot).applyMatrix4(m)), WRIST, pole); }
   F.copy(dir).addScaledVector(A, -dir.dot(A)).normalize(); m.makeBasis(v3().crossVectors(A, F), F.clone().negate(), A); const { a, k } = p.userData.arms[i]; h.w.quaternion.copy(tq.copy(a.quaternion).multiply(k.quaternion).invert().multiply(new THREE.Quaternion().setFromRotationMatrix(m)));
 }
+// The same with the whole hand turned as asked: thumb side along A, fingers along F. k: how much of it the wrist has done.
+export function brace(p, i, spot, target, A, F, k = 1, pole) {
+  const m = new THREE.Matrix4().makeBasis(v3().crossVectors(A, F), F.clone().negate(), A), dir = reach(p, i, target.clone().sub(v3(spot).applyMatrix4(m)), WRIST, pole), { a, k: e } = p.userData.arms[i]; tq.copy(a.quaternion).multiply(e.quaternion).invert().multiply(new THREE.Quaternion().setFromRotationMatrix(m)); p.userData.hands[i].w.quaternion.identity().slerp(tq, k); return dir; // the way the forearm points
+}
+export const curled = (p, i, r) => show(p.userData.hands[i], r), letGo = (p, i) => { const h = p.userData.hands?.[i]; if (h) { show(h, 0); h.w.quaternion.identity(); } };
 const show = (h, grip) => { h.open.visible = !grip; for (const g of h.grips) g.visible = g.userData.r === grip; };
 const hold = (p, i, at, up, r) => { show(p.userData.hands[i], r); lay(p, i, [(i ? -1 : 1) * HOLD(r), -.055, 0], at, up); };
 export const clench = (p, on) => { for (const h of p.userData.hands ?? []) show(h, on ? h.grips.at(-1).userData.r : 0); }; // both fists
@@ -179,7 +184,7 @@ export const FOOD = {
 };
 function handy(p, thing, skin) {
   const { arms, hips, look } = p.userData, group = (parent, ...m) => { const g = new THREE.Group(); if (m.length) g.add(...m); g.visible = false; parent.add(g); return g; }, glassy = pts => new THREE.Mesh(new THREE.LatheGeometry(pts.map(q => new THREE.Vector2(...q)), 24), clear), items = {};
-  p.userData.hands = arms.map(({ k }, i) => { const w = new THREE.Group(), s = i ? 1 : -1; w.position.y = -WRIST; k.add(w); const open = thing(b => drawHand(b, look, skin, s, WRIST)), grips = (look.hold === 'free' ? [.03, .017] : [.03, .012]).map(r => { const g = thing(b => drawHand(b, look, skin, s, WRIST, r)); g.userData.r = r; g.visible = false; return g; }); w.add(open, ...grips); return { w, open, grips }; });
+  p.userData.hands = arms.map(({ k }, i) => { const w = new THREE.Group(), s = i ? 1 : -1; w.position.y = -WRIST; k.add(w); const open = thing(b => drawHand(b, look, skin, s, WRIST)), grips = (look.hold === 'free' ? [.045, .03, .017] : [.03, .012]).map(r => { const g = thing(b => drawHand(b, look, skin, s, WRIST, r)); g.userData.r = r; g.visible = false; return g; }); w.add(open, ...grips); if (look.hold === 'free') w.add(thing(b => b.ball(0, .002, 0, .0205, .026, .0265, skin, { shade: 0 }))); return { w, open, grips }; });
   if (look.hold === 'cards') { const m = thing(b => { for (let k = 0; k < 5; k++) b.box((k - 2) * .021, -.045 - Math.abs(k - 2) * .004, -k * .0012, .056, .088, .001, '#f3eee0', { rz: (2 - k) * .16, shade: 0 }).box((k - 2) * .021, -.04 - Math.abs(k - 2) * .004, .0008 - k * .0012, .046, .078, .0006, '#a02c22', { rz: (2 - k) * .16, shade: 0 }); }); m.position.set(0, .315, .275); m.rotation.x = -.3; hips.add(m); return; }
   if (!look.fine || look.hold === 'free') return;
   for (const [id, f] of Object.entries(FOOD)) {

@@ -77,7 +77,7 @@ export class Traffic {
       if (hasEdge(a, b, c, d) && !(b === 5 && d === 5)) starts.push([[a, b], [c, d]]);
     for (const v of this.cars) {
       const [from, to] = starts.splice(Math.floor(this.rnd() * starts.length), 1)[0], l = lane(from, to);
-      Object.assign(v, { from, to, lane: l, turning: false, path: along(l), s: 5 + this.rnd() * 17, v: 4, a: 0, stun: 0, wait: 0, held: 0, ignore: 0, aside: 0, goal: 0, asideFor: 0, honk: 0, near: 0, rage: 0, hush: 0, honks: 0, chat: 0, go: false, asked: 0, dwell: 0, errand: 0, been: '', lag: 0, signal: 0, roll: 0, pitch: 0, rollV: 0, pitchV: 0, steer: 0, max: v.cruise * (.88 + this.rnd() * .24), calm: .8 + this.rnd() * .6, sway_: this.rnd() * 9 });
+      Object.assign(v, { from, to, lane: l, turning: false, path: along(l), s: 5 + this.rnd() * 17, v: 4, a: 0, stun: 0, wait: 0, held: 0, ignore: 0, aside: 0, goal: 0, asideFor: 0, honk: 0, near: 0, rage: 0, hush: 0, honks: 0, chat: 0, go: false, asked: 0, dwell: 0, errand: 0, been: '', lag: 0, signal: 0, roll: 0, pitch: 0, rollV: 0, pitchV: 0, knock: null, off: 0, fell: 0, steer: 0, max: v.cruise * (.88 + this.rnd() * .24), calm: .8 + this.rnd() * .6, sway_: this.rnd() * 9 });
       this.plan(v); const P = point(v.path, v.s); v.bx = P.x - P.fx * v.base; v.bz = P.z - P.fz * v.base; v.h = Math.atan2(P.fx, P.fz); this.place(v, .016);
     }
     for (const c of this.cows) {
@@ -115,7 +115,7 @@ export class Traffic {
       if (far) spots: for (const q of round(a)) { if (`${q}` === `${b}`) continue; for (const p of round(q)) { if (`${p}` === `${a}`) continue; const l = lane(p, q), s = 9, P = point(along(l), s); if (Math.hypot(P.x - at.x, P.z - at.z) < 40 || seen(P.x, P.z) || this.cars.some(o => o !== far.v && Math.hypot(o.x - P.x, o.z - P.z) < 14)) continue; v = far.v; this.put(v, p, q, s); break spots; } } }
     this.send(v, i); v.called = nameOf(HALTS[i][0], HALTS[i][1]); v.skip = false; return v;
   }
-  put(v, a, b, s) { const l = lane(a, b), P = point(along(l), s); Object.assign(v, { from: a, to: b, lane: l, turning: false, path: along(l), s, v: 5, a: 0, aside: 0, goal: 0, held: 0, wait: 0, dwell: 0, leaving: 0, been: '', course: null, errand: 0, stun: 0, rage: 0 }); this.plan(v); v.bx = P.x - P.fx * v.base; v.bz = P.z - P.fz * v.base; v.h = Math.atan2(P.fx, P.fz); this.place(v, .016); }
+  put(v, a, b, s) { const l = lane(a, b), P = point(along(l), s); Object.assign(v, { from: a, to: b, lane: l, turning: false, path: along(l), s, v: 5, a: 0, aside: 0, goal: 0, held: 0, wait: 0, dwell: 0, leaving: 0, been: '', course: null, errand: 0, stun: 0, rage: 0, knock: null, off: 0, fell: 0 }); this.plan(v); v.bx = P.x - P.fx * v.base; v.bz = P.z - P.fz * v.base; v.h = Math.atan2(P.fx, P.fz); this.place(v, .016); }
   // Choose the way at the next junction early, so the indicator can go on and the speed can come down in time.
   plan(v) {
     const [a, b] = v.to, ways = [[a + 1, b], [a - 1, b], [a, b + 1], [a, b - 1]].filter(([c, d]) => hasEdge(a, b, c, d) && !(c === v.from[0] && d === v.from[1]));
@@ -132,11 +132,11 @@ export class Traffic {
   }
   // The front wheels follow the path and the back wheels are drawn after them, as on a real vehicle.
   place(v, dt) {
-    const P = point(v.path, v.s, v.aside), dx = P.x - v.bx, dz = P.z - v.bz, d = Math.hypot(dx, dz) || 1, h = Math.atan2(dx, dz), yaw = wrap(h - v.h) / Math.max(dt, .001);
-    v.fx = dx / d; v.fz = dz / d; v.bx = P.x - v.fx * v.base; v.bz = P.z - v.fz * v.base; v.x = P.x - v.fx * v.front; v.z = P.z - v.fz * v.front; v.h = h;
+    const P = point(v.path, v.s, v.aside), dx = P.x - v.bx, dz = P.z - v.bz, d = Math.hypot(dx, dz) || 1, h = Math.atan2(dx, dz), K = v.knock, yaw = wrap(h - v.h + (v.off || 0)) / Math.max(dt, .001);
+    v.fx = dx / d; v.fz = dz / d; v.bx = P.x - v.fx * v.base; v.bz = P.z - v.fz * v.base; v.x = P.x - v.fx * v.front; v.z = P.z - v.fz * v.front; v.off = K?.h ?? 0; v.h = h + v.off; if (K) { v.x += K.x; v.z += K.z; }
     v.steer += (clamp(wrap(Math.atan2(P.fx, P.fz) - h) + clamp(v.slide || 0, -.5, .5), -.62, .62) - v.steer) * ease(9, dt); v.spin += v.v * dt;
     const lean = clamp(yaw * v.v / 9, -1, 1) * v.sway; if (v.sway < 0) { v.roll += (lean - v.roll) * ease(6, dt); v.pitch += (-v.a * v.dive - v.pitch) * ease(6, dt); } else { const rough = v.v > 1 ? (this.rnd() - .5) * .5 * Math.sqrt(dt) * Math.min(1, v.v / 6) : 0; v.rollV += ((lean - v.roll) * 70 - v.rollV * 8.5) * dt + rough; v.roll += v.rollV * dt; v.pitchV += ((-v.a * v.dive - v.pitch) * 80 - v.pitchV * 8) * dt; v.pitch += v.pitchV * dt; }
-    v.mesh.position.set(v.x, 0, v.z); v.mesh.rotation.y = h; v.body.rotation.set(v.pitch, 0, v.roll);
+    v.tip = (v.tip || 0) + ((v.fell || 0) - (v.tip || 0)) * ease(6, dt); const down = Math.abs(v.tip) > .01 ? v.tip : v.tip = 0; v.mesh.position.set(v.x, 0, v.z); v.mesh.rotation.y = v.h; v.body.rotation.set(v.pitch, 0, v.roll + down * 1.42); v.body.position.y = Math.abs(down) * .17;
   }
   // Free distance along the way it is about to drive, who is there and how fast they move that way.
   gap(v, bodies, player) {
@@ -237,7 +237,7 @@ export class Traffic {
   // Wheels, brake lamps and indicators, drawn in a few calls for everybody.
   roll() {
     const o = this.spot, h = this.hub ??= new THREE.Object3D(), t = this.tint ??= new THREE.Color(), B = this.lamps, night = shared.night.value; if (h.parent !== o) o.add(h);
-    for (const { m, list } of this.wheels) { list.forEach(({ v, w }, i) => { o.position.set(v.x, 0, v.z); o.rotation.set(0, v.h, 0); o.scale.setScalar(1); o.updateMatrix(); h.position.set(w.x, w.r, w.z); h.rotation.set(v.spin / w.r, w.steers ? v.steer : 0, 0, 'YXZ'); h.updateMatrix(); m.setMatrixAt(i, h.matrix.premultiply(o.matrix)); }); m.instanceMatrix.needsUpdate = true; }
+    for (const { m, list } of this.wheels) { list.forEach(({ v, w }, i) => { o.position.set(v.x, Math.abs(v.tip || 0) * .17, v.z); o.rotation.set(0, v.h, (v.tip || 0) * 1.42); o.scale.setScalar(1); o.updateMatrix(); h.position.set(w.x, w.r, w.z); h.rotation.set(v.spin / w.r, w.steers ? v.steer : 0, 0, 'YXZ'); h.updateMatrix(); m.setMatrixAt(i, h.matrix.premultiply(o.matrix)); }); m.instanceMatrix.needsUpdate = true; }
     const blink = this.time % .72 < .38; let n = 0; h.rotation.set(0, 0, 0); for (const v of this.mine?.lamps ? [...this.cars, this.mine] : this.cars) {
       const s = Math.sin(v.h), c = Math.cos(v.h), [L, R, F] = v.lamps, put = ([x, y, z], q, r, color, k) => { o.position.set(v.x + c * x * q + s * z, (v === this.mine ? v.y : 0) + y, v.z - s * x * q + c * z); o.rotation.set(0, v.h, 0); o.scale.set(r, r * .8, .05); if (!k) o.scale.setScalar(0); o.updateMatrix(); B.setMatrixAt(n, o.matrix); B.setColorAt(n++, t.set(color).multiplyScalar(k)); };
       const stop = v === this.mine ? v.stopping ? 1 : night > .1 ? .28 : 0 : v.a < -.9 || v.v < .2 ? 1 : night > .1 ? .28 : 0; put(L, -1, .085, '#ff2a12', stop); put(L, 1, .085, '#ff2a12', L[0] ? stop : 0); const on = v.signal && blink ? 1 : 0; put(R, v.signal, .065, '#ff9a1e', on); put(F, v.signal, .065, '#ff9a1e', on);

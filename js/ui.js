@@ -76,6 +76,8 @@ function dash(v) {
   const kmh = Math.abs(v.speed) * 3.6; needle += (Math.min(max * 1.04, kmh) - needle) * .28;
   const frac = Math.max(0, Math.min(1, needle / max));
   g.clearRect(0, 0, 400, 400); g.drawImage(dial, 0, 0);
+  // How much is left of the vehicle, once something is broken: a bar that empties from green to red.
+  if (v.harm > 3) { const k = 1 - v.harm / 100, c = k > .6 ? '#4ec470' : k > .3 ? '#f7b731' : '#ff4b3a'; g.fillStyle = 'rgba(0,0,0,.62)'; g.beginPath(); g.roundRect(138, 352, 124, 26, 13); g.fill(); g.fillStyle = c; g.beginPath(); g.moveTo(148, 370); g.lineTo(148, 364); g.lineTo(153, 362); g.lineTo(157, 357); g.lineTo(167, 357); g.lineTo(171, 362); g.lineTo(176, 364); g.lineTo(176, 370); g.closePath(); g.fill(); g.fillStyle = 'rgba(255,255,255,.18)'; g.beginPath(); g.roundRect(184, 360, 68, 10, 5); g.fill(); g.fillStyle = c; g.beginPath(); g.roundRect(184, 360, Math.max(6, 68 * k), 10, 5); g.fill(); }
   // Active illuminated speed sweep arc
   if (frac > .005) {
     const arcGrad = g.createLinearGradient(60, 320, 340, 120);

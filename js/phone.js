@@ -1,11 +1,11 @@
 // The telephone: the player takes it out of the pocket, the village waits, and everything carried in the head is found on its screen.
 import * as THREE from 'three';
-import { pose, settle, reach } from './models.js';
+import { pose, settle, brace, curled, letGo } from './models.js';
 import { shelter } from './sky.js';
 import { save } from './save.js';
 import { onLang } from './lang.js';
 import { NAMES, SAY } from './script.js';
-import { BANK as B, LIFE, rupees } from './text.js';
+import { BANK as B, LAW, LIFE, T as WORD, rupees } from './text.js';
 import { acct, loanOf } from './ledger.js';
 import { PLACES } from './town.js';
 import { W } from './phonetext.js';
@@ -16,7 +16,7 @@ import { sfx } from './audio.js';
 
 const $ = id => document.getElementById(id), hyp = Math.hypot, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), soft = v => { v = clamp(v, 0, 1); return v * v * (3 - 2 * v); }, ease = (k, dt) => 1 - Math.exp(-k * dt), pic = (cls, html) => { const e = el('span', cls); e.innerHTML = html; return e; };
 const button = (cls, kids, run, off, k) => { const b = press(cls, kids, run, off); if (k) b.dataset.k = k; return b; }, UPTIME = .3;
-const APPS = ['drop', 'map', 'life', 'bank', 'bag', 'notes'];
+const APPS = ['drop', 'map', 'life', 'bank', 'bag', 'notes', 'help'], metres = d => WORD.metres(Math.max(5, Math.round(d / 5) * 5));
 
 // ---- what is on the screen
 const SCREENS = {
@@ -27,6 +27,13 @@ const SCREENS = {
       el('div', 'grid', ...APPS.map(k => button('app1', [pic(`icon ${k}`, ICON[k]), el('span', '', W.apps[k]), k === 'drop' && D.online ? el('i', 'lit1') : null], () => ph.run(k), false, k)))].filter(Boolean);
   },
   drop: dropScreen, rate: rateScreen,
+  // In need: the ambulance, the police and the garage, each with what there is to tell them.
+  help(ph) {
+    const R = ph.rescue, H = W.help, b = R.patient, on = R.coming, me = ph.me.body, v = R.wreck, X = R.case_, wanted = R.law.stars > 0, busy = ph.story.busy, far = b && metres(Math.hypot(b.a.x - me.x, b.a.z - me.z)), after = t => ph.close(() => ph.popup(t));
+    const card = (cls, no, name, text, ...keys) => el('section', `sos ${cls}`, el('div', '', el('b', '', name), el('strong', '', no)), el('p', '', text), ...keys.filter(Boolean));
+    return [title(ph, 'help'), el('div', 'body help', card('aid', '1990', H.aid, on != null ? H.coming(metres(on)) : b ? H.near(far) : R.hurt ? H.you(Math.round(R.health())) : H.none, b ? button('go', H.call, () => { if (R.help(false)) after(H.sent); }, on != null || busy, 'aid') : null, R.hurt ? button(b ? 'no' : 'go', H.me, () => { if (R.help(true)) after(H.sent); }, on != null || busy || wanted, 'aidme') : null),
+      card('cops', '119', H.police, wanted ? H.wanted : X ? H.case_ : H.quiet, button('go', H.report, () => { if (R.report()) after(H.told); }, wanted || !X || busy, 'cops')), card('tow', '', H.garage, v ? H.broken(WORD.vehicle[v.kind], Math.round(Math.max(1, R.damage.of(v)))) : H.fine, v ? button('go', H.mend(rupees(R.price(v))), () => { if (R.mend()) after(LAW.mended); }, busy, 'tow') : null))];
+  },
   bank(ph) {
     const a = acct(), L = loanOf(), way = (p, name) => { ph.close(() => ph.goTo({ x: p.x, z: p.z, name })); }, bank = PLACES.find(p => p.key === 'bank');
     if (!a.on) return [title(ph, 'bank'), el('div', 'body none', pic('icon bank big', ICON.bank), el('h3', '', W.noAcct), el('p', '', W.openIt), button('go', W.toBank, () => way(bank, bank.name), ph.story.busy, 'way'))];
@@ -40,10 +47,23 @@ const SCREENS = {
 const title = (ph, k) => el('header', '', pic(`icon ${k}`, ICON[k]), el('b', '', W.apps[k]));
 
 // ---- in the hand
-const HIP = new THREE.Vector3(-.23, -.03, .1), FACE = new THREE.Vector3(-.075, .4, .285), at = new THREE.Vector3(), to = new THREE.Vector3(), from = new THREE.Vector3(), turn = new THREE.Quaternion(), aim = new THREE.PerspectiveCamera();
+const HIP = new THREE.Vector3(-.24, -.06, .13), FACE = new THREE.Vector3(-.055, .405, .325), EYES = new THREE.Vector3(0, .69, .13), at = new THREE.Vector3(), N = new THREE.Vector3(), U = new THREE.Vector3(), L = new THREE.Vector3(), F = new THREE.Vector3(), A = new THREE.Vector3(), face = new THREE.Matrix4(), turn = new THREE.Quaternion(), aim = new THREE.PerspectiveCamera();
+// As big as a real one: a dark glass front with the home screen, a coloured back with its cameras, keys on the side.
+const TILE = { drop: '#6a45f0', map: '#dff0e2', life: '#ff8a5c', bank: '#2f9c8a', bag: '#f2a02f', notes: '#f4c33d', help: '#e5473c' };
 function handset() {
-  const g = new THREE.Group(), body = new THREE.Mesh(new THREE.BoxGeometry(.078, .155, .01), new THREE.MeshStandardMaterial({ color: '#17191f', roughness: .35, metalness: .4 })), c = document.createElement('canvas'); c.width = 72; c.height = 148; const q = c.getContext('2d'), f = q.createLinearGradient(0, 0, 0, 148); f.addColorStop(0, '#5b8fd8'); f.addColorStop(.6, '#bfe0ea'); f.addColorStop(1, '#e8cf9a'); q.fillStyle = f; q.fillRect(0, 0, 72, 148); ['#7d5bff', '#58b368', '#ff8a5c', '#2f9c8a', '#f2b233', '#e8e4d8'].forEach((h, i) => { q.fillStyle = h; q.beginPath(); q.roundRect(8 + i % 3 * 20, 74 + Math.floor(i / 3) * 22, 15, 15, 4); q.fill(); });
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const lit = new THREE.Mesh(new THREE.PlaneGeometry(.07, .144), new THREE.MeshBasicMaterial({ map: t })); lit.position.z = .0056; body.castShadow = true; g.add(body, lit); return g;
+  const g = new THREE.Group(), W0 = .0745, H0 = .158, slab = (w, h, r, d, b) => { const s = new THREE.Shape(), x = w / 2, y = h / 2; s.moveTo(-x + r, -y); s.lineTo(x - r, -y); s.quadraticCurveTo(x, -y, x, -y + r); s.lineTo(x, y - r); s.quadraticCurveTo(x, y, x - r, y); s.lineTo(-x + r, y); s.quadraticCurveTo(-x, y, -x, y - r); s.lineTo(-x, -y + r); s.quadraticCurveTo(-x, -y, -x + r, -y); return b ? new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: true, bevelSize: b, bevelThickness: b, bevelSegments: 3, curveSegments: 6 }) : new THREE.ShapeGeometry(s, 6); };
+  const mat = (color, roughness, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness }), add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; }, dark = mat('#0c0d10', .12, .2), rim = mat('#8d939c', .3, .9), lens = mat('#05070c', .05, .5);
+  add(slab(W0 - .004, H0 - .004, .009, .0044, .002), mat('#27506b', .32, .25), 0, 0, -.0042).castShadow = true; add(slab(W0 - .0022, H0 - .0022, .010, 0), dark, 0, 0, .0043);
+  add(slab(.026, .030, .006, .0008, .0008), mat('#1d3d53', .3, .3), -.0195 + .002, .056, -.0064); for (const [x, y] of [[-.0235, .0625], [-.0235, .0495], [-.0115, .056]]) { const r = add(new THREE.CylinderGeometry(.0050, .0050, .0014, 18), rim, x, y, -.0070); r.rotation.x = Math.PI / 2; const l = add(new THREE.CylinderGeometry(.0040, .0040, .0016, 18), lens, x, y, -.0072); l.rotation.x = Math.PI / 2; }
+  for (const [y, h] of [[.030, .010], [.048, .018]]) add(new THREE.BoxGeometry(.0012, h, .0022), rim, W0 / 2, y, 0);
+  const c = document.createElement('canvas'); c.width = 252; c.height = 540; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const sg = slab(W0 - .0062, H0 - .0066, .0078, 0), P = sg.attributes.position, U = sg.attributes.uv; for (let i = 0; i < P.count; i++) U.setXY(i, P.getX(i) / (W0 - .0062) + .5, P.getY(i) / (H0 - .0066) + .5); add(sg, new THREE.MeshBasicMaterial({ map: t }), 0, 0, .0047); g.screen = { c, t, pics: null }; return g;
+}
+// The same picture as on the big screen: the beach by the hour, the clock and the apps, or the app that is open.
+function paint(o, ph) {
+  const { c, t } = o, x = c.getContext('2d'), w = c.width, h = c.height, big = document.createElement('canvas'); wallpaper(big, ph.hour()); x.drawImage(big, 0, 0, w, h); const app = ph.at === 'home' ? null : ph.at === 'rate' ? 'drop' : ph.at, box = (X, Y, a, b, r, f) => { x.fillStyle = f; x.beginPath(); x.roundRect(X, Y, a, b, r); x.fill(); }; x.textAlign = 'center';
+  if (app) { x.fillStyle = '#f4f3f0'; x.fillRect(0, 0, w, h); x.fillStyle = TILE[app] ?? '#444'; x.fillRect(0, 0, w, 92); box(16, 112, w - 32, 96, 14, '#fff'); for (let i = 0; i < 5; i++) { box(16, 224 + i * 58, w - 32, 48, 10, '#fff'); box(30, 236 + i * 58, 24, 24, 12, TILE[app] ?? '#999'); box(66, 240 + i * 58, 110 - i % 3 * 18, 8, 4, '#8b8f97'); box(66, 254 + i * 58, 74, 6, 3, '#c9ccd2'); } box(30, 128, 120, 12, 6, '#6c7078'); box(30, 152, 170, 24, 8, TILE[app] ?? '#444'); x.fillStyle = '#fff'; x.font = '700 24px sans-serif'; x.fillText(ph.clock(), 44, 26); }
+  else { x.fillStyle = '#fff'; x.font = '700 60px sans-serif'; x.fillText(ph.clock(), w / 2, 108); APPS.forEach((k, i) => { const X = 27 + i % 3 * 74, Y = 330 + Math.floor(i / 3) * 78; box(X, Y, 50, 50, 14, TILE[k]); const p = o.pics?.[k]; if (p) x.drawImage(p, X + 7, Y + 7, 36, 36); }); box(w / 2 - 34, h - 14, 68, 5, 3, 'rgba(255,255,255,.8)'); }
+  t.needsUpdate = true; if (!o.pics) { o.pics = {}; let left = APPS.length; for (const k of APPS) { const p = new Image(); p.width = p.height = 48; p.onload = () => { o.pics[k] = p; if (!--left) paint(o, ph); }; p.src = 'data:image/svg+xml,' + encodeURIComponent(ICON[k].replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" ')); } }
 }
 
 export class Phone {
@@ -60,13 +80,13 @@ export class Phone {
   open(view = 'home') { if (this.out) return this.close(); if (!this.free()) return; this.out = true; this.at = view; this.way = view === 'home' ? [] : ['home']; this.shut = 0; this.then = null; this.k = 0; this.to = null; this.asking = false; this.tab = undefined; if (this.cab.trip) this.tab = 'ride'; this.enter(); this.root.classList.remove('up'); this.draw(false); void this.set.offsetWidth; this.root.classList.add('up'); this.shot = this.wide() && !this.me.vehicle ? this.angle() : null; sfx.swish(); this.first(); }
   // Away it goes; then() is what comes after, such as the map.
   close(then) { if (!this.out || this.shut) return; this.shut = this.calm ? .001 : .24; this.then = then; this.root.classList.remove('up'); this.set.style.translate = ''; sfx.swish(); }
-  ended() { this.out = false; this.shut = 0; if (this.prop) this.prop.visible = false; this.later = []; this.app.replaceChildren(); const f = this.then; this.then = null; this.leave(f); }
+  ended() { this.out = false; this.shut = 0; if (this.prop) this.prop.visible = false; const p = this.walker.up; letGo(p, 0); if (p.userData.face) p.userData.face.nod = 0; this.later = []; this.app.replaceChildren(); const f = this.then; this.then = null; this.leave(f); }
   go(view) { if (view === this.at) return; if (view === 'home') this.way = []; else this.way.push(this.at); this.at = view; this.asking = false; sfx.tick(); this.draw(false); this.first(); }
   back() { if (this.at === 'drop' && this.to) { this.to = null; sfx.tick(); return this.draw(false); } if (this.at === 'rate') { this.rated = null; return this.close(); } if (!this.way.length) return this.close(); this.at = this.way.pop(); sfx.tick(); this.draw(false); this.first(); }
   run(k) { if (k === 'map' || k === 'life' || k === 'bag') return this.close(() => this[k === 'map' ? 'map' : k]()); this.go(k); }
   rate(r) { this.rated = r; this.given = this.tip = 0; this.open('rate'); }
   draw(keep = true) {
-    const had = document.activeElement?.dataset?.k, inside = this.root.contains(document.activeElement), top = keep ? this.app.querySelector('.body')?.scrollTop ?? 0 : 0; this.later = []; const kids = SCREENS[this.at](this); this.app.className = `app on-${this.at}`; this.app.replaceChildren(...kids); this.root.dataset.at = this.at; for (const f of this.later) f(); this.later = [];
+    const had = document.activeElement?.dataset?.k, inside = this.root.contains(document.activeElement), top = keep ? this.app.querySelector('.body')?.scrollTop ?? 0 : 0; this.later = []; const kids = SCREENS[this.at](this); if (this.prop) paint(this.prop.screen, this); this.app.className = `app on-${this.at}`; this.app.replaceChildren(...kids); this.root.dataset.at = this.at; for (const f of this.later) f(); this.later = [];
     const body = this.app.querySelector('.body'); if (body) body.scrollTop = top; this.bar.replaceChildren(el('b', '', this.clock()), el('i', ''), pic('', ICON.signal + ICON.wave + cell(this.charge))); this.bar.lastChild.setAttribute('aria-label', W.battery(Math.round(this.charge * 100))); this.bar.lastChild.setAttribute('role', 'img');
     if (inside) { const b = had && this.app.querySelector(`[data-k="${had}"]:not(:disabled)`); b ? b.focus({ preventScroll: keep }) : this.first(); }
   }
@@ -97,7 +117,10 @@ export class Phone {
   tick(dt) {
     this.t += dt; let gone = false; if (this.shut) { this.shut -= dt; gone = this.shut <= 0; this.shut ||= 1e-4; this.k = Math.max(0, this.k - dt * 4.5); } else this.k = this.calm ? 1 : Math.min(1, this.k + dt * 2.4); if (this.cab.seek(dt)) { sfx.taken(); this.draw(false); }
     const w = this.walker; if (!this.me.vehicle && w.up.visible) {
-      const p = w.up, P = p.userData, k = soft(this.k); w.idle += dt; w.vx = w.vz = w.speed = 0; pose(p, 'idle', w.idle); shelter(p, false); if (!this.prop) this.prop = handset(); if (this.prop.parent !== P.hips) P.hips.add(this.prop); at.lerpVectors(HIP, FACE, k); at.z += Math.sin(k * Math.PI) * .07; const tap = Math.max(0, Math.sin(this.t * 2.3)) * .004; this.prop.visible = k > .12; this.prop.position.copy(at); this.prop.rotation.set(-.62 * k - .2, .16 * k, -.06); P.torso.rotation.x += .13 * k; to.copy(at); to.x -= .02; to.y -= .055; to.z += .012; reach(p, 0, to, .33); if (k > .5) { to.copy(at); to.x += .035; to.y -= .02 - tap; to.z -= .055 - tap; const q = soft((k - .5) * 2); to.lerp(from.set(.24, -.05, .12), 1 - q); reach(p, 1, to, .33); } settle(p, ease(13, dt));
+      const p = w.up, P = p.userData, k = soft(this.k); w.idle += dt; w.vx = w.vz = w.speed = 0; pose(p, 'idle', w.idle); shelter(p, false); if (!this.prop) { this.prop = handset(); paint(this.prop.screen, this); } if (this.prop.parent !== P.hips) P.hips.add(this.prop); // Out of the pocket and up in front of the chest, the glass always turned to the eyes. It lies across the fingers of the right hand; the thumb does the typing and the head bends over it.
+      at.lerpVectors(HIP, FACE, k); at.z += Math.sin(k * Math.PI) * .09; const tap = Math.max(0, Math.sin(this.t * 5.2)) * Math.max(0, Math.sin(this.t * .9)); at.y -= tap * .0025; N.copy(EYES).sub(at).normalize(); U.set(0, 1, .12).addScaledVector(N, -N.y - N.z * .12).normalize(); L.crossVectors(U, N); face.makeBasis(L, U, N);
+      this.prop.visible = k > .12; this.prop.position.copy(at); this.prop.quaternion.setFromRotationMatrix(face); this.prop.rotateX(tap * .03); P.torso.rotation.x += .1 * k; if (P.face) P.face.nod = .34 * k;
+      F.copy(L).multiplyScalar(-Math.cos(1.0)).addScaledVector(U, Math.sin(1.0)); curled(p, 0, k > .12 ? .045 : 0); for (let i = 0; i < 4; i++) { A.crossVectors(F, N); F.copy(brace(p, 0, [.021, -.078, .006], at, A, F, k, [-.7, -1, -.1])); F.addScaledVector(N, -F.dot(N)).normalize(); } settle(p, ease(13, dt));
     }
     if (gone) this.ended();
   }

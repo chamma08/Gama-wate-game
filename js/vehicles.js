@@ -24,10 +24,10 @@ export const PARKED = [
 
 // Push a circle out of walls, posts and other vehicles. Slides along what it touches.
 export function resolve(o, ends, r, world, self) {
-  let power = 0, what = null, nx_ = 0, nz_ = 0; const s = Math.sin(o.h), c = Math.cos(o.h);
+  let power = 0, what = null, nx_ = 0, nz_ = 0, end_ = 0, ref = null; const s = Math.sin(o.h), c = Math.cos(o.h);
   for (const end of ends) {
     let x = o.x + s * end, z = o.z + c * end;
-    const push = (nx, nz, depth, vx, vz, thing) => { o.x += nx * depth; o.z += nz * depth; x += nx * depth; z += nz * depth; const into = -((o.vx - vx) * nx + (o.vz - vz) * nz); if (into > 0) { o.vx += nx * into * 1.08; o.vz += nz * into * 1.08; if (into > power) { power = into; what = thing; nx_ = nx; nz_ = nz; } } };
+    const push = (nx, nz, depth, vx, vz, thing, who) => { o.x += nx * depth; o.z += nz * depth; x += nx * depth; z += nz * depth; const into = -((o.vx - vx) * nx + (o.vz - vz) * nz); if (into > 0) { o.vx += nx * into * 1.08; o.vz += nz * into * 1.08; if (into > power) { power = into; what = thing; nx_ = nx; nz_ = nz; end_ = end; ref = who ?? null; } } };
     const cell = world.town.near(x, z);
     for (const b of cell.boxes) {
       if (x < b.x0 - r || x > b.x1 + r || z < b.z0 - r || z > b.z1 + r) continue;
@@ -35,14 +35,14 @@ export function resolve(o, ends, r, world, self) {
       if (d > 1e-4) push(dx / d, dz / d, r - d, 0, 0, 'wall'); else { const g = [[x - b.x0, -1, 0], [b.x1 - x, 1, 0], [z - b.z0, 0, -1], [b.z1 - z, 0, 1]].sort((a, k) => a[0] - k[0])[0]; push(g[1], g[2], g[0] + r, 0, 0, 'wall'); }
     }
     for (const p of cell.posts) { const dx = x - p.x, dz = z - p.z, m = r + p.r, d = Math.hypot(dx, dz); if (d < m && d > 1e-4) push(dx / d, dz / d, m - d, 0, 0, 'post'); }
-    for (const k of world.hulls(x, z, self)) { const dx = x - k.x, dz = z - k.z, m = r + k.r, d = Math.hypot(dx, dz); if (d < m && d > 1e-4) push(dx / d, dz / d, m - d, k.vx, k.vz, k.owner); }
+    for (const k of world.hulls(x, z, self)) { const dx = x - k.x, dz = z - k.z, m = r + k.r, d = Math.hypot(dx, dz); if (d < m && d > 1e-4) push(dx / d, dz / d, m - d, k.vx, k.vz, k.owner, k.ref); }
   }
-  const B = world.town.bounds, J = B.jetty; o.x = clamp(o.x, B.x0, B.x1); if (o.z > 136.8 && Math.abs(o.x - J.x) < J.w + .5) { o.x = clamp(o.x, J.x - J.w, J.x + J.w); o.z = clamp(o.z, B.z0, J.z1 - .35); } else o.z = clamp(o.z, B.z0, B.z1); return { power, what, nx: nx_, nz: nz_ };
+  const B = world.town.bounds, J = B.jetty; o.x = clamp(o.x, B.x0, B.x1); if (o.z > 136.8 && Math.abs(o.x - J.x) < J.w + .5) { o.x = clamp(o.x, J.x - J.w, J.x + J.w); o.z = clamp(o.z, B.z0, J.z1 - .35); } else o.z = clamp(o.z, B.z0, B.z1); return { power, what, nx: nx_, nz: nz_, end: end_, ref };
 }
 
 export class Vehicle {
   constructor(scene, kind, x, z, h, ...look) { this.made = look; Object.assign(this, KINDS[kind], KINDS[kind].make(...look), { kind, style: kind === 'car' ? look[1] ?? 'saloon' : null, home: [x, z, h] }); scene.add(this.group); this.reset(x, z, h); }
-  reset(x, z, h) { Object.assign(this, { x, z, h, vx: 0, vz: 0, y: 0, vy: 0, steer: 0, speed: 0, roll: 0, pitch: 0, dip: 0, nudge: 0, crashWait: 0, holeWait: 0, surface: 0, slip: 0, yaw: 0, stopped: false, rollV: 0, pitchV: 0, skid: 0 }); this.place(0, 0); }
+  reset(x, z, h) { Object.assign(this, { x, z, h, vx: 0, vz: 0, y: 0, vy: 0, steer: 0, speed: 0, roll: 0, pitch: 0, dip: 0, nudge: 0, crashWait: 0, holeWait: 0, surface: 0, slip: 0, yaw: 0, stopped: false, rollV: 0, pitchV: 0, skid: 0, spin: 0, fell: 0, tip: 0 }); this.place(0, 0); }
   update(dt, input, load, up, world, { hit, bump }) {
     const s = this, max0 = s.max * (1 + .1 * up.engine), acc = s.acc * (1 + .15 * up.engine), brake = s.brake * (1 + .15 * up.tyres), grip = s.grip * (1 + .22 * up.tyres);
     const want = clamp(input.steer + s.nudge, -1, 1); s.nudge *= Math.exp(-2.2 * dt);
@@ -50,10 +50,10 @@ export class Vehicle {
     s.surface = world.town.surface(s.x, s.z);
     let fx = Math.sin(s.h), fz = Math.cos(s.h), vf = s.vx * fx + s.vz * fz;
     // Turning eases in and tightens up as you slow down.
-    const turn = -s.steer * s.turn * clamp(vf / 5.5, -1, 1) / (1 + Math.max(0, vf - 7) * .05); s.yaw += (turn - s.yaw) * ease(12, dt); s.h += s.yaw * dt;
+    const turn = -s.steer * s.turn * clamp(vf / 5.5, -1, 1) / (1 + Math.max(0, vf - 7) * .05); s.yaw += (turn - s.yaw) * ease(12, dt); s.h += (s.yaw + s.spin) * dt; if (s.spin && Math.abs(s.spin *= Math.exp(-2.5 * dt)) < .02) s.spin = 0; // turned by a blow
     fx = Math.sin(s.h); fz = Math.cos(s.h); vf = s.vx * fx + s.vz * fz; let vl = -s.vx * fz + s.vz * fx;
     // Braking hard into a bend breaks the back loose, as in an old action film.
-    const slide = input.throttle < 0 && vf > 8 && Math.abs(s.steer) > .45 && s.kind !== 'cycle' && s.kind !== 'tractor'; if (slide) s.h -= s.steer * .55 * dt; vl *= Math.exp(-grip * (slide ? .34 : 1) * dt); s.slip = Math.abs(vl);
+    const slide = input.throttle < 0 && vf > 8 && Math.abs(s.steer) > .45 && s.kind !== 'cycle' && s.kind !== 'tractor'; if (slide) s.h -= s.steer * .55 * dt; vl *= Math.exp(-grip * (slide ? .34 : 1) * (1 - Math.min(.75, Math.abs(s.spin) * .4)) * dt); s.slip = Math.abs(vl);
     s.skid = s.surface === 2 || s.kind === 'cycle' ? 0 : Math.max(clamp((s.slip - 2.2) / 3, 0, 1), input.throttle < 0 && vf > 6 ? .55 : 0);
     const max = max0 * load.speed * (s.surface === 2 ? s.rough : 1), thr = input.throttle, before = vf;
     if (thr > 0) vf += (vf < 0 ? brake : acc * load.pull * Math.max(0, 1 - Math.max(0, vf / max) ** 2.2)) * thr * dt; else if (thr < 0) vf = vf > .3 ? Math.max(0, vf + brake * thr * dt) : Math.max(vf - acc * .7 * dt, -Math.min(5, s.max * .4)); else vf *= Math.exp(-.45 * dt), vf -= Math.sign(vf) * Math.min(Math.abs(vf), 2.6 * dt);
@@ -71,7 +71,7 @@ export class Vehicle {
     // Two wheels lean smoothly. The rest sway on their springs and settle.
     if (this.lean_ < 0) { const k = ease(7, dt); this.roll += (tilt * this.lean_ - this.roll) * k; this.pitch += (wantPitch * .6 - this.pitch) * k; }
     else { this.rollV += ((tilt * this.lean_ - this.roll) * 85 - this.rollV * 9.5) * dt; this.roll += this.rollV * dt; this.pitchV += ((wantPitch - this.pitch) * 95 - this.pitchV * 9) * dt; this.pitch += this.pitchV * dt; }
-    this.group.position.set(this.x, this.y, this.z); this.group.rotation.y = this.h; this.lean.rotation.set(this.pitch, 0, this.roll); this.lean.position.y = this.lift;
+    this.group.position.set(this.x, this.y, this.z); this.group.rotation.y = this.h; this.lean.rotation.set(this.pitch, 0, this.roll); this.lean.position.y = this.lift; if (this.fell || this.tip) { this.tip += (this.fell - this.tip) * ease(this.fell ? 6 : 4, dt); if (!this.fell && Math.abs(this.tip) < .01) this.tip = 0; this.lean.rotation.z += this.tip * 1.42; this.lean.position.y += Math.abs(this.tip) * (this.kind === 'tuk' ? .6 : .17); } // on its side
     for (const f of this.front) f.rotation.y = -this.steer * .5 / (1 + Math.abs(this.speed) * .06); for (const w of this.rolling) w.k.rotation.x += this.speed * dt / w.r;
   }
 }

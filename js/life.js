@@ -36,7 +36,7 @@ export class Life {
   pay(n) { if (!spend(n)) { this.popup(T.poor); return false; } sfx.pay(); return true; }
 
   // ---- health
-  hurt(n) { if (n < 1 || this.sore > 0) return; this.sore = .7; this.calm = 7; save.health = Math.max(0, save.health - n); const f = $('hurt'); f.className = ''; void f.offsetWidth; f.className = 'on'; if (save.health < 25 && save.health > 0) this.popup(LIFE.weak); if (save.health <= 0) this.faint(); }
+  hurt(n) { if (n < 1 || this.sore > 0) return; this.sore = .7; this.calm = 7; save.health = Math.max(0, save.health - n); const f = $('hurt'); f.className = ''; void f.offsetWidth; f.className = 'on'; if (save.health < 25 && save.health > 0) this.popup(this.weakTip?.() ?? LIFE.weak); if (save.health <= 0) this.faint(); }
   heal(n) { save.health = Math.min(100, save.health + n); }
   tick(dt) {
     this.sore -= dt; this.calm -= dt; this.told -= dt; if (this.owed && !this.story.busy) { this.popup(LIFE.income(rupees(this.owed))); sfx.pay(); this.owed = 0; }
