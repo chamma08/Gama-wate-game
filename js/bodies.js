@@ -67,7 +67,7 @@ const weave = kind => once('weave' + kind, () => {
 
 // ---- Who wears what
 // How old somebody is: young, middle or old. What a look says itself counts first, then grey hair, then chance, always the same for the same look.
-export const hashOf = l => { let h = 7; for (const c of JSON.stringify([l.top, l.bottom, l.skin, l.hair, l.style, l.beard, l.sash])) h = h * 31 + c.charCodeAt(0) >>> 0; return (h ^ h >>> 13) >>> 0; };
+export const hashOf = l => { if (l.face) return (l.kit ?? 0) * 8; let h = 7; for (const c of JSON.stringify([l.top, l.bottom, l.skin, l.hair, l.style, l.beard, l.sash])) h = h * 31 + c.charCodeAt(0) >>> 0; return (h ^ h >>> 13) >>> 0; };
 const grey = c => { const k = C(c ?? '#111'), t = max(k.r, k.g, k.b); return (k.r + k.g + k.b) / 3 > .12 && t - min(k.r, k.g, k.b) < .16 * t + .05; };
 export const ageOf = l => l.age ?? (grey(l.hair) ? 'old' : l.fine ? l.moustache || l.sash ? 'middle' : 'young' : hashOf(l) % 100 < (l.moustache || l.sash ? 30 : 62) ? 'young' : 'middle');
 const pick = (l, h) => l[h % l.length];

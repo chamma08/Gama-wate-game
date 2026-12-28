@@ -8,7 +8,7 @@ Drive a three-wheeler, bus, lorry, tractor, car, motorbike or bicycle, carry pas
 
 The game asks for your name and everyone in the village uses it. The story has 15 chapters, and the last one is your choice: it ends well or badly, depending on how you have lived, and there are 11 smaller village jobs, one of them about Grandpa's old three-wheeler. Take them in your own time: people with something for you have a **!** over their heads.
 
-Choose how you look: skin, hair, beard, glasses, clothes and hats. You can change it any time from the pause menu.
+Choose how you look: eight faces for a man or a woman, then the eyes, eyebrows, nose, mouth and chin, skin, hair, beard, glasses, clothes and hats. The face stays the same whatever else you change. You can change it any time from the pause menu.
 
 Look after Grandpa's old garden by the paddy field and grow okra, chillies, tomatoes, brinjal and pumpkins. Fish from the jetty or at the lake. Sell what you grow and catch, or give it to friends.
 

@@ -6,8 +6,9 @@ import { woven, follow, figure, TWILL, LOOM } from './fabric.js';
 import { giveStick } from './models.js';
 import { NECK as COLUMN, mane, drawGlasses } from './people.js';
 import { suit, outfit, ageOf, hashOf, eyeOf } from './bodies.js';
+import { faceShape, facePictures, hairOf, shaped, shape } from './visage.js';
 
-const SKIN = ['#8b5a3c', '#a56e49', '#74492f'], C = v => new THREE.Color(v), REF = C('#a56e49'), HAIR = .12, CLOTH = .42, POS = 1 / 16000, UV = 1 / 16384, NECK = [0, .575, -.004], EYE = .6825 - NECK[1], EYES = [.2636, .931];
+const SKIN = ['#8b5a3c', '#a56e49', '#74492f'], C = v => new THREE.Color(v), REF = C('#a56e49'), HAIR = .12, CLOTH = .42, POS = 1 / 16000, UV = 1 / 16384, NECK = [0, .575, -.004], EYES = [.2636, .931]; export const EYE = .6825 - NECK[1];
 export const small = matchMedia('(pointer: coarse)').matches, tail = small ? '.s' : ''; const DIR = new URL('../art/faces/', import.meta.url).href, { min, max, sin, abs } = Math, clamp = (v, a, b) => max(a, min(b, v)), soft = (a, b, v) => { const k = clamp((v - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); }, T0 = performance.now(), now = () => (performance.now() - T0) / 1000;
 
 // ---- Who has which face
@@ -18,14 +19,15 @@ const CAST = {
   '#31343b#4a5563': ['m-crop', 'goatee'], '#f4f2ec#5a1f24': ['m-soft', 'tache'], '#f2f4f3#2b3542': ['m-clerk', 'tache'], '#c79a2e#5b2a68': ['f-aunt'], '#e6e1d6#4f6f8f': ['f-granny'], '#f1ece0#f1ece0': ['f-bun'], '#f6f7f8#f6f7f8': ['f-nurse'], '#2f7f6a#2f7f6a': ['f-mother'], '#b5533a#8a3a52': ['f-aunt'],
   '#d58a2c#c4b48a': ['f-long'], '#8a7a4a#3f5a3a': ['m-tea'], '#d9d2bf#4a5563': ['m-dark', 'tache'], '#efe9da#e6dfcc': ['m-elder', 'tache'],
 };
+const beardOf = l => l.female ? undefined : l.beard && l.beard !== 'stubble' && l.beard !== 'goatee' ? 'full' : l.beard ?? (l.moustache ? 'tache' : undefined);
 // Returns the head, a beard laid over it, and what is done to the hair.
-function choose(l, child, age) {
+export function choose(l, child, age) {
   const h = hashOf(l), few = !l.fine, pale = lum(SKIN[l.skin ?? 1] ?? l.skin) > .3, p = (...a) => { if (pale) a = a.filter(q => q !== 'm-dark'); return a[h % a.length]; }, grey = grey_(l.hair), known = CAST[`${l.top}${l.bottom}`];
   if (child) return { head: l.female ? 'k-girl' : lum(SKIN[l.skin ?? 1] ?? l.skin) < .13 ? 'k-boy2' : 'k-boy' };
   if (known && !l.style && !!l.female === known[0].startsWith('f')) return { head: known[0], beard: known[1] };
   if (l.female && age === 'old') return { head: p('f-granny', 'f-elder') };
   if (l.female) return { head: few && l.style === 'curly' ? 'f-curl' : few && l.style === 'bob' ? p('f-dark', 'f-teen') : { plait: 'f-pony', pony: 'f-pony', loose: 'f-long', bob: 'f-dark', curly: 'f-nurse' }[l.style] ?? (!few ? p('f-bun', 'f-nurse', 'f-aunt', 'f-mother') : age === 'young' ? p('f-bun', 'f-nurse', 'f-teen') : p('f-aunt', 'f-mother')) };
-  const style = l.style ?? 'short', full = l.beard && l.beard !== 'stubble' && l.beard !== 'goatee', beard = full ? 'full' : l.beard ?? (l.moustache ? 'tache' : undefined);
+  const style = l.style ?? 'short', beard = beardOf(l), full = beard === 'full';
   if (l.cap === '#4a3a24') return { head: h % 3 ? 'm-constable' : 'm-young', beard: h % 3 ? 'own' : 'tache' }; // the police
   if (style === 'bald') return { head: grey ? 'm-grandpa' : 'm-monk', beard };
   if (grey) return full ? { head: 'm-greybeard' } : { head: p('m-tea', 'm-clerk', 'm-elder'), beard: beard === 'tache' ? 'tache' : beard };
@@ -42,9 +44,9 @@ async function get(url) { const r = await fetch(DIR + url); if (!r.ok) throw new
 export const image = url => once(url, async () => createImageBitmap(await (await get(url)).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }));
 export function texture(img, colour) { const t = new THREE.Texture(img); t.flipY = false; t.colorSpace = colour ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = small ? 2 : 4; t.needsUpdate = true; return t; }
 // A beard from another head: all of them are unwrapped the same way, so it is a matter of copying a part of the picture with a soft edge. [x, y, half width, half height] as shares of the picture.
-const BEARD = { stubble: ['m-stubble', [[.5, .47, .235, .15]]], goatee: ['m-goatee', [[.5, .47, .15, .125]]], full: ['m-trader', [[.5, .47, .20, .115], [.31, .40, .055, .13], [.69, .40, .055, .13]]], tache: ['m-goatee', [[.5, .378, .088, .030]]] };
-async function mixed(id, beard, part) {
-  const base = await image(`${id}${part}${tail}.webp`); if (!beard || beard === 'own' || BEARD[beard][0] === id) return base; const top = await image(`${BEARD[beard][0]}${part}${tail}.webp`), S = base.width, mk = () => { const c = document.createElement('canvas'); c.width = c.height = S; return c; }, a = mk(), b = mk(), g = b.getContext('2d'), G = a.getContext('2d');
+const BEARD = { stubble: ['m-stubble', [[.5, .47, .235, .15]]], goatee: ['m-goatee', [[.5, .47, .15, .125]]], full: ['m-trader', [[.5, .47, .20, .115], [.31, .40, .055, .13], [.69, .40, .055, .13]]], tache: ['m-goatee', [[.5, .378, .088, .030]]], chin: ['m-trader', [[.5, .47, .20, .115], [.33, .455, .055, .075], [.67, .455, .055, .075]]] }; // chin: a full beard on a shaved head, which ends below the ears
+export async function mixed(id, beard, part) {
+  const base = id.getContext ? id : await image(`${id}${part}${tail}.webp`); if (!beard || beard === 'own' || BEARD[beard][0] === id) return base; const top = await image(`${BEARD[beard][0]}${part}${tail}.webp`), S = base.width, mk = () => { const c = document.createElement('canvas'); c.width = c.height = S; return c; }, a = mk(), b = mk(), g = b.getContext('2d'), G = a.getContext('2d');
   for (const [x, y, w, h] of BEARD[beard][1]) { g.save(); g.translate(x * S, y * S); g.scale(w * S, h * S); const r = g.createRadialGradient(0, 0, 0, 0, 0, 1); r.addColorStop(0, '#000'); r.addColorStop(.72, '#000'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(-1, -1, 2, 2); g.restore(); }
   g.globalCompositeOperation = 'source-in'; g.drawImage(top, 0, 0, S, S); G.drawImage(base, 0, 0); G.drawImage(b, 0, 0); return a;
 }
@@ -58,7 +60,7 @@ export async function initTexture(...l) { for (const t of l) { await pause(); ct
 // A mesh, moved so that the neck turns about the middle and the eyes are where the drawn ones are.
 const RIG = { m: [1.5208, -.0122, .94, .004], f: [1.4538, -.0717, .955, .002], k: [1.2015, -.0096, 1.2, .004], g: [1.1925, -.0588, 1.2, .002] };
 const rigOf = id => id[0] === 'k' ? id.includes('girl') ? 'kf' : 'km' : id === 'cap' ? 'm' : id[0];
-const piece = (url, id, whole) => once(url + (whole ? '+' : ''), async () => {
+export const piece = (url, id, whole) => once(url + (whole ? '+' : ''), async () => {
   const { h, S } = await unpack(url);
   const V = h.V, p = new Int16Array(S.pos), u = new Int16Array(S.uv), P = new Float32Array(V * 3), R = new Float32Array(V), U = new Float32Array(V * 2), [, neckZ, size, dz] = RIG[id[0] === 'k' ? id.includes('girl') ? 'g' : 'k' : id === 'cap' ? 'm' : id[0]]; let ey = 0, en = 0, ez = -9;
   for (let i = 0; i < V; i++) { R[i] = p[i * 4 + 3]; U[i * 2] = u[i * 2] * UV; U[i * 2 + 1] = u[i * 2 + 1] * UV; if (R[i] < 6 && Math.hypot(U[i * 2] - EYES[0], U[i * 2 + 1] - EYES[1]) < .05) { ey += p[i * 4 + 1] * POS; ez = max(ez, (p[i * 4 + 2] * POS - neckZ) * size + dz); en++; } }
@@ -84,16 +86,18 @@ export function coat(kind, map, normalMap, l) {
     f('#include <map_fragment>', worn ? `vec4 T = texture2D(map, vMapUv); if (vRegion < 1.5) { kSkin = 1.; T.rgb *= tSkin; } else if (vRegion < 2.5) { part = int(uPart.x + .5); vec3 c = tTop; if (uStripe.w > .5) c = mix(c, uStripe.rgb, smoothstep(.0, .06, abs(fract(vO.y / .082) - .5) - .25)); T.rgb *= c; } else if (vRegion < 3.5) { part = int(uPart.y + .5); T.rgb *= tLow; } else part = 25;
       diffuseColor = vec4(T.rgb, 1.);` : kind === 'hair' ? 'vec4 T = texture2D(map, vMapUv); T.rgb = mix(vec3(.12), T.rgb, T.a) * tHair; kHair = 1.; part = 27; diffuseColor = vec4(T.rgb, T.a);' : `vec4 T = texture2D(map, vMapUv); float Mk = texture2D(normalMap, vNormalMapUv).b; kSkin = clamp(Mk * 2. - 1., 0., 1.); kHair = 1. - abs(Mk * 2. - 1.); if (uShaven > .5 && vO.y < .05 && vO.z > .045) { kSkin = max(kSkin, kHair); kHair = 0.; }
       if (uShaven < -.5 && vO.y < .035 && vO.z < .03 && length(vO.xz) > .064) { kHair = 1.; kSkin = 0.; } // long hair hanging past the neck
-      if (vRegion > 6.5) { kSkin = kHair = 0.; part = 25; T.rgb *= tHat; } else { kEye = 1. - smoothstep(.04, .06, distance(vMapUv, vec2(${EYES}))); if (kEye > .5) { part = 0; kSkin = kHair = 0.; T.rgb *= .82; } else part = kHair > .5 ? 27 : 26; }
-      vec3 hue = tHair; if (vO.y < .05 && vO.z > .04) hue = min(hue, vec3(1.35)); // grey in a beard, not white
+      // Under-strands and ribbons that take no colour, and hair whose place in the picture the eye has taken: both are hair like the rest.
+      bool strand = uShaven < -.5 && vRegion < 6.5 && (vO.z < 0. || vO.y > .16 || Mk < .06 && abs(vO.x) > .055) && (Mk < .06 || vMapUv.x > .185 && vMapUv.x < .375 && vMapUv.y > .82); if (strand) { T.rgb = vec3(1.04, 1., .94) * min(.2, dot(T.rgb, vec3(.33)) * 2.2 + .095) * (.55 + .8 * vn(vec2((vO.x + vO.z) * 420., vO.y * 26.))); kHair = 1.; kSkin = 0.; }
+      if (vRegion > 6.5) { kSkin = kHair = 0.; part = 25; T.rgb *= tHat; } else { kEye = 1. - smoothstep(.04, .06, distance(vMapUv, vec2(${EYES}))); if (strand) kEye = 0.; if (kEye > .5) { part = 0; kSkin = kHair = 0.; T.rgb *= .82; } else part = kHair > .5 ? 27 : 26; }
+      vec3 hue = tHair; if (vO.y < .05 && vO.z > .04) hue = min(hue, vec3(1.35)); else if (vO.y < .02 && kHair < .98) hue = min(hue, vec3(1.3)); else if (vO.y < .15 && vO.z > .05 && abs(vO.x) < .056) { hue = min(hue, vec3(1.3)); T.rgb = mix(T.rgb, vec3(dot(T.rgb, vec3(.34)) * vec3(1.04, 1., .94)), kHair); } // grey in a beard and in the brows, not white
       T.rgb *= exp(kSkin * log(tSkin) + kHair * log(max(hue, vec3(.001))));
       // The neck runs into the plain skin of the body.
-      if (part == 26) T.rgb = mix(plainSkin, T.rgb, max(1. - uPlain, smoothstep(-.018, .022, vO.y))); diffuseColor = vec4(T.rgb, 1.);`);
+      if (part == 26) T.rgb = mix(plainSkin, T.rgb, uPlain > .5 ? smoothstep(-.018, .022, vO.y) : smoothstep(-.046, .004, vO.y)); diffuseColor = vec4(T.rgb, 1.);`);
     f('int k = int(vM+.5);', 'int k = part;'); f('uSun * kajiya * .42', 'uSun * kajiya * .09'); f('bumpy=grainy*s*.0020;', ''); f('diffuseColor.rgb*=1.+far*(s-1.)*.48;', '');
     f('#include <normal_fragment_maps>', kind === 'hair' || kind === 'wrap' ? '' : 'if (vRegion < 7.5) { vec3 mapN = vec3(texture2D(normalMap, vNormalMapUv).rg * 2. - 1., 0.); mapN.xy *= normalScale; mapN.z = sqrt(max(.04, 1. - dot(mapN.xy, mapN.xy))); normal = normalize(tbn * mapN); }\nif (uCurl > .5 && part == 27 && (vO.y > .15 || vO.z < .02)) { vec3 q = vO * 105.; vec3 c = vec3(vn(q.xy + q.z), vn(q.yz + q.x + 7.), vn(q.zx + q.y + 13.)); normal = normalize(normal + (c - .5) * 1.7); diffuseColor.rgb *= .5 + c.x * c.y * 1.8; roughnessFactor = .62; }');
     f('#include <metalnessmap_fragment>', 'if (kEye > .5) roughnessFactor = .1; else if (part == 27) roughnessFactor = .74; else if (part == 26) roughnessFactor = .6;\n#include <metalnessmap_fragment>\nmetalnessFactor = 0.;');
   };
-  m.customProgramCacheKey = () => 'faceUE14' + kind; return follow(m);
+  m.customProgramCacheKey = () => 'faceUE15' + kind; return follow(m);
 }
 
 // ---- Putting a head on a figure
@@ -102,24 +106,29 @@ export const facesWait = () => waiting.size + queue.length;
 if (typeof window !== 'undefined') window.facesWait = facesWait;
 const pause = () => new Promise(r => setTimeout(r, 0));
 // Curls: the hair is lifted off the skull in small heaps.
-const curls = (s, id) => once('curls' + id, async () => {
+export const curls = (s, id) => once('curls' + id, async () => {
   const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(await image(`${id}_n${tail}.webp`), 0, 0, 128, 128); const D = x.getImageData(0, 0, 128, 128).data, g = s.g.clone(), P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv;
-  for (let i = 0; i < P.count; i++) { const X = P.getX(i), Y = P.getY(i), Z = P.getZ(i); if (Y < .06 || Z > .03 && Y < EYE + .035) continue; const k = 1 - abs(D[((min(127, U.getY(i) * 128) | 0) * 128 + min(127, U.getX(i) * 128) | 0) * 4 + 2] / 127.5 - 1); if (k < .3) continue; const o = soft(.3, .8, k) * soft(.06, .1, Y) * (.0135 + .005 * sin(X * 190 + 1) * sin(Y * 170) + .004 * sin(Z * 210 + X * 90)); P.setXYZ(i, X + N.getX(i) * o, Y + N.getY(i) * o, Z + N.getZ(i) * o); }
+  // Corners that lie together move together, or the hair would open along the seam of the picture.
+  const same = new Map(), much = new Float32Array(P.count); for (let i = 0; i < P.count; i++) { const X = P.getX(i), Y = P.getY(i), Z = P.getZ(i); if (Y < .06 || Z > .03 && Y < EYE + .035) continue; const k = 1 - abs(D[((min(127, U.getY(i) * 128) | 0) * 128 + min(127, U.getX(i) * 128) | 0) * 4 + 2] / 127.5 - 1), key = [X, Y, Z].map(v => Math.round(v * 2e4)).join(); if (!same.has(key)) same.set(key, []); same.get(key).push(i); much[i] = k < .3 ? 0 : soft(.3, .8, k) * soft(.06, .1, Y) * (.0135 + .005 * sin(X * 190 + 1) * sin(Y * 170) + .004 * sin(Z * 210 + X * 90)); }
+  for (const l of same.values()) { const o = max(...l.map(i => much[i])); if (!o) continue; const n = [0, 0, 0]; for (const i of l) { n[0] += N.getX(i); n[1] += N.getY(i); n[2] += N.getZ(i); } const q = o / (Math.hypot(...n) || 1), i = l[0], X = P.getX(i) + n[0] * q, Y = P.getY(i) + n[1] * q, Z = P.getZ(i) + n[2] * q; for (const v of l) P.setXYZ(v, X, Y, Z); }
   return { ...s, g };
 });
+// The crown of the bob is high: under a hat it is pressed down.
+const low = s => { const g = s.g.clone(), P = g.attributes.position; for (let i = 0; i < P.count; i++) { const y = P.getY(i); if (y > .13) { const k = soft(.13, .17, y); P.setXYZ(i, P.getX(i) * (1 - .06 * k), .13 + (y - .13) * (1 - .3 * k), P.getZ(i) * (1 - .06 * k)); } } return { ...s, plain: undefined, g }; };
 // A knot at the back of the crown.
 const knot = c => new Builder(M.hair).ball(0, .19, -.086, .036, .032, .036, c, { shade: .25 }).ball(0, .172, -.074, .026, .022, .026, c, { shade: .25 }).geometry();
 async function set(l, child) {
-  const age = ageOf(l), whole = !!outfit(l, child, age, hashOf(l)), c = choose(l, child, age), id = c.head, keep = ['m-greybeard', 'm-elder', 'm-grandpa', 'm-monk'].includes(id) && grey_(l.hair), more = l.cap || l.brim || l.santa || l.helmet ? undefined : c.more, key = [id, c.beard, more, l.skin, l.glasses, keep ? '' : l.hair, l.cap, l.prop === 'bride', whole, age].join('|');
-  return once('set' + key, async () => {
-    const plain = await piece(`${id}${tail}.bin`, id, whole), body = more === 'curly' ? await curls(plain, id) : plain, pic = await once(`pic${id}|${c.beard}`, async () => { const a = await mixed(id, c.beard, ''), b = await mixed(id, c.beard, '_n'); const t = [texture(a, true), texture(b, false)]; for (const q of t) { await pause(); ctx?.renderer.initTexture(q); } return t; }), L = { ...l, hair: !l.fine && age === 'middle' && hashOf(l) % 5 < 2 && !grey_(l.hair) ? '#3b3733' : l.hair, whole, keep, curl: more === 'curly', shaven: id[0] === 'f' || id === 'k-girl' ? -1 : c.beard || ['m-stubble', 'm-goatee', 'm-trader', 'm-greybeard'].includes(id) ? 0 : 1 }, out = { id, body, mat: coat('head', ...pic, L) }; if (more === 'knot' || more === 'long') out.extra = (more === 'knot' ? knot : mane)(l.hair ?? '#15100e');
+  const age = ageOf(l), whole = !!outfit(l, child, age, hashOf(l)), own = !child && !!l.face, c = own ? { beard: beardOf(l), head: hairOf(l), more: ['long', 'knot'].includes(l.style) || l.style === 'curly' && !l.female ? l.style : undefined } : choose(l, child, age), id = c.head, keep = !own && ['m-greybeard', 'm-elder', 'm-grandpa', 'm-monk'].includes(id) && grey_(l.hair), more = l.cap || l.brim || l.santa || l.helmet ? undefined : c.more, key = [id, c.beard, more, l.skin, l.glasses, keep ? '' : l.hair, l.cap, l.prop === 'bride', whole, age].join('|');
+  return own ? build(l, own, whole, c, id, keep, more, age) : once('set' + key, () => build(l, own, whole, c, id, keep, more, age));
+}
+async function build(l, own, whole, c, id, keep, more, age) {
+    const plain = own ? shaped(await faceShape(l, whole), l.shape) : await piece(`${id}${tail}.bin`, id, whole), body = !own && more === 'curly' ? await curls(plain, id) : plain, pic = own ? await facePictures(l, c.beard) : await once(`pic${id}|${c.beard}`, async () => { const a = await mixed(id, c.beard, ''), b = await mixed(id, c.beard, '_n'); const t = [texture(a, true), texture(b, false)]; for (const q of t) { await pause(); ctx?.renderer.initTexture(q); } return t; }), crown = id === 'f-dark' && (l.cap || l.brim || l.santa || l.helmet) ? low(body) : body, L = { ...l, hair: !l.fine && age === 'middle' && hashOf(l) % 5 < 2 && !grey_(l.hair) ? '#3b3733' : l.hair, whole, keep, curl: more === 'curly', shaven: id[0] === 'f' || id === 'k-girl' ? -1 : c.beard || ['m-stubble', 'm-goatee', 'm-trader', 'm-greybeard'].includes(id) ? 0 : 1 }, out = { id, body: crown, mat: coat('head', ...pic, L) }; if (more === 'knot' || more === 'long') out.extra = (more === 'knot' ? knot : mane)(l.hair ?? '#15100e');
     if (['f-bun', 'f-pony', 'f-nurse', 'f-aunt', 'f-mother', 'f-granny', 'f-long', 'f-curl', 'f-teen', 'f-elder'].includes(id) && l.prop !== 'bride') { out.hair = await piece(`${id}.h.bin`, id, whole); out.hairMat = coat('hair', await once(`hair${id}`, async () => { const t = texture(await image(`${id}.h${tail}.webp`), true); ctx?.renderer.initTexture(t); return t; }), null, L); }
     if (l.cap && id !== 'm-constable') { out.cap = await piece(`cap${tail}.bin`, 'cap', whole); out.capMat = coat('head', ...await once('piccap', async () => [texture(await image(`cap${tail}.webp`), true), texture(await image(`cap_n${tail}.webp`), false)]), L); }
     if (l.glasses) { const b = new Builder(M.paint); drawGlasses(b, l, plain.front + .013, EYE + plain.lift - .008); out.specs = b.geometry(); }
     // Everything is prepared for the graphics card before anybody wears it.
     if (ctx) { const g = new THREE.Group(), r = ctx.renderer, was = r.getRenderTarget(); for (const [q, m] of [[out.body, out.mat], [out.hair, out.hairMat], [out.cap, out.capMat]]) if (q) { const o = new THREE.Mesh(q.g, m); o.receiveShadow = true; o.frustumCulled = false; g.add(o); } r.setRenderTarget(ctx.target); const wait = r.compileAsync(g, ctx.camera, ctx.scene); r.setRenderTarget(was); await wait; for (const o of g.children) { const q = r.properties.get(o.material).currentProgram; q?.getUniforms(); if (q?.diagnostics?.runnable === false) { broken = 99; throw new Error('the shader was refused'); } } }
     return out;
-  });
 }
 // The clothes, made ready in the same way. Without them the drawn body stays under the scanned head.
 async function dress(l, child, p) {
@@ -129,7 +138,7 @@ const hidden = ['cap', 'brim', 'santa', 'helmet'];
 function wear(p, s) {
   const u = p.userData, l = u.look, head = new THREE.Group(), mesh = (q, m) => { const o = new THREE.Mesh(q.g, m); o.castShadow = o.receiveShadow = true; const part = () => { const [a, n] = q.levels[f.level]; q.g.setDrawRange(a, n); }; o.onBeforeShadow = part; o.onBeforeRender = part; head.add(o); return o; };
   const f = u.face = { head, level: 1, talk: 0, blink: null, said: -9, at: -9, next: Math.random() * 4, seed: Math.random() * 99, turn: 0, still: !!(l.cap || l.brim || l.santa || l.helmet || l.glasses || l.prop === 'bride' || l.prop === 'nurse' || l.prop === 'tourist' || l.prop === 'fish') };
-  head.position.set(...NECK); const o = mesh(s.body, s.mat), D = o.morphTargetDictionary, I = o.morphTargetInfluences; f.main = o; if (s.hair && !hidden.some(k => l[k]) || s.hair && l.cap) mesh(s.hair, s.hairMat); if (s.cap) { const c = mesh(s.cap, s.capMat); if (p.scale.x < .8) { c.scale.setScalar(1.1); c.position.y = -.004; } else c.scale.set(1.035, 1.0, 1.035); } for (const q of [s.extra, s.specs]) if (q) { const e = new THREE.Mesh(q, figure); e.castShadow = e.receiveShadow = true; head.add(e); } if (I && (l.prop === 'tourist' || hidden.some(k => l[k])) && s.id !== 'm-constable') I[D.cap] = 1;
+  head.position.set(...NECK); const o = mesh(s.body, s.mat), D = o.morphTargetDictionary, I = o.morphTargetInfluences; f.main = o; f.plain = s.body.plain; if (s.hair && !hidden.some(k => l[k]) || s.hair && l.cap) mesh(s.hair, s.hairMat); if (s.cap) { const c = mesh(s.cap, s.capMat); if (p.scale.x < .8) { c.scale.setScalar(1.1); c.position.y = -.004; } else c.scale.set(1.035, 1.0, 1.035); } for (const q of [s.extra, s.specs]) if (q) { const e = new THREE.Mesh(q, figure); e.castShadow = e.receiveShadow = true; head.add(e); } if (I && (l.prop === 'tourist' || hidden.some(k => l[k])) && s.id !== 'm-constable') I[D.cap] = 1;
   const part = o.onBeforeRender, v = new THREE.Vector3(); o.onBeforeRender = (r, sc, camera) => {
     const t = now(), dt = min(.1, t - f.at); f.at = t; const d = v.setFromMatrixPosition(o.matrixWorld).distanceTo(camera.getWorldPosition(W)) * camera.fov / 45; f.level = d < 7 ? 0 : d < 20 ? 1 : 2; part(); if (!I || d > 16) return;
     // The eyes close now and then and look about, and the mouth follows the voice.
@@ -145,11 +154,18 @@ function wear(p, s) {
   return f;
 }
 const W = new THREE.Vector3();
+// Shapes the face that somebody wears, at once.
+export function reshape(p, shapes) { const f = p.userData.face; if (!f?.plain) return false; shape(f.plain, shapes, f.main.geometry); return true; }
 // Called for every figure that is drawn. The first time it asks for its head.
 export function wanted(p, renderer, scene, camera) {
   if (broken > 6 || p.userData.face !== undefined || !camera.isPerspectiveCamera) return; if (performance.now() - T0 < 1500 || document.body.dataset.screen === 'loading') return; const d = W.setFromMatrixPosition(p.matrixWorld).distanceTo(camera.position); if (d > 45) return;
-  p.userData.face = null; ctx = { renderer, scene, camera, target: renderer.getRenderTarget() }; waiting.add(p); const child = p.scale.x < .8;
-  Promise.all([set(p.userData.look, child), dress(p.userData.look, child, p).catch(e => { console.info('Clothes did not arrive, the drawn ones stay:', e.message); return null; })]).then(([s, suit]) => { queue.push([p, { ...s, suit }]); if (!busy) { busy = true; requestAnimationFrame(work); } }, e => { broken++; console.info('A face did not arrive, the drawn one stays:', e.message); }).finally(() => waiting.delete(p));
+  ctx = { renderer, scene, camera, target: renderer.getRenderTarget() }; ask(p);
+}
+// The same before somebody is seen, so that no drawn head shows in between. Says whether it can be done, then the promise is false if nothing came.
+export const prepare = p => ctx && broken <= 6 && p.userData.face === undefined ? ask(p) : null;
+function ask(p) {
+  p.userData.face = null; waiting.add(p); const child = p.scale.x < .8;
+  return Promise.all([set(p.userData.look, child), dress(p.userData.look, child, p).catch(e => { console.info('Clothes did not arrive, the drawn ones stay:', e.message); return null; })]).then(([s, suit]) => { queue.push([p, { ...s, suit }]); if (!busy) { busy = true; requestAnimationFrame(work); } return true; }, e => { broken++; console.info('A face did not arrive, the drawn one stays:', e.message); return false; }).finally(() => waiting.delete(p));
 }
 // A few in every picture, so nothing stutters.
 function work() { for (let n = 0; n < 3 && queue.length; n++) { const [p, s] = queue.shift(); wear(p, s); } if (queue.length) requestAnimationFrame(work); else busy = false; }
