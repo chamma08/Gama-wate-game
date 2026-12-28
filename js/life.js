@@ -1,5 +1,6 @@
 // The player's own life: health, a house, vehicles, businesses and the page that shows them all.
 import { save, store } from './save.js';
+import { count } from './stats.js';
 import { T, LIFE, LOOK, FARM, FISHING, PALS, SAID, XMAS as X, NEEDS, BUS, LAW, BANK, rupees } from './text.js';
 import { level } from './law.js';
 import { SAY, NAMES } from './script.js';
@@ -48,7 +49,7 @@ export class Life {
   mine(i) { return FREE.includes(i) || save.own.includes(i); }
   name(v) { return T.vehicle[v.kind]; }
   // Bought over the phone from "My life". Everybody in the village knows whose vehicle is whose.
-  buy(i) { if (this.papers.full()) return this.tooMany(); const v = this.fleet[i], n = this.name(v); if (!this.pay(PRICE(v))) return; save.own.push(i); this.papers.bought(v); save.respect += 2; store(); this.popup(LIFE.bought(n)); this.draw(); }
+  buy(i) { if (this.papers.full()) return this.tooMany(); const v = this.fleet[i], n = this.name(v); if (!this.pay(PRICE(v))) return; save.own.push(i); count('vehicle bought', { vehicle: v.kind }); this.papers.bought(v); save.respect += 2; store(); this.popup(LIFE.bought(n)); this.draw(); }
   // Two are the most one person may have. Selling is asked about first, and leads back to this page.
   tooMany() { const W = words(), P = this.papers; this.closePanel(); this.deal({ title: P.count() > MAX ? W.over : W.full, tag: LIFE.cars, text: W.fullText, note: W.rule, buttons: [...P.owned().slice(0, 4).map(([i, v]) => [W.sellOne(nameOf(v), rupees(P.value(v))), () => this.askSell(i), !P.canSell(i)]), [W.no, () => this.show('cars')]] }); }
   askSell(i) { const W = words(), P = this.papers, v = this.fleet[i], n = rupees(P.value(v)), name = nameOf(v); this.closePanel(); this.deal({ title: W.ask(name), tag: LIFE.cars, text: W.askText(n), note: P.damage.of(v) > 8 ? W.dented : '', buttons: [[W.yes, () => { if (P.sell(i)) { sfx.pay(); this.show('cars'); this.popup(W.sold(name, n)); } }], [W.no, () => this.show('cars')]] }); }

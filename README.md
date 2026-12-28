@@ -65,6 +65,10 @@ The 3-minute challenge has passengers on every corner, as before.
 | Open or close the objectives box | J | Tap its title |
 | Track or untrack a job | T | Button in the box |
 
+## Counting how it is played
+
+[js/stats.js](js/stats.js) can send a few events to PostHog: visits, missions started, failed, left and finished, matches and pastimes, frames a second, and errors. It does nothing until the project's public key is put into `KEY` at its top, and `HOST` must be the region of that project. Players are asked first, can change their answer in the pause menu, and are never sent by name. Playing from your own computer or home network is not counted. [privacy.html](privacy.html) explains it to players.
+
 ## Run it on your own computer
 
 Install [Node.js](https://nodejs.org), then in this folder:

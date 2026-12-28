@@ -7,6 +7,7 @@ import { Builder, M, gloss } from './builder.js';
 import { sfx, hush } from './audio.js';
 import { say, ready, lasts } from './voice.js';
 import { save, store } from './save.js';
+import { count } from './stats.js';
 import { shown, onLang } from './lang.js';
 import { Runner, along } from './runner.js';
 import { PITCH, COURT, WADIYA } from './town.js';
@@ -102,12 +103,12 @@ export class Story {
     this.goal = this.offer = this.timer = this.cam = this.speaker = this.railTo = null; this.task = this.hintSay = ''; this.quick = false; this.chat = []; for (const k in this.cast) this.dismiss(k); this.waiting.clear(); this.alone = false; this.unload(); for (const p of this.props.splice(0)) p.removeFromParent(); this.canes?.removeFromParent(); this.canes = null; for (const r of [...(this.runners ?? [])]) this.gone(r); this.runners = []; this.march = null; this.torch?.removeFromParent(); this.torch = null; this.tallyOff(); if (this.lights) this.lights.visible = false; this.town.rail(null); this.sparks.stop(); this.rain = 0; this.quietRoads(false); for (const d of [this.dog, this.tusker]) if (d) { d.loyal = false; d.lead = null; if (d.mode === 'stay' || d.mode === 'follow') d.mode = 'back'; } this.dog = this.tusker = null; this.lent.clear(); document.body.classList.remove('filming', 'past'); $('filmWin').hidden = $('credits').hidden = true; $('filmFade').className = $('filmCard').className = ''; $('filmSay').hidden = true; $('filmTitle').className = '';
   }
   async start(m) {
-    const run = this.run = {}; this.timed = false; for (const k of this.waiting.keys()) if (k !== m.who) this.dismiss(k); else { this.cast[k].bang?.removeFromParent(); this.cast[k].greets = false; } this.waiting.clear(); this.busy = true; this.mission = m; this.offer = null; this.aim('', null); let done = false;
+    const run = this.run = {}; this.timed = false; for (const k of this.waiting.keys()) if (k !== m.who) this.dismiss(k); else { this.cast[k].bang?.removeFromParent(); this.cast[k].greets = false; } this.waiting.clear(); this.busy = true; this.mission = m; this.offer = null; this.aim('', null); let done = false, tries = 1; const at = performance.now(), told = (what, more) => count(`mission ${what}`, { mission: m.id, main_story: !!m.main, tries, seconds: Math.round((performance.now() - at) / 1000), ...more }); count('mission started', { mission: m.id, main_story: !!m.main });
     try {
-      for (let again = false; ;) { this.why = SAY.failed; const r = m.main ? await this[m.run](again) : await this[m.run](again); if (r !== 'failed') break; this.timer = null; const go = await this.choice(this.why); if (!go) { this.end(run); return; } this.tidy(); again = true; }
-      done = true; const bad = m.id === 'm15' && this.side === 'bad'; if (m.id === 'm15') save.law.end = this.side; if (bad) { save.story = Math.max(save.story, m.n + 1); save.runs++; if (save.track === m.id) save.track = ''; store(); } else { await this.passed(m); await this.fade(true); this.after(); } if (m.id === 'm15') await this.credits(this.side); else { this.dismissAll(); this.toPlay(...this.lastAt); await this.fade(false); }
+      for (let again = false; ;) { this.why = SAY.failed; const r = m.main ? await this[m.run](again) : await this[m.run](again); if (r !== 'failed') break; this.timer = null; told('failed'); const go = await this.choice(this.why); if (!go) { told('left', { after_failing: true }); this.end(run); return; } this.tidy(); again = true; tries++; }
+      done = true; told('finished', m.id === 'm15' ? { ending: this.side ?? 'good' } : {}); const bad = m.id === 'm15' && this.side === 'bad'; if (m.id === 'm15') save.law.end = this.side; if (bad) { save.story = Math.max(save.story, m.n + 1); save.runs++; if (save.track === m.id) save.track = ''; store(); } else { await this.passed(m); await this.fade(true); this.after(); } if (m.id === 'm15') await this.credits(this.side); else { this.dismissAll(); this.toPlay(...this.lastAt); await this.fade(false); }
       this.end(run);
-    } catch (e) { if (e !== STOP) { this.end(run); throw e; } }
+    } catch (e) { if (!done) told('left', { after_failing: false }); if (e !== STOP) { this.end(run); throw e; } }
   }
   // Back to doing whatever one likes.
   end(run) { if (run !== this.run) return; this.run = this.mission = null; this.busy = false; this.steps = []; this.blind = false; this.tidy(); this.follow(); this.panel(); }

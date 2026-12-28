@@ -3,6 +3,7 @@ import { PASSENGERS } from './passengers.js';
 import { PICKUPS } from './rides.js';
 import { PLACES, route } from './town.js';
 import { save, store } from './save.js';
+import { seldom } from './stats.js';
 import { shown, onLang } from './lang.js';
 import { T, rupees } from './text.js';
 import { W, DRIVERS, metres } from './phonetext.js';
@@ -65,7 +66,7 @@ export class DropMe {
     this.put('call', who, el('div', 'way', say('a', W.from, W.by(placeAt(q.from).name), metres(q.away)), say('b', W.to, q.to.name, W.trip(metres(q.dist)))), el('div', 'two', press('yes', key('Y', W.accept), () => this.take()), press('no', key('N', W.decline), () => this.refuse()))); this.turn();
   }
   turn() { const q = this.q, n = Math.max(0, Math.ceil(q.left)); if (this.count.textContent !== String(n)) this.count.textContent = n; this.ring.style.setProperty('--k', (q.left / RING).toFixed(3)); }
-  take() { const q = this.q; if (!q) return; this.q = null; push(drops().a, 1); this.job = { ...q, t: 0 }; this.rides.book(q); this.last = q.from; this.aim(); sfx.taken(); this.hide(); if (!this.coarse) this.popup(W.booked); store(); }
+  take() { const q = this.q; if (!q) return; this.q = null; seldom('DropMe hire taken'); push(drops().a, 1); this.job = { ...q, t: 0 }; this.rides.book(q); this.last = q.from; this.aim(); sfx.taken(); this.hide(); if (!this.coarse) this.popup(W.booked); store(); }
   refuse(late) { const q = this.q; if (!q) return; this.q = null; push(drops().a, 0); this.next(); this.hide(); store(); if (!late) sfx.refused(); this.popup(late ? W.missed : W.declined); }
   // The next one is slower to come to whoever refuses many, or drives badly.
   next() { const r = rating(), a = taken(); this.wait = (14 + Math.random() * 12) * (a < .5 ? 1.7 : a < .75 ? 1.3 : 1) * (r && r < 3.5 ? 1.4 : 1); }

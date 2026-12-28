@@ -6,6 +6,7 @@ import { Vehicle } from './vehicles.js';
 import { Patrol, OFFICER, roadSpot } from './patrol.js';
 import { AT, inStation } from './station.js';
 import { save, store } from './save.js';
+import { count } from './stats.js';
 import { LAW as L, HURT, T, rupees } from './text.js';
 import { tell } from './talk.js';
 import { say, lasts, ready } from './voice.js';
@@ -137,7 +138,7 @@ export class Law {
 
   // ---- caught
   async arrest(b) {
-    if (this.busy) return; this.busy = true; this.hold = 0; this.owe = { fine: Math.max(200, Math.round(save.law.fine / 50) * 50), stars: this.stars }; save.law.jailed++; const x = this.walker.x, z = this.walker.z, v = this.me.vehicle; if (v) this.alight(); S: { const w = this.walker, k = b.a; this.clear(); this.street.clear(); this.calls = []; this.stars = save.law.stars = 0; store(); this.show();
+    if (this.busy) return; count('arrested', { stars: this.stars }); this.busy = true; this.hold = 0; this.owe = { fine: Math.max(200, Math.round(save.law.fine / 50) * 50), stars: this.stars }; save.law.jailed++; const x = this.walker.x, z = this.walker.z, v = this.me.vehicle; if (v) this.alight(); S: { const w = this.walker, k = b.a; this.clear(); this.street.clear(); this.calls = []; this.stars = save.law.stars = 0; store(); this.show();
       await this.story.playScene(async s => {
         s.preload('caught'); s.toFilm(); s.quick = false; s.focus = { x: w.x, z: w.z }; const h = Math.atan2(k.x - w.x, k.z - w.z), sn = Math.sin(h), cs = Math.cos(h); const hero = s.place('hero', w.x, w.z, h), p = s.place('police', w.x + sn * 1.35, w.z + cs * 1.35, h + Math.PI); hero.rest = 'yield'; s.person('police'); this.belt(p.p); hero.rest = 'yield'; await s.shot([w.x + cs * 3 + sn * .7, 1.7 + hero.y, w.z - sn * 3 + cs * .7], [w.x + sn * .6, 1.25 + hero.y, w.z + cs * .6], { to: [w.x + cs * 2.6 + sn * .7, 1.6 + hero.y, w.z - sn * 2.6 + cs * .7], fov: 44, time: 1 }); hero.rest = 'yield'; await s.talk('caught', { wide: 'keep' });
         this.giveBack(); await s.fade(true); s.dismissAll(); s.quick = false; const [gx, gz, gh] = AT.guest, [ox, oz, oh] = AT.officer; if (this.desk) this.desk.p.visible = false; s.place('hero', gx, gz, gh); this.belt(s.place('police', ox, oz, oh).p); s.focus = { x: gx, z: gz }; s.fade(false); await s.shot([-45.3, 2.1, 10.9], [-41.7, 1.2, 7.7], { to: [-44.6, 1.9, 10.4], fov: 46, time: 1.8 }); await s.talk('station', { wide: 1 }); s.dismissAll(); if (this.desk) this.desk.p.visible = true; s.toPlay(gx, gz, gh);

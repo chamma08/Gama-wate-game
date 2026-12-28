@@ -5,6 +5,7 @@ import { gesture, lengthOf, learn } from './sport.js';
 import { clench } from './models.js';
 import { sfx } from './audio.js';
 import { save } from './save.js';
+import { seldom } from './stats.js';
 import { LAW as L, HURT } from './text.js';
 
 const { min, max, hypot: hyp, abs, sin, cos, atan2, random } = Math, clamp = (v, a, b) => max(a, min(b, v)), turnTo = (a, b) => atan2(sin(b - a), cos(b - a)), rnd = (a, b) => a + random() * (b - a), some = l => l[Math.floor(random() * l.length)];
@@ -76,7 +77,7 @@ export class Fight {
   }
   // What a blow of the player does to somebody. Returns true when that is all that happens.
   land(b, harm, name, dx, dz, l) {
-    const S = this.s, a = b.a, B = BLOWS[name] ?? BLOWS.cross; this.ready(b); const covered = b.cover > S.t && !B.open; b.hp -= covered ? harm * .15 : harm; b.hits = (b.hits ?? 0) + 1; b.last = S.t; b.plan = null; b.land = null; const y = B.take === 'gut' ? 1.08 : name === 'sweep' ? .3 : 1.5;
+    seldom('fight', { with: b.role });    const S = this.s, a = b.a, B = BLOWS[name] ?? BLOWS.cross; this.ready(b); const covered = b.cover > S.t && !B.open; b.hp -= covered ? harm * .15 : harm; b.hits = (b.hits ?? 0) + 1; b.last = S.t; b.plan = null; b.land = null; const y = B.take === 'gut' ? 1.08 : name === 'sweep' ? .3 : 1.5;
     if (covered) { sfx.punch(.2); a.play('brace'); a.vx = dx / l * 1.2; a.vz = dz / l * 1.2; b.next = rnd(.05, .35); return true; }
     sfx.punch(.45 + harm / 30); if (B.big) sfx.thud(.4); S.shake(.03 + harm * .003); S.puffs.burst(a.x - dx / l * .2, a.y + y, a.z - dz / l * .2, B.big ? 5 : 3, '#e8dcc6', .13, .3); this.hold(.12, B.big ? .09 : .05); if (B.big) save.energy = max(0, save.energy - .5); this.mark(b); return false;
   }
