@@ -4,6 +4,7 @@ import { LINES, hasEdge } from './town.js';
 import { Beast } from './animals.js';
 import { bus, car, van, lorry, motorbike, tuk, driven, person, seatedLook, driverLook, riders, pose, shake } from './models.js';
 import { random, pick, shared, gloss } from './builder.js';
+import { eye, show } from './lod.js';
 import { BUS } from './machines.js';
 import { conductor, hang, HANG } from './crew.js';
 
@@ -62,7 +63,7 @@ export class Traffic {
       let crowd = null; if (back.length) body.add(crowd = riders(back, i + 3, kind)); let mate = null; if (kind === 'bus') { mate = conductor(i); hang(mate, i * 3); mate.position.set(HANG.x, HANG.y, HANG.z); mate.rotation.y = HANG.h; body.add(mate); } const zs = wheels.map(w => w.z), front = Math.max(...zs), rear = Math.min(...zs); return { kind, paint: paint_, look: driverLook(i), mate, taken, crowd, ...KINDS[kind], mesh, body, man, sit, wheels, box, lamps, front, base: front - rear, spin: 0, high: false, id: i };
     });
     // All wheels of one size are drawn together, each turning at the speed of its own vehicle.
-    { const sizes = new Map(); for (const v of this.cars) for (const w of v.wheels) { if (!sizes.has(w.key)) sizes.set(w.key, { geometry: w.geometry, list: [] }); sizes.get(w.key).list.push({ v, w }); } this.wheels = [...sizes.values()].map(({ geometry, list }) => { const m = new THREE.InstancedMesh(geometry, gloss, list.length); m.frustumCulled = false; m.receiveShadow = true; scene.add(m); return { m, list }; }); }
+    { const sizes = new Map(); for (const v of this.cars) for (const w of v.wheels) { if (!sizes.has(w.key)) sizes.set(w.key, { geometry: w.geometry, list: [] }); sizes.get(w.key).list.push({ v, w }); } this.wheels = [...sizes.values()].map(({ geometry, list }) => { const [m, far] = [0, 1].map(l => { const m = new THREE.InstancedMesh(geometry, gloss, list.length); m.frustumCulled = false; m.receiveShadow = true; m.onBeforeRender = () => show(geometry, l * 3); m.onAfterRender = () => show(geometry, 0); scene.add(m); return m; }); return { m, far, list }; }); }
     // Brake lamps and indicators.
     this.lamps = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 8), new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }), FLEET.length * 4 + 4); this.lamps.frustumCulled = false; for (let i = 0; i < FLEET.length * 4 + 4; i++) this.lamps.setColorAt(i, new THREE.Color('#000')); scene.add(this.lamps);
     { const c = document.createElement('canvas'); c.width = 64; c.height = 128; const q = c.getContext('2d'), I = q.createImageData(64, 128); // two soft cones that widen and fade
@@ -237,7 +238,7 @@ export class Traffic {
   // Wheels, brake lamps and indicators, drawn in a few calls for everybody.
   roll() {
     const o = this.spot, h = this.hub ??= new THREE.Object3D(), t = this.tint ??= new THREE.Color(), B = this.lamps, night = shared.night.value; if (h.parent !== o) o.add(h);
-    for (const { m, list } of this.wheels) { list.forEach(({ v, w }, i) => { o.position.set(v.x, Math.abs(v.tip || 0) * .17, v.z); o.rotation.set(0, v.h, (v.tip || 0) * 1.42); o.scale.setScalar(1); o.updateMatrix(); h.position.set(w.x, w.r, w.z); h.rotation.set(v.spin / w.r, w.steers ? v.steer : 0, 0, 'YXZ'); h.updateMatrix(); m.setMatrixAt(i, h.matrix.premultiply(o.matrix)); }); m.instanceMatrix.needsUpdate = true; }
+    for (const { m, far, list } of this.wheels) { let a = 0, b = 0; list.forEach(({ v, w }) => { const d = Math.hypot(v.x - eye.at.x, v.z - eye.at.z); if (d > 230) return; const near = d < 32; o.position.set(v.x, Math.abs(v.tip || 0) * .17, v.z); o.rotation.set(0, v.h, (v.tip || 0) * 1.42); o.scale.setScalar(1); o.updateMatrix(); h.position.set(w.x, w.r, w.z); h.rotation.set(v.spin / w.r, w.steers ? v.steer : 0, 0, 'YXZ'); h.updateMatrix(); (near ? m : far).setMatrixAt(near ? a++ : b++, h.matrix.premultiply(o.matrix)); }); m.count = a; far.count = b; m.visible = a > 0; far.visible = b > 0; m.instanceMatrix.needsUpdate = far.instanceMatrix.needsUpdate = true; }
     const blink = this.time % .72 < .38; let n = 0; h.rotation.set(0, 0, 0); for (const v of this.mine?.lamps ? [...this.cars, this.mine] : this.cars) {
       const s = Math.sin(v.h), c = Math.cos(v.h), [L, R, F] = v.lamps, put = (l, q, r, color, k) => { const [x, y, z] = l; if (v.dark?.has(v.lamps.indexOf(l) * 10 + q)) k = 0; o.position.set(v.x + c * x * q + s * z, (v === this.mine ? v.y : 0) + y, v.z - s * x * q + c * z); o.rotation.set(0, v.h, 0); o.scale.set(r, r * .8, .05); if (!k) o.scale.setScalar(0); o.updateMatrix(); B.setMatrixAt(n, o.matrix); B.setColorAt(n++, t.set(color).multiplyScalar(k)); };
       const stop = v === this.mine ? v.stopping ? 1 : night > .1 ? .28 : 0 : v.a < -.9 || v.v < .2 ? 1 : night > .1 ? .28 : 0; put(L, -1, .085, '#ff2a12', stop); put(L, 1, .085, '#ff2a12', L[0] ? stop : 0); const on = v.signal && blink ? 1 : 0; put(R, v.signal, .065, '#ff9a1e', on); put(F, v.signal, .065, '#ff9a1e', on);

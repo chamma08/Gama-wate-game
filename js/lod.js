@@ -1,0 +1,65 @@
+// Fewer triangles for the same picture. Points that are alike are shared, wide scenery is cut into tiles that can be left out when they are out of
+// sight, and every shape gets coarser lists of triangles for the distance and for shadows. The points themselves keep their places and their order.
+import * as THREE from 'three';
+import { CELLS, work } from './weave.js';
+
+const TILE = 48, WIDE = 30, FEW = 700;
+// The lists are worked out beside the game. Until they are there everything is drawn whole, and if they never come it stays so.
+const queue = []; let hands, busy = 0;
+const spare = () => { try { return Array.from({ length: matchMedia('(pointer: coarse)').matches ? 1 : 2 }, () => { const w = new Worker(new URL('./weave.worker.js', import.meta.url), { type: 'module' }); w.free = true; w.onerror = () => { const j = w.job; hands = []; if (j) { w.job = null; busy--; queue.unshift(j); } next(); }; return w; }); } catch { return []; } };
+const fits = j => { const { g, p, v } = j; return !g.index && g.attributes.position === p && p.version === v && p.array; };
+function land(j, r) {
+  const { g } = j; g.userData.waits = false; if (!r || r.error || !fits(j)) return;
+  if (r.attributes) { g.dispose(); for (const k in r.attributes) { const a = g.attributes[k], n = new THREE.BufferAttribute(r.attributes[k], a.itemSize, a.normalized); if (g.userData.shed) n.onUpload(gone); g.setAttribute(k, n); } }
+  g.setIndex(new THREE.BufferAttribute(r.index, 1)); g.userData.levels = r.levels.map(l => { const s = l[0][0], e = l.at(-1); return [s, e[0] + e[1] - s]; }); show(g, 0); j.done?.(r.levels);
+}
+function next() {
+  hands ??= spare(); while (queue.length) {
+    const w = hands.find(w => w.free); if (hands.length && !w) return; const j = queue[0]; if (!w && busy) return; queue.shift(); if (!fits(j)) { j.g.userData.waits = false; continue; }
+    const A = {}; for (const k in j.g.attributes) { const a = j.g.attributes[k]; A[k] = { array: w ? a.array.slice() : a.array, itemSize: a.itemSize }; } const data = { A, parts: j.parts, press: j.press }; busy++;
+    if (w) { w.free = false; w.job = j; w.onmessage = ({ data: r }) => { if (!w.job) return; w.job = null; w.free = true; busy--; try { land(j, r); } finally { next(); } }; w.postMessage(data, Object.values(A).map(a => a.array.buffer)); }
+    else { setTimeout(() => { busy--; let r; try { r = work(data); } catch { /* it stays whole */ } land(j, r); next(); }, 60); return; }
+  }
+}
+// parts, press: see work() in weave.js. done(levels) is called when the lists are there. False if the shape is too small to be worth it.
+export function weave(g, { parts = null, press = false, done } = {}) {
+  const p = g.attributes.position, V = p?.count ?? 0; if (g.index || g.userData.waits || V < 600 || !g.attributes.normal || !g.attributes.m || Object.values(g.attributes).some(a => a.isInterleavedBufferAttribute)) return false;
+  g.userData.waits = true; queue.push({ g, p, v: p.version, parts, press, done }); if (queue.length === 1) queueMicrotask(next); return true;
+}
+// How many shapes still wait for their lists.
+export const waiting = () => queue.length + busy;
+// The fixed scenery is read once, by the graphics card. After that the computer's own copy can go; a shape that still waits keeps it until then.
+const gone = function () { this.array = null; };
+export const forget = g => { if (g.userData.waits) g.userData.shed = true; else for (const k in g.attributes) g.attributes[k].onUpload(gone); };
+// Without any lists again, one corner after the other: for whoever bends the metal.
+export function loose(g) { if (!g.userData.levels) return g; const c = g.clone(); c.setIndex(null); c.setDrawRange(0, Infinity); c.userData = {}; return c; }
+
+const E = new THREE.Vector3(), S = new THREE.Sphere();
+export const eye = { fine: .8, shadow: 1, at: E }; // how many points of the picture one little cube may cover, and the level used for shadows
+const level = (d, camera, renderer) => { renderer.getCurrentViewport(V4); const px = V4.w / (2 * Math.tan((camera.fov ?? 50) * Math.PI / 360)); let l = 0; while (l < CELLS.length && CELLS[l] * px < d * eye.fine) l++; return l; }, V4 = new THREE.Vector4();
+export const show = (g, l) => { const L = g.userData.levels; if (L) g.setDrawRange(...L[Math.min(l, L.length - 1)]); };
+// E is where the eye was when the last thing was drawn.
+export function thrift(o) {
+  o.onBeforeRender = (r, s, camera, g) => { if (!g.userData.levels) return; const b = o.isInstancedMesh ? (o.boundingSphere ?? (o.computeBoundingSphere(), o.boundingSphere)) : g.boundingSphere ?? (g.computeBoundingSphere(), g.boundingSphere); S.copy(b).applyMatrix4(o.matrixWorld); show(g, level(Math.max(.01, E.setFromMatrixPosition(camera.matrixWorld).distanceTo(S.center) - S.radius) / (o.isInstancedMesh ? 1 : o.matrixWorld.getMaxScaleOnAxis()), camera, r)); };
+  o.onBeforeShadow = (r, x, c, sc, g) => { let l = eye.shadow + 1; if (o.isInstancedMesh) l++; else if (g.boundingSphere) { S.copy(g.boundingSphere).applyMatrix4(o.matrixWorld); const d = E.distanceTo(S.center) - S.radius; l += d > 34 ? 2 : d > 12 ? 1 : 0; } show(g, l); }; o.onAfterRender = o.onAfterShadow = (r, s, c, g) => show(g?.isBufferGeometry ? g : o.geometry, 0); return o;
+}
+// Everything that is there when the game has loaded: vehicles, statues, things that stand many times.
+// swap: materials for what stands many times or has bones, so that the renderer need not look for its program again at every change.
+const depth = () => new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+export const deep = { skin: depth(), many: depth(), tinted: depth() };
+export function attend(root, swap) {
+  root.traverse(o => { if (!o.isMesh || Array.isArray(o.material)) return; const how = o.isSkinnedMesh ? 'skin' : o.isInstancedMesh ? o.instanceColor ? 'tinted' : 'many' : null; if (!how) return; o.material = swap(o.material, how); if (o.castShadow && !o.material.alphaTest && !o.morphTargetInfluences) o.customDepthMaterial ??= deep[how]; });
+
+  const plain = THREE.Object3D.prototype.onBeforeRender, done = new Set(); root.traverse(o => { const g = o.geometry; if (!o.isMesh || o.isSkinnedMesh || o.userData.tile || !g?.attributes.m || g.attributes.position.count < 600 || o.onBeforeRender !== plain) return; if (!done.has(g)) { done.add(g); weave(g); } if (g.userData.levels || g.userData.waits) thrift(o); });
+}
+// Scenery that never moves: cut into tiles, each with its own lists. The first mesh stays what others know, and holds the rest.
+export function tiled(o) {
+  const g = o.geometry, V = g.attributes.position.count; if (V < 600) return o; g.computeBoundingSphere(); const P = g.attributes.position.array, bins = new Map(), put = (k, t) => (bins.get(k) ?? bins.set(k, []).get(k)).push(t);
+  if (g.boundingSphere.radius < TILE * .8) put(0, null); else for (let t = 0; t < V; t += 3) { const a = t * 3, x0 = Math.min(P[a], P[a + 3], P[a + 6]), x1 = Math.max(P[a], P[a + 3], P[a + 6]), z0 = Math.min(P[a + 2], P[a + 5], P[a + 8]), z1 = Math.max(P[a + 2], P[a + 5], P[a + 8]); put(x1 - x0 > WIDE || z1 - z0 > WIDE ? 'wide' : `${Math.floor((x0 + x1) / 2 / TILE)},${Math.floor((z0 + z1) / 2 / TILE)}`, t); }
+  const make = l => { const c = new THREE.BufferGeometry(); for (const k in g.attributes) { const a = g.attributes[k], s = a.itemSize * 3, to = new a.array.constructor(l.length * s); l.forEach((t, i) => { const f = t * a.itemSize; for (let q = 0; q < s; q++) to[i * s + q] = a.array[f + q]; }); c.setAttribute(k, new THREE.BufferAttribute(to, a.itemSize, a.normalized)); } return c; };
+  // A tile with next to nothing in it is not worth a call of its own.
+  { const rest = []; for (const [k, l] of bins) if (k !== 0 && l.length < FEW) { rest.push(...l); bins.delete(k); } if (rest.length || !bins.size) bins.set('wide', rest); if (bins.size === 1 && !bins.has(0)) { bins.clear(); bins.set(0, [null]); } }
+  if (bins.size === 1) { if (weave(g, { press: true })) thrift(o); return o; }
+  const whole = g.boundingSphere, none = new THREE.BufferGeometry(); for (const k in g.attributes) none.setAttribute(k, new THREE.BufferAttribute(g.attributes[k].array.slice(0, g.attributes[k].itemSize * 3), g.attributes[k].itemSize, g.attributes[k].normalized)); none.setDrawRange(0, 0); none.boundingSphere = whole; o.geometry = none;
+  for (const l of bins.values()) { const c = make(l), m = new THREE.Mesh(c, o.material); m.castShadow = o.castShadow; m.receiveShadow = o.receiveShadow; m.renderOrder = o.renderOrder; m.matrixAutoUpdate = false; m.userData.tile = true; c.computeBoundingSphere(); if (weave(c, { press: true })) thrift(m); o.add(m); } return o;
+}

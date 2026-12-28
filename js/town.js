@@ -138,7 +138,7 @@ export function buildTown(scene, { modest } = {}) {
   const rnd = random(77), R = (a, b) => a + rnd() * (b - a);
   const ads = [], spots = [], lamps = [], still2 = [], boards = {}; let clinic, branch;
   let workshop;
-  const boxes = [], shades = [], posts = [], palms = [], rice = [], trees = [], signs = [], flags = new Builder();
+  const boxes = [], shades = [], posts = [], palms = [], rice = [], trees = [], signs = [], flags = new Builder(M.cloth);
   const solid = (x, z, w, d, h = 6) => boxes.push({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, h });
   const post = (x, z, r) => posts.push({ x, z, r });
   const sign = (id, x, y, z, w, turn = 0) => signs.push({ id, x, y, z, w, turn });
@@ -180,7 +180,7 @@ export function buildTown(scene, { modest } = {}) {
   scene.add(still(g.mesh({ cast: false })));
 
   // Blocks
-  const lawns = [], GREEN = ['#8db851', '#9dbb58', '#84b04e', '#bcc98f', '#7fb547', '#8fbf5a', '#a8bf62'], plate = (b, x, z, w, d, inner) => { if (GREEN.includes(inner)) lawns.push({ x0: x - w / 2 + WALK, x1: x + w / 2 - WALK, z0: z - d / 2 + WALK, z1: z + d / 2 - WALK }); b.box(x, -.2, z, w, .34, d, '#cdbfa5', flatOpt).box(x, -.2, z, w - WALK * 2, .37, d - WALK * 2, inner, flatOpt); };
+  const lawns = [], GREEN = ['#8db851', '#9dbb58', '#84b04e', '#bcc98f', '#7fb547', '#8fbf5a', '#a8bf62'], plate = (b, x, z, w, d, inner) => { if (GREEN.includes(inner)) lawns.push({ x0: x - w / 2 + WALK, x1: x + w / 2 - WALK, z0: z - d / 2 + WALK, z1: z + d / 2 - WALK }); b.box(x, -.2, z, w, .34, d, '#cdbfa5', flatOpt).box(x, -.2, z, w - WALK * 2, GREEN.includes(inner) ? .37 : .352, d - WALK * 2, inner, flatOpt); };
   const window3 = (b, x, y, z, w = 1.1, h = 1.1) => b.box(x, y, z, w + .24, h + .24, .08, '#fff6e0').box(x, y + .12, z + .03, w, h, .08, '#2d4a55');
 
   function house(b, x, z, turn, w = R(8, 10.5), d = R(6.5, 8), gone = false) {
@@ -455,7 +455,9 @@ export function buildTown(scene, { modest } = {}) {
   // Where grass grows and how tall: kept short on the cricket field, none in the paddies, on bare earth or under the tea stall.
   const lawn = (x, z) => {
     if (Math.abs(x - PITCH.x - 14) < 2.2 && Math.abs(z - PITCH.z - PITCH.rz - 4.2) < 1.6) return null; // under the tea stall
-    let y = -.04, tall = .19 + .17 * Math.sin(x * .21 + Math.sin(z * .13) * 2) ** 2; if (Math.abs(x) < 110 && Math.abs(z) < 110) { if (!lawns.some(l => x > l.x0 && x < l.x1 && z > l.z0 && z < l.z1)) return null; y = .16; tall *= .75; }
+    let y = -.04, tall = .19 + .17 * Math.sin(x * .21 + Math.sin(z * .13) * 2) ** 2; if (Math.abs(x) < 110 && Math.abs(z) < 110) { const l = lawns.find(l => x > l.x0 && x < l.x1 && z > l.z0 && z < l.z1); if (!l) return null; y = .16; tall *= .75;
+      // Trodden short along the pavement, with gaps, so a lawn does not end like a hedge.
+      const e = Math.min(x - l.x0, l.x1 - x, z - l.z0, l.z1 - z) + .5 * Math.sin(x * 1.7 + Math.sin(z * 2.3)) * Math.sin(z * 1.9 + Math.sin(x * 1.3) * 1.4); if (e < .22) return null; tall *= .32 + .68 * Math.min(1, e / 1.9); }
     else if (x > PITCH.x0 && x < PITCH.x1 && z > PITCH.z0 && z < PITCH.z1) { const dx = (x - PITCH.x) / PITCH.rx, dz = (z - PITCH.z) / PITCH.rz; if (dx * dx + dz * dz < 1.03) { if (Math.abs(x - PITCH.x) < 12 && Math.abs(z - PITCH.z) < 2.1) return null; tall = .085; } }
     else if (z > 115.6 || Math.hypot(x - LAKE.x, z - LAKE.z) < 36 || x > -218.5 && x < -133.5 && z > -57.5 && z < 3 || Math.abs(z + 129) < 3 || Math.abs(x) < 41 && z < -122 && z > -129 || EDGES.some(e => toEdge(e, x, z).d < e.half + .5)) return null;
     if (lotAt(x, z, .3) || [...PAVED, ...FLOOR, ...BANKED, ...SPRAYED].some(p => x > p.x0 && x < p.x1 && z > p.z0 && z < p.z1)) return null; for (const b of near(x, z).boxes) if (x > b.x0 - .9 && x < b.x1 + .9 && z > b.z0 - 1.4 && z < b.z1 + 1.4) return null; return [y, tall];

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
+import { forget, loose, thrift, tiled, weave } from './lod.js';
 
 // Surface kinds, read by the shaders below.
 export const M = { plain: 0, tar: 1, grass: 2, tile: 3, plaster: 4, window: 5, wood: 6, sand: 7, leaf: 8, slab: 9, thatch: 10, lamp: 11, shelf: 12, tin: 13, matte: 20, chrome: 21, glass: 22, light: 23, fur: 24, cloth: 25, skin: 26, hair: 27, hide: 28, leather: 29, paint: 30, rusty: 31, tyre: 32, room: 14, bark: 15, palm: 16, rock: 17, hole: 18, line: 19 };
@@ -18,7 +19,7 @@ const blank = srgb => { const t = new THREE.DataArrayTexture(new Uint8Array([128
 // For every kind: picture, second picture mixed in by patches (or -1), how much of the picture's own colour replaces the village's, and how it is laid on: 0 flat on the nearest wall or floor, 1 down the slope of a roof, 2 along the grain.
 const KIND = { [M.plain]: [7, -1, 0, 0], [M.tar]: [0, 1, .75, 0], [M.hole]: [0, 1, .75, 0], [M.line]: [0, 1, 0, 0], [M.grass]: [2, 3, .45, 0], [M.tile]: [11, -1, .34, 1], [M.plaster]: [7, 8, 0, 0], [M.wood]: [16, -1, 0, 2], [M.sand]: [5, 6, .25, 0], [M.slab]: [9, 10, .3, 0], [M.thatch]: [14, -1, .25, 1], [M.tin]: [12, 13, 0, 1], [M.bark]: [18, -1, .55, 2], [M.palm]: [19, -1, .6, 2], [M.rock]: [20, -1, .5, 0], [M.cloth]: [21, -1, 0, 0], [M.leather]: [22, -1, 0, 0] };
 const LAYERS = 25;
-export const surf = { uAlb: { value: blank(true) }, uNor: { value: blank(false) }, uMat: { value: blank(false) }, uTex: { value: 0 }, uTwo: { value: 0 }, uBC: { value: 0 }, uKind: { value: Array.from({ length: 36 }, (_, k) => new THREE.Vector4(...(KIND[k > 32 ? M.cloth : k] ?? [-1, -1, 0, 0]))) }, uInfo: { value: Array.from({ length: LAYERS }, () => new THREE.Vector4(1, 1, 0, 0)) }, uMean: { value: Array.from({ length: LAYERS }, () => new THREE.Vector4(1, 1, 1, 1)) } };
+export const surf = { uAlb: { value: blank(true) }, uNor: { value: blank(false) }, uMat: { value: blank(false) }, uTex: { value: 0 }, uTwo: { value: 0 }, uBC: { value: 0 }, uKind: { value: Array.from({ length: 36 }, (_, k) => new THREE.Vector4(...(KIND[k > 32 ? M.cloth : k] ?? [-1, -1, 0, 0]))) }, uAlbB: { value: blank(true) }, uNorB: { value: blank(false) }, uMatB: { value: blank(false) }, uNear: { value: 0 }, uBig: { value: Array.from({ length: LAYERS }, () => new THREE.Vector2(-1, 1)) }, uInfo: { value: Array.from({ length: LAYERS }, () => new THREE.Vector4(1, 1, 0, 0)) }, uMean: { value: Array.from({ length: LAYERS }, () => new THREE.Vector4(1, 1, 1, 1)) } };
 
 export const shared = { time: { value: 0 }, night: { value: 0 }, wet: { value: 0 }, rain: { value: 0 }, sky: { value: new THREE.Color() }, sun: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, ground: { value: new THREE.Color('#6b5e48') } };
 export const NOISE = `
@@ -36,7 +37,7 @@ export const LAMPS = `
   vec3 flood(vec3 p, vec3 n){ vec2 q=(p.xz-vec2(176.,-76.))/vec2(58.,46.); float k=1.-smoothstep(.5,1.,length(q)); if(k<=0.) return vec3(0.); return vec3(1.,.95,.84)*k*.8*(.24+.38*max(dot(n,vec3(-.5,.7,.51)),0.)+.38*max(dot(n,vec3(.5,.7,.51)),0.)+.2*max(dot(n,vec3(0.,.6,-.8)),0.)); }
   vec3 lampLight(vec3 p, vec3 n){ return flood(p,n)+vec3(1.,.67,.36)*42.*(oneLamp(p,n,lampA(p))+oneLamp(p,n,lampB(p))+oneLamp(p,n,lampC(p))); }`;
 const SURF = `
-  uniform highp sampler2DArray uAlb, uNor, uMat; uniform float uTex, uTwo, uBC; uniform vec4 uKind[36], uInfo[${LAYERS}], uMean[${LAYERS}];
+  uniform highp sampler2DArray uAlb, uNor, uMat, uAlbB, uNorB, uMatB; uniform float uTex, uTwo, uBC, uNear; uniform vec2 uBig[${LAYERS}]; uniform vec4 uKind[36], uInfo[${LAYERS}], uMean[${LAYERS}];
   // One flat projection a pixel: T and B are the directions across and up the picture.
   void lay(vec3 n, float mode, int along, out vec3 T, out vec3 B){ vec3 a=abs(n);
     if(mode>1.5&&along>0){ vec3 G=vec3(along==1,along==2,along==3); if(dot(G,a)<.75){ a*=1.-G; vec3 N=a.x>a.y&&a.x>a.z?vec3(sign(n.x),0.,0.):a.y>a.z?vec3(0.,sign(n.y),0.):vec3(0.,0.,sign(n.z)); B=G; T=cross(G,N); return; } }
@@ -45,7 +46,9 @@ const SURF = `
     else if(a.x>a.z){ T=vec3(0.,0.,-sign(n.x)); B=vec3(0.,1.,0.); }
     else { T=vec3(sign(n.z),0.,0.); B=vec3(0.,1.,0.); } }
   // c: colour and height, r: slope across and up, roughness, shade in the hollows. Read outside every branch that depends on the pixel, so the sizes are chosen right.
-  void look(vec2 uv, int L, out vec4 c, out vec4 r){ vec3 q=vec3(uv,float(L)); c=texture(uAlb,q); r=texture(uNor,q); if(uBC>.5) r.zw=texture(uMat,q).xy; r.xy=(r.xy*2.-1.)*uInfo[L].z; }`;
+  // Right in front of the eye, where one point of a picture would cover more than one on the screen, the same scan is there with twice as many points (only on strong computers).
+  void look(vec2 uv, int L, out vec4 c, out vec4 r){ vec3 q=vec3(uv,float(L)); vec2 dx=dFdx(uv), dy=dFdy(uv); c=texture(uAlb,q); r=texture(uNor,q); if(uBC>.5) r.zw=texture(uMat,q).xy; r.xy=(r.xy*2.-1.)*uInfo[L].z;
+    if(uNear>0.&&uBig[L].x>-.5){ float w=uNear*(1.-smoothstep(.6,1.4,max(length(dx),length(dy))*1024.)); if(w>.01){ q.z=uBig[L].x; vec4 c2=textureGrad(uAlbB,q,dx,dy), r2=textureGrad(uNorB,q,dx,dy); if(uBC>.5) r2.zw=textureGrad(uMatB,q,dx,dy).xy; r2.xy=(r2.xy*2.-1.)*uBig[L].y; c=mix(c,c2,w); r=mix(r,r2,w); } } }`;
 function dress(mat, world) {
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, { uTime: shared.time, uNight: shared.night, uWet: shared.wet, uRain: shared.rain, uSky: shared.sky, uSun: shared.sun, uSunDir: shared.sunDir, uGround: shared.ground }, surf);
@@ -64,29 +67,35 @@ function dress(mat, world) {
         vec3 wnrm = normalize(vG);
         vec3 lamplit = uNight>.01 ? lampLight(vW,wnrm)*uNight : vec3(0.);
         ${world ? `
+        // The low edge of a yard or a lawn is ground, not a wall.
+        if((k==7||k==2)&&abs(wnrm.y)<.5&&vW.y<.22&&max(abs(vW.x),abs(vW.z))<115.) wnrm=vec3(0.,1.,0.);
         vec3 g = wnrm; float px = max(length(dFdx(vW)),length(dFdy(vW))), fine = 1.-smoothstep(.02,.2,px), mid = 1.-smoothstep(.12,.8,px);
         vec2 p = vW.xz; vec2 side = abs(g.y)>.7 ? p : vec2(dot(p,normalize(vec2(-g.z,g.x)+1e-4)), vW.y);
+        // Where a yard or a lawn meets the pavement: the distance to that edge, none along the two roads that were never built. rim: earth and sand trodden over it. soil: red earth in the sand of a yard.
+        vec2 rx=abs(mod(p+132.,44.)-22.); float rim=0., soil=0., edgeIn=min(rx.x,rx.y)-6.7; bool town=max(abs(p.x),abs(p.y))<115.;
+        if(town&&g.y>.7&&(k==2||k==9)&&abs(edgeIn)<1.7&&!(rx.x<rx.y&&((abs(p.x+66.)<22.&&abs(p.y+44.)<22.)||(abs(p.x-66.)<22.&&abs(p.y)<22.)))) rim=1.-smoothstep(.05,.95,abs(edgeIn)+(fbm(p*1.1)-.42)*1.5+(vn(p*6.3)-.5)*.25);
+        if(k==7&&vW.z<112.) soil=.80*smoothstep(.44,.66,fbm(p*.19+23.)*.8+vn(p*1.3)*.2);
         // Which picture, and where on it. old: how much of the drawn pattern is still needed.
         vec4 K=uKind[min(k,35)]; float tx=K.x>-.5?uTex:0., old1=1.-tx, tw=0.; vec3 tNw=vec3(0.); vec4 tA=vec4(1.), tR=vec4(0.,0.,.85,1.), tA2=vec4(1.), tR2=tR; int L1=int(max(K.x,0.)+.1), L2=int(max(K.y,0.)+.1);
         if(uTex>0.){ vec3 T, B; if(k==10&&abs(g.y)<.12) L1=15; lay(g,K.w,mk>>6,T,B); vec2 q=vec2(dot(vW,T),dot(vW,B)), uv=q*uInfo[L1].xy; look(uv,L1,tA,tR);
           if(uTwo>.5){ bool turn=k==1||k==2||k==7||k==9||k==18||k==19; const mat2 R=mat2(.7986,.6018,-.6018,.7986);
             // The second picture breaks up the repeat of the first: cracked tar, bare earth, wet sand, damp and rust.
-            if(k==7&&vW.z<112.) L2=L1; if(k==4&&g.y>.6) L2=L1;
+            if(k==7&&vW.z<112.) L2=4; if(k==4&&g.y>.6) L2=L1;
             vec2 u2=(turn?R*q:q)*uInfo[L2].xy*(L1==L2?.87:1.)+vec2(.37,.61); look(u2,L2,tA2,tR2); if(turn) tR2.xy=tR2.xy*R;
             float big=fbm(p*.045+vec2(3.,17.)), m2=0.;
             if(k==1||k==18||k==19) m2=smoothstep(.55,.66,big);
-            else if(k==2) m2=.92*smoothstep(.60,.74,fbm(p*.21+50.)*.8+big*.25);
+            else if(k==2) m2=max(.92*smoothstep(.60,.74,fbm(p*.21+50.)*.8+big*.25),.95*rim);
             else if(k==4) m2=.62*smoothstep(.60,.84,fbm(side*vec2(.42,.17)+9.)+.30*(1.-smoothstep(.1,1.3,vW.y)));
-            else if(k==7) m2=vW.z<112.?smoothstep(.3,.7,vn(p*.31)):smoothstep(125.5,130.,vW.z+big*3.);
+            else if(k==7) m2=vW.z<112.?soil:smoothstep(124.,136.,vW.z+(big-.5)*16.+(vn(p*.9)-.5)*2.5);
             else if(k==9) m2=smoothstep(.56,.74,fbm(p*.13+5.))*.55;
             else if(k==13) m2=smoothstep(.5,.72,fbm(side*vec2(.9,.3)+4.)+.12*vn(vec2(side.x*9.,side.y*.8)));
-            tw=K.y<-.5?0.:smoothstep(.36,.64,m2*1.28-.14+(tA2.a-tA.a)*.35*step(.02,m2)*step(m2,.98)); tR=mix(tR,tR2,tw); }
+            tw=K.y<-.5?0.:smoothstep(.36,.64,m2*1.28-.14+(tA2.a-tA.a)*.35*step(.02,m2)*step(m2,.98)); if(k==7) tw=clamp(m2+(tA2.a-tA.a)*.5*m2*(1.-m2)*4.,0.,1.); tR=mix(tR,tR2,tw); }
           tNw=(T*tR.x+B*tR.y)*tx*(k==0?.35:1.); fine*=old1; }
         // Pits in the road: 0 in the middle, 1 at the rim, carried in the colour. The rim is the road itself, so it has no edge.
         float pit=0.; if(k==18){ pit=1.-smoothstep(.42,.68,diffuseColor.r+(vn(p*3.1)-.5)*.5+(vn(p*13.)-.5)*.14); diffuseColor.rgb=vec3(.109,.102,.107); k=1; }
         float worn=0.; if(k==19){ worn=.9*smoothstep(.60,.80,vn(p*1.9)*.45+vn(p*7.)*.22+vn(p*23.)*.15+(1.-tA.a)*.30*tx); }
         // UE5-style subtle ground-contact AO grounding walls, porches and structures into the earth
-        if(abs(g.y)<.55&&k!=5&&k!=11&&k!=14&&k!=1&&k!=19){ cavity *= mix(.76, 1., smoothstep(.02, .52, vW.y)); }
+        if(abs(g.y)<.55&&k!=5&&k!=7&&k!=11&&k!=14&&k!=1&&k!=19){ cavity *= mix(.76, 1., smoothstep(.02, .52, vW.y)); }
         if(k==1||k==19){
           // Weathered tropical asphalt: tyre-polished lanes, oil, dust at the sides. The stones and cracks come from the scans.
           vec3 mark=diffuseColor.rgb; if(k==19) diffuseColor.rgb=vec3(.109,.102,.107);
@@ -102,10 +111,12 @@ function dress(mat, world) {
             float track=exp(-pow((abs(u-2.5)-.86)/.36,2.));
             diffuseColor.rgb*=1.-.10*mid*track*(.4+vn(vec2(u*2.,al*.13)));
             matRough -= track*.14*mid;
-            diffuseColor.rgb*=1.-.36*mid*exp(-pow((u-2.5)/.34,2.))*smoothstep(.42,.8,vn(vec2(al*.42,u*1.7+one*7.)));
+            diffuseColor.rgb*=1.-(.24+.3*(.5-tA.a)*tx)*mid*exp(-pow((u-2.5)/.34,2.))*smoothstep(.42,.8,vn(vec2(al*.42,u*1.7+one*7.)));
             float left=smoothstep(.24,.46,vn(p*3.1)*.55+e*.35+(tA.a-.5)*.7*tx);
             diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.66,.64,.57),mid*(1.-smoothstep(.05,.075,abs(u-4.38)))*step(9.,far)*left*.80*step(pit,.01));
-            float sandEdge=smoothstep(3.7,5.15,u+(fbm(p*.8)-.5)*1.5+(.5-tA.a)*1.1*tx)*.62;
+            // Rubber left where everyone brakes for the crossing.
+            diffuseColor.rgb*=1.-.22*mid*smoothstep(19.,10.,far)*smoothstep(5.,8.5,far)*exp(-pow((abs(u-2.5)-.78)/.13,2.))*smoothstep(.45,.7,vn(vec2(al*.16+one*3.,u*.8+one)));
+            float sandEdge=smoothstep(3.7,5.15,u+(fbm(p*.8)-.5)*1.5+(.5-tA.a)*1.1*tx)*.62*smoothstep(5.,9.,far+(fbm(p*.7+4.)-.5)*3.);
             diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.40,.31,.20)*(.72+.5*e),sandEdge);
             matRough = mix(matRough, .95, sandEdge);
           }
@@ -146,6 +157,8 @@ function dress(mat, world) {
           diffuseColor.rgb*=1.-wall*mix(.20,.15,tx)*smoothstep(.58,.95,s)*smoothstep(.2,.8,vn(vec2(side.x*2.,side.y*.5+7.)));
           float low=1.-smoothstep(.10,1.25,vW.y+vn(side*2.)*.7+vn(side*9.)*.16+(tA.a-.5)*.5*tx);
           diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.42,.41,.30),wall*low*mix(.74,.62,tx));
+          // Red earth thrown up by the rain.
+          float mud=wall*(1.-smoothstep(.12,.62,vW.y+(vn(side*vec2(3.,5.))-.5)*.42+(vn(side*17.)-.5)*.16)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.27,.145,.075),mud*.50);
           if(uTex<1.) bumpy=old1*mid*fbm(side*3.1)*.016;
           matRough=mix(.86, .95, low*.3);
         }
@@ -172,7 +185,7 @@ function dress(mat, world) {
           // Coastal Sri Lankan beach sand, animated wet tide wash near shore
           vec2 u=mat2(.8,.6,-.6,.8)*p;
           diffuseColor.rgb=mix(diffuseColor.rgb,uMean[5].rgb,K.z*tx*step(.4,diffuseColor.r));
-          diffuseColor.rgb*=.79+.25*fbm(u*.3);
+          diffuseColor.rgb*=.79+.25*fbm(u*.3); if(soil>0.) diffuseColor.rgb=mix(diffuseColor.rgb,uMean[4].rgb*1.5*step(.5,tx)+vec3(.36,.17,.08)*step(tx,.5),soil*(.55-.35*tx*uTwo));
           if(uTex<1.){ vec2 w=mat2(.28,.96,-.96,.28)*p; float ripple=fbm(u*2.1+fbm(w*.9)*2.), grit=vn(u*48.)*.5+vn(w*92.)*.5;
             diffuseColor.rgb*=1.+fine*(grit-.5)*.38+old1*mid*((ripple-.5)*.24+(vn(w*5.3)-.5)*.09); bumpy=old1*mid*ripple*.062+fine*vn(u*8.)*.016; }
           float tideWash=sin(uTime*.72+vW.x*.05)*1.4;
@@ -193,15 +206,24 @@ function dress(mat, world) {
             diffuseColor.rgb*=mix(1.,.62+.38*joint,flat1); cavity*=mix(1.,.74+.26*joint,flat1);
             bumpy=flat1*smoothstep(0.,.032,j)*.018; }
           vec2 ax=abs(mod(p+132.,44.)-22.); float u=min(ax.x,ax.y), al=max(ax.x,ax.y);
-          diffuseColor.rgb*=.8+.3*vn(p*.7);
+          diffuseColor.rgb*=.8+.3*vn(p*.7); float blown=smoothstep(0.,.75,rim)*(.80+.20*smoothstep(.3,.7,vn(p*.33+3.)));
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.2,.17,.12),.36*mid*smoothstep(.62,.86,fbm(p*1.3+21.)));
           if(u<5.2&&al<15.&&al>5.&&vW.y>-.05&&max(abs(p.x),abs(p.y))<116.){
             float q2=step(.5,fract(al*.5));
             diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.085),vec3(.84,.82,.76),q2)*(.75+.3*vn(p*7.+vW.y*9.)),mid*.86*smoothstep(.12,.34,vn(p*4.+vW.y*5.)));
           }
-          matRough=.88;
+          // Sand carried out of the yards, thickest in the joints.
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.33,.205,.10)*(.72+.35*vn(p*9.)+.2*vn(p*31.)),blown*(.95-.30*smoothstep(.5,1.,tA.a)*tx)); matRough=mix(.88,.96,blown);
         }
-        else if(k==10&&uTex==1.){ diffuseColor.rgb*=.80+.34*vn(side*vec2(2.,.7)); matRough=.95; }
+        else if(k==10&&uTex==1.){ diffuseColor.rgb*=.80+.34*vn(side*vec2(2.,.7)); matRough=.95;
+          // Plaited palm leaves laid in rows from the eaves up, each row over the one below, gone grey where the weather gets at them.
+          float ln=length(g.xz); if(ln>.12&&abs(g.y)>.12){
+            float al=dot(vW.xz,vec2(-g.z,g.x)/ln), up=vW.y/ln, r=up/.27+(vn(vec2(al*1.7,floor(up*.7)))-.5)*.22+(vn(vec2(al*15.,floor(up*2.)))-.5)*.34+(vn(vec2(al*41.,3.))-.5)*.30*fine, row=floor(r), f=r-row;
+            float lap=al/1.15+h21(vec2(row,7.)), leaf=floor(lap), one=h21(vec2(leaf,row)), rib=abs(fract((al+f*.16*(mod(row,2.)<1.?1.:-1.))*17.)-.5)*2.;
+            float under=smoothstep(.55,1.,f), lit=1.-smoothstep(0.,.16,f);
+            diffuseColor.rgb*=mix(1.,(.80+.42*one)*(1.-.50*under)*(1.+.14*lit)*mix(1.,.62+.46*rib,fine),mid);
+            float grey=smoothstep(.36,.68,fbm(vec2(al,up)*.55+5.)*.8+one*.22)*step(0.,g.y); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.36,.46,.18)))*vec3(1.05,.98,.86),grey*.72);
+            cavity*=1.-.25*under*mid; tNw+=(vec3(g.x,0.,g.z)/ln)*mid*(lit*.35-under*.20)*tx; } }
         else if(k==10){
           // Woven cadjan palm thatch
           if(abs(g.y)<.12||abs(g.y)>.95){
@@ -238,6 +260,9 @@ function dress(mat, world) {
           matRough=.70;
         }
         else if(k==14){ lamplit*=.2; glowing=diffuseColor.rgb*(vec3(.17,.165,.155)*(1.-uNight)+vec3(1.,.82,.56)*uNight*.44); matRough=.82; }
+        // Painted posts, boards and beams: grime that ran down, hands and splashed earth near the ground.
+        if((k==0||k==6)&&abs(g.y)<.6){ float w1=(p.x+p.y)*1.3; diffuseColor.rgb*=1.-.20*mid*smoothstep(.48,.80,vn(vec2(w1*8.,vW.y*.8))*.7+vn(vec2(w1*2.,vW.y*2.2))*.3);
+          float foot=1.-smoothstep(.10,.75,vW.y+(vn(vec2(w1*4.,vW.y*5.))-.5)*.5); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.25,.15,.085)*(.6+.5*dot(diffuseColor.rgb,vec3(.33))),foot*.46); }
         // The scan goes over the colour before the rain makes things wet. The second picture keeps its own colours where it is earth, moss or rust.
         if(tx>0.){ vec3 c1=diffuseColor.rgb*min(tA.rgb/uMean[L1].rgb,vec3(3.)); if(k==3) c1*=.55+.45*tA.rgb/uMean[L1].rgb; if(k==0) c1=mix(diffuseColor.rgb,c1,.5);
           if(tw>0.){ vec3 r2=min(tA2.rgb/uMean[L2].rgb,vec3(3.)); c1=mix(c1, k==2||k==13?tA2.rgb*(k==2?1.35:1.5):k==4?mix(diffuseColor.rgb*r2,tA2.rgb,.22):k==7&&L1!=L2?mix(diffuseColor.rgb*r2,tA2.rgb,.6):diffuseColor.rgb*r2, tw); }
@@ -427,13 +452,17 @@ function dress(mat, world) {
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif(k==20||k==0) roughnessFactor=.86; if(k==6) roughnessFactor=.58; if(k==9) roughnessFactor=.45; if(k==4||k==10||k==15) roughnessFactor=.9; if(k==30) roughnessFactor=mix(.15,.62,paintDust); if(k==31) roughnessFactor=mix(.50,.94,rustAmt); if(k==32) roughnessFactor=mix(.74,.95,tyreDust); if(k==29) roughnessFactor=.42; if(k==21) roughnessFactor=.07; if(k==22) roughnessFactor=.04; if(k==23) roughnessFactor=.08; if(k==24||k==25) roughnessFactor=mix(.92,.62,uWet*smoothstep(.35,.85,wnrm.y)); if(k==28) roughnessFactor=mix(.88,.66,hideRidge); if(k==26) roughnessFactor=.49; if(k==27) roughnessFactor=.40;')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nif(k==30) metalnessFactor=mix(.24,.04,paintDust); if(k==21) metalnessFactor=.98; if(k==22) metalnessFactor=.15; if(k==23) metalnessFactor=.12; if(k==29) metalnessFactor=.04; if(k==27) metalnessFactor=.04; if((k>=24&&k<=26)||k==28||k==31||k==32) metalnessFactor=0.;');
   };
-  mat.customProgramCacheKey = () => world ? 'world6' : 'thing6';
+  mat.customProgramCacheKey = () => world ? 'world8' : 'thing7';
   return mat;
 }
 export const paint = dress(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .84, metalness: .02, envMapIntensity: .54 }), true);
 export const paintTwoSided = dress(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .84, metalness: .02, envMapIntensity: .54, side: THREE.DoubleSide }), true);
 // Vehicles and people: glossy automotive clearcoat, chrome, glass, fabric, skin and rubber, told apart by surface kind.
 export const gloss = dress(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .22, metalness: .14, envMapIntensity: 1.25 }), false);
+
+// The same materials again for whatever stands many times or has bones: each keeps its own program.
+const twins = new Map([paint, paintTwoSided, gloss].map(m => [m, {}])), like = m => { const c = m.clone(); c.onBeforeCompile = m.onBeforeCompile; for (const k of ['envMap', 'envMapIntensity']) Object.defineProperty(c, k, { get: () => m[k], set() {}, enumerable: true }); return c; };
+export const twin = (m, how) => { const t = twins.get(m); return t ? t[how] ??= like(m) : m; };
 
 const cache = new Map();
 const prep = g => { const n = g.index ? g.toNonIndexed() : g; return n; };
@@ -452,6 +481,7 @@ export class Builder {
   add(geo, color, x, y, z, sx, sy, sz, { rx = 0, ry = 0, rz = 0, shade = .16, low = 0, high = 1, m, quat } = {}) {
     mat4.compose(pos.set(x, y, z), quat ?? q.setFromEuler(e.set(rx, ry, rz)), scl.set(sx, sy, sz)).premultiply(this.base);
     nm.getNormalMatrix(mat4); col.set(color); const P = geo.attributes.position, N = geo.attributes.normal, kind = m ?? this.wear?.[color] ?? this.kind ?? kindOf.get(color) ?? 0, own = kind === M.window ? Math.abs(Math.sin(mat4.elements[12] * 12.9 + mat4.elements[13] * 7.1 + mat4.elements[14] * 78.2) * 43758.5) % 1 : 0;
+    if ((kind === M.tin || kind === M.tile) && (m ?? this.wear?.[color] ?? this.kind) == null && geo === cache.get('box')) (this.guess ??= []).push(this.k.length, P.count);
     let grain = 0; if (kind === M.wood || kind === M.bark || kind === M.palm) { geo.boundingBox ?? geo.computeBoundingBox(); geo.boundingBox.getSize(v); const s = [v.x * Math.abs(sx), v.y * Math.abs(sy), v.z * Math.abs(sz)], q = s.indexOf(Math.max(...s)) * 4, t = [0, 1, 2].map(i => Math.abs(mat4.elements[q + i])); grain = 64 * (1 + t.indexOf(Math.max(...t))); } // the long side of every board and trunk, for the way the grain runs
     // Written out in plain numbers: this runs for every corner in the village.
     const a = mat4.elements, b = nm.elements, plain = !P.normalized && !N.normalized && P.array && !P.isInterleavedBufferAttribute, X = P.array, Y = N.array, step = N.itemSize, { p, n, c } = this, R = col.r, G = col.g, B = col.b, span = high - low;
@@ -489,7 +519,10 @@ export class Builder {
   // A pit in the road: a flat round patch whose colour says how far from the middle a point is; the shader does the rest.
   pit(x, y, z, r) { for (let i = 0; i < 16; i++) { const a = i / 16 * 6.2832, c = (i + 1) / 16 * 6.2832; for (const [R, t] of [[0, 0], [r, a], [r, c]]) { this.p.push(x + Math.sin(t) * R, y + (R ? -.0065 : .008), z + Math.cos(t) * R); this.n.push(0, 1, 0); const d = R ? 1 : 0; this.c.push(d, d, d); this.k.push(M.hole); } } return this; }
   geometry() { return packed({ position: this.p, normal: this.n, color: this.c, m: this.k }); }
-  mesh({ cast = true, receive = true, material = paint } = {}) { const m = new THREE.Mesh(this.geometry(), material); m.castShadow = cast; m.receiveShadow = receive; return m; }
+  // Iron and roof tiles were only guessed from the colour: the upright sides of such a box are painted boards.
+  mesh({ cast = true, receive = true, material = paint } = {}) {
+    if (this.guess && (material === paint || material === paintTwoSided)) { for (let i = 0; i < this.guess.length; i += 2) for (let k = this.guess[i], end = k + this.guess[i + 1]; k < end; k++) if (Math.abs(this.n[k * 3 + 1]) < .3) this.k[k] = M.plain; this.guess = null; }
+    const m = new THREE.Mesh(this.geometry(), material); m.castShadow = cast; m.receiveShadow = receive; return material === paint || material === paintTwoSided ? tiled(m) : m; }
 }
 
 // Flatten a posed group into one mesh, so still figures and traffic cost a single draw.
@@ -501,12 +534,11 @@ export function packed(lists) {
 export function pack(g) {
   for (const n in ROOM) { const a = g.attributes[n], [size, Kind, top] = ROOM[n]; if (!a || a.array instanceof Kind && a.itemSize === size) continue; const l = new Array(a.count * size); for (let i = 0; i < a.count; i++) for (let q = 0; q < size; q++) l[i * size + q] = a.getComponent(i, q); g.setAttribute(n, packed({ [n]: l }).attributes[n]); } return g;
 }
-// The fixed scenery is read once, by the graphics card. After that the computer's own copy can go.
-export function shed(scene) { const gone = function () { this.array = null; }; for (const o of scene.children) if (o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && o.geometry.attributes.m?.count > 3000) for (const k in o.geometry.attributes) o.geometry.attributes[k].onUpload(gone); }
+export function shed(scene) { for (const o of scene.children.flatMap(o => o.isMesh ? [o, ...o.children.filter(c => c.userData.tile)] : [])) if (o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && o.geometry.attributes.m?.count > 3000) forget(o.geometry); }
 export function bake(group, material = gloss) {
   group.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(group.matrixWorld).invert(), list = [];
-  group.traverse(o => { if (o.isMesh && o.visible && o.geometry.attributes.m && !o.material.transparent) list.push(pack(o.posed?.(o, inv) ?? o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)))); });
-  const m = new THREE.Mesh(mergeGeometries(list), material); m.castShadow = m.receiveShadow = true; return m;
+  group.traverse(o => { if (o.isMesh && o.visible && o.geometry.attributes.m && !o.material.transparent) list.push(pack(o.posed?.(o, inv) ?? (o.geometry.userData.levels ? loose(o.geometry) : o.geometry.clone()).applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)))); });
+  const m = new THREE.Mesh(mergeGeometries(list), material); m.castShadow = m.receiveShadow = true; if (m.geometry && weave(m.geometry)) thrift(m); return m;
 }
 export function still(o) { o.traverse(c => { c.updateMatrix(); c.matrixAutoUpdate = false; }); return o; }
 

@@ -2,6 +2,7 @@
 // and take the place of the drawn heads one by one. Until then, and if a file does not arrive, the drawn heads stay.
 import * as THREE from 'three';
 import { gloss, M, Builder } from './builder.js';
+import { deep } from './lod.js';
 import { woven, follow, figure, TWILL, LOOM } from './fabric.js';
 import { giveStick } from './models.js';
 import { NECK as COLUMN, mane, drawGlasses } from './people.js';
@@ -146,7 +147,7 @@ async function dress(l, child, p) {
 }
 const hidden = ['cap', 'brim', 'santa', 'helmet'];
 function wear(p, s) {
-  const u = p.userData, l = u.look, head = new THREE.Group(), mesh = (q, m) => { const o = new THREE.Mesh(q.g, m); o.castShadow = o.receiveShadow = true; const part = () => { const [a, n] = q.levels[f.level]; q.g.setDrawRange(a, n); }; o.onBeforeShadow = part; o.onBeforeRender = part; head.add(o); return o; };
+  const u = p.userData, l = u.look, head = new THREE.Group(), mesh = (q, m) => { const o = new THREE.Mesh(q.g, m); o.castShadow = o.receiveShadow = true; const at = l => () => { const [a, n] = q.levels[Math.min(2, f.level + l)]; q.g.setDrawRange(a, n); }, part = at(0); o.onBeforeShadow = at(1); o.onBeforeRender = part; head.add(o); return o; };
   const f = u.face = { head, level: 1, talk: 0, blink: null, said: -9, at: -9, next: Math.random() * 4, seed: Math.random() * 99, turn: 0, nod: 0, still: !!(l.cap || l.brim || l.santa || l.helmet || l.glasses || l.prop === 'bride' || l.prop === 'nurse' || l.prop === 'tourist' || l.prop === 'fish') };
   head.position.set(...NECK); const o = mesh(s.body, s.mat), D = o.morphTargetDictionary, I = o.morphTargetInfluences; f.main = o; f.plain = s.body.plain; if (s.hair && !hidden.some(k => l[k]) || s.hair && l.cap) mesh(s.hair, s.hairMat); if (s.cap) { const c = mesh(s.cap, s.capMat); if (p.scale.x < .8) { c.scale.setScalar(1.1); c.position.y = -.004; } else c.scale.set(1.035, 1.0, 1.035); } for (const q of [s.extra, s.specs]) if (q) { const e = new THREE.Mesh(q, figure); e.castShadow = e.receiveShadow = true; head.add(e); } if (I && (l.prop === 'tourist' || hidden.some(k => l[k])) && s.id !== 'm-constable') I[D.cap] = 1;
   const bend = () => head.position.set(NECK[0], NECK[1] - f.nod * .03, NECK[2] + f.nod * .02); // the neck goes forward with it, inside the collar
@@ -160,8 +161,8 @@ function wear(p, s) {
   u.torso.add(head); u.body.geometry = u.shapes.bare; if (p.scale.x > .85 && ageOf(l) === 'old') { u.aged = true; const h = hashOf(l); if (!l.fine && !l.hold && !l.prop && !l.legless && h % 5 < 2) giveStick(p); } if (!s.suit) return f;
   // The scanned body moves on the same joints. Only what is worn over the clothes is left of the drawn one.
   const extra = l.prop === 'doctor' ? null : u.shapes.extra, rest = extra ?? u.shapes.none, S = u.body.skeleton, parts = f.parts = []; u.body.geometry = rest; if (!extra) u.body.castShadow = false;
-  const at = (q, o) => { const part = () => { const [a, n] = q.levels[f.level]; q.g.setDrawRange(a, n); }; o.castShadow = o.receiveShadow = true; o.onBeforeShadow = part; o.onBeforeRender = part; return o; };
-  for (const { q, mat, near } of s.suit.list) { const o = at(q, new THREE.SkinnedMesh(q.g, mat)); o.bind(S, new THREE.Matrix4()); o.boundingSphere = u.shapes.whole.boundingSphere; if (near) o.castShadow = false; p.add(o); parts.push(o); }
+  const at = (q, o) => { const at = l => () => { const [a, n] = q.levels[Math.min(2, f.level + l)]; q.g.setDrawRange(a, n); }, part = at(0); o.castShadow = o.receiveShadow = true; o.onBeforeShadow = at(1); o.onBeforeRender = part; return o; };
+  for (const { q, mat, near } of s.suit.list) { const o = at(q, new THREE.SkinnedMesh(q.g, mat)); o.bind(S, new THREE.Matrix4()); o.boundingSphere = u.shapes.whole.boundingSphere; if (!mat.alphaTest) o.customDepthMaterial = deep.skin; if (near) o.castShadow = false; p.add(o); parts.push(o); }
   if (s.suit.hands && u.hands) u.hands.forEach((h, i) => { const k = s.suit.hands[i], swap = (m, q) => { const o = at(q, new THREE.Mesh(q.g, s.suit.mat)); o.visible = true; m.isMesh ? (m.geometry = q.g, m.material = s.suit.mat, m.onBeforeRender = o.onBeforeRender, m.onBeforeShadow = o.onBeforeShadow) : m.add(o); }; swap(h.open, k.open); h.grips.forEach((g, n) => swap(g, k.grips[n] ?? k.grips[0])); });
   return f;
 }

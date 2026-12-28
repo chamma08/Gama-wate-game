@@ -9,16 +9,26 @@ export class Quality {
   // o: renderer, film, sun, coarse, grass(), scene, camera, near() leaves out what is far away, whole() brings it back, resize()
   constructor(o) { Object.assign(this, o); this.level = 'auto'; this.k = this.top = o.coarse ? .88 : 1; this.slow = this.frames = 0; this.best = o.sun.shadow.mapSize.x; this.short = false; this.turn = 0; }
   get ratio() { const s = SET[this.level] ?? SET.high; return Math.min(devicePixelRatio, 2) < s.px[+this.coarse] ? Math.min(devicePixelRatio, 2) * this.k : s.px[+this.coarse] * this.k; }
+  // Every program for drawing into this target, made beside the game. compileAsync waits for one of each material only, so the others are asked here. Never longer than a minute.
+  async prepared(target) {
+    const r = this.renderer, was = r.getRenderTarget(); r.setRenderTarget(target); const wait = r.compileAsync(this.scene, this.camera).catch(() => {}); r.setRenderTarget(was); await wait;
+    for (let i = 0; i < 300 && r.info.programs.some(p => p.isReady && !p.isReady()); i++) await new Promise(ok => setTimeout(ok, 200));
+  }
   // The first picture in another way of drawing would stand still while everything is prepared, so that is done before.
   async to(level) {
-    const S = SET[level] ?? SET.high, turn = ++this.turn, { film, renderer: r } = this; this.level = level; this.k = level === 'auto' ? this.top : 1; this.slow = this.frames = 0;
-    if (!!S.film !== film.on) { const was = r.getRenderTarget(); r.setRenderTarget(S.film ? film.scene : null); const wait = r.compileAsync(this.scene, this.camera).catch(() => {}); r.setRenderTarget(was); await wait; if (turn !== this.turn) return; }
+    const S = SET[level] ?? SET.high, turn = ++this.turn, { film } = this; this.level = level; this.k = level === 'auto' ? this.top : 1; this.slow = this.frames = 0;
+    if (!!S.film !== film.on) { await this.prepared(S.film ? film.scene : null); if (turn !== this.turn) return; }
     film.to(S.film); this.grass()?.set(S.blades); const n = Math.min(S.shadow, this.best), sh = this.sun.shadow; if (sh.mapSize.x !== n) { sh.mapSize.setScalar(n); sh.map?.dispose(); sh.map = null; }
     if (S.far) { if (this.short) this.whole(); } else if (!this.short) this.near(); this.short = !S.far; this.resize();
   }
   // Called for every picture while playing.
   tick(dt) {
     if (this.level !== 'auto' || ++this.frames <= 90) return; this.slow = dt > .0225 ? this.slow + 1 : Math.max(0, this.slow - 2); const { film } = this; if (this.slow <= (this.coarse ? 28 : 45) || !film.on && this.k <= .55 && this.short) return;
+    // Without the effects every surface is drawn by another program. They are prepared beside the game, or it would stand still for half a minute on a small graphics chip.
+    if (film.on && !film.rich) {
+      if (this.making) return; this.making = true; const { turn } = this;
+      this.prepared(null).then(() => { this.making = false; if (turn !== this.turn) return; if (film.ease()) this.grass()?.lower(); this.slow = 0; this.frames = 30; }); return;
+    }
     if (film.ease()) this.grass()?.lower(); else if (this.k < .75 && !this.short) { this.near(); this.short = true; } else { this.k *= .85; this.resize(); } this.slow = 0; this.frames = 30;
   }
 }

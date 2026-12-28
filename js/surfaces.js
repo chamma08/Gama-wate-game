@@ -34,6 +34,9 @@ const LIST = [
   ['cement', 1.5, 1.5, 0.624, 0.2984, 0.2776, 0.2206, 0.86],
 ].map(([name, w, h, normalGain, r, g, b, meanRough]) => ({ name, metres: [w, h], normalGain, meanAlbedo: [r, g, b], meanRough }));
 
+// The five that come closest to the eye once more with 2048 points: name, slope gain. Files: art/surf/2048.
+const NEAR = [['asphalt', .6161], ['sand', .7202], ['pavement', .4818], ['plaster', .3648], ['laterite', .8084]].map(([name, normalGain]) => ({ ...LIST.find(l => l.name === name), normalGain }));
+
 const VS = `#version 300 es
 void main(){ gl_Position = vec4(gl_VertexID==1?3.:-1., gl_VertexID==2?3.:-1., 0., 1.); }`;
 const HEAD = `#version 300 es
@@ -124,9 +127,18 @@ export class SurfaceLoader {
       await s.warm(); this.small = small; s.start().catch(e => this.fail(e));
     } catch (e) { this.fail(e); }
   }
+  // The fine set for what is right in front of the eye: only at the high setting, on a computer with room for it, and only once everything else is there. Without it the pictures above simply stay.
+  closer(dt) {
+    const want = this.fine; if (this.near === undefined) { if (!want || this.small || !this.s?.bc || (navigator.deviceMemory ?? 8) < 8) return; this.near = 'loading';
+      (async () => { const n = this.n = new Surfaces(this.renderer, { size: 2048, dir: this.s.dir, layers: NEAR, aniso: 8 }); await n.warm(); n.start(undefined, 1).catch(e => this.drop(e)); })().catch(e => this.drop(e)); return; }
+    if (this.near === 'loading' && this.n?.queue) { if (this.rest = !this.rest) return; try { if (!this.n.tick()) { const n = this.n; surf.uAlbB.value = n.albedo; surf.uNorB.value = n.normal; surf.uMatB.value = n.mat; NEAR.forEach((l, i) => surf.uBig.value[LIST.findIndex(o => o.name === l.name)].set(i, l.normalGain)); n.end(); this.near = 'on'; } } catch (e) { this.drop(e); } }
+    else if (this.near === 'on') surf.uNear.value = Math.max(0, Math.min(1, surf.uNear.value + (want ? dt : -dt) * 1.2));
+  }
+  drop(e) { if (this.near === 'off' || this.near === 'on') return; this.near = 'off'; console.info('The finest surface pictures are not used:', e?.message ?? e); this.n?.end(true); this.n = null; }
   fail(e) { if (this.state === 'failed' || this.state === 'on') return; this.state = 'failed'; this.done = true; console.info('Surface pictures are not used:', e?.message ?? e); this.s?.end(true); this.s = null; }
   tick(dt) {
     if (this.state === 'loading' && this.s?.queue) { if (this.rest = !this.rest) return; try { if (!this.s.tick()) { const s = this.s; Object.assign(surf.uAlb, { value: s.albedo }); surf.uNor.value = s.normal; surf.uMat.value = s.mat ?? s.normal; surf.uBC.value = s.bc ? 1 : 0; surf.uInfo.value = s.info; surf.uMean.value = s.mean; surf.uTwo.value = this.small ? 0 : 1; s.end(); this.state = 'fading'; } } catch (e) { this.fail(e); } }
     else if (this.state === 'fading') { surf.uTex.value = Math.min(1, surf.uTex.value + dt * 1.6); if (surf.uTex.value === 1) { this.state = 'on'; this.done = true; } }
+    else if (this.state === 'on') this.closer(dt);
   }
 }
