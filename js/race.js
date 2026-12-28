@@ -27,7 +27,7 @@ export function openRace(env) {
   const talk = (who, why) => { const l = RACE_TALK[why]; if (!l || (said[why] ?? -9) > now - 6) return; said[why] = now; line[why] = ((line[why] ?? -1) + 1) % l.length; env.say(l[line[why]], who); };
 
   // ---- the three-wheelers. They are kept from one race to the next.
-  function car(key, c, trim, look) { const old = track.cars[key]; if (old) return old; const v = new Vehicle(scene, 'tuk', START.x, START.z, W0, c, trim); v.npc = true; v.fire = flames(); v.lean.add(v.fire); v.beam = env.beam(); v.beam.position.set(0, .06, .95); v.beam.scale.setScalar(.85); v.group.add(v.beam); if (look) { const man = person({ ...seatedLook(look), fine: false }); v.driver.add(man); pose(man, v.pose); } return track.cars[key] = v; }
+  function car(key, c, trim, look) { const old = track.cars[key]; if (old) return old; const v = new Vehicle(scene, 'tuk', START.x, START.z, W0, c, trim); v.npc = true; v.fire = flames(); v.lean.add(v.fire); v.beam = env.beam(); v.beam.position.set(0, .06, .95); v.beam.scale.setScalar(.85); v.group.add(v.beam); if (look) { const man = person({ ...seatedLook(look), fist: true, fine: false }); v.driver.add(man); pose(man, v.pose); } return track.cars[key] = v; }
   const add = (v, o) => { scene.add(v.group); if (!fleet.includes(v)) fleet.push(v); cars.push({ v, s: 0, lane: 0, want: 0, boost: 0, done: null, wait: 0, ...o }); return cars.at(-1); };
   function gather() {
     for (const c of cars) take(c); cars = []; const paint = PAINTS.find(p => p.id === K.paint) ?? PAINTS[0], v = car(`me-${paint.id}`, paint.c, paint.t); me = add(v, { key: 'me', mine: true }); walker.board(v); for (const r of RIVALS) add(car(r.key, r.c, r.t, LOOKS[r.key]), r); line_();

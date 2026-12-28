@@ -112,6 +112,8 @@ export class Law {
     const walking = this.men.filter(m => !m.van); if (walking.length < feet && this.men.length < 4) { const s = roadSpot(this.last, 26, 62, this.seen); this.man(s[0], s[1], s[2]); }
   }
   man(x, z, h, van) { const m = this.street.add(OFFICER(this.men.length), x, z, h, 'police', 'chase', { hp: 46, van, brave: true }); this.belt(m.a.p); this.men.push(m); return m; }
+  // An officer on foot who only comes to take a thief away.
+  officer(x, z, h) { const m = this.street.add(OFFICER(Math.floor(Math.random() * 4)), x, z, h, 'guard', 'come', { hp: 46 }); this.belt(m.a.p); return m; }
   belt(p) { if (p.userData.belt) return; const g = this.beltShape ??= new THREE.CylinderGeometry(.165, .17, .055, 18, 1, true), m = new THREE.Mesh(g, this.leather ??= new THREE.MeshStandardMaterial({ color: '#2a1a10', roughness: .5, side: THREE.DoubleSide })); m.scale.set(1, 1, .74); m.position.y = .06; p.userData.hips.add(m); p.userData.belt = m; }
   // One van: come, follow, stop when the player stops, let the others out.
   drive(p, dt, b) {

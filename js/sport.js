@@ -95,7 +95,7 @@ const ARM = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
 function strike(p, f, air, round = false) {
   // In a sarong or a skirt the steps are short, so that no leg comes through the cloth.
   if (p.userData.look?.skirt) { const k = mix(.35, 1, clamp((Math.max(f[4], f[6]) - 1.1) / .5, 0, 1)); for (const i of [3, 4, 5, 6, 13]) f[i] *= k; }
-  const { hips, legs, arms, torso } = p.userData, down = (l, k) => .02 * Math.cos(f[1]) + .41 * Math.cos(f[1] + l) + .47 * Math.cos(f[1] + l + k);
+  if (p.userData.stick) p.userData.stick.visible = false; const { hips, legs, arms, torso } = p.userData, down = (l, k) => .02 * Math.cos(f[1]) + .41 * Math.cos(f[1] + l) + .47 * Math.cos(f[1] + l + k);
   const lean = f[15] || 0; hips.rotation.set(f[1], f[2], lean, 'YXZ'); hips.position.y = air ? .9 : Math.max(down(f[3], f[4]), down(f[5], f[6])); torso.scale.set(1, 1, 1); torso.rotation.set(f[14], f[2] * .3, 0);
   legs[0].a.rotation.set(f[3], 0, -f[13] - lean); legs[0].k.rotation.set(f[4], 0, 0); legs[1].a.rotation.set(f[5], 0, f[13] - lean); legs[1].k.rotation.set(f[6], 0, 0);
   arms[0].a.rotation.set(f[7], 0, f[8]); arms[0].k.rotation.set(f[9], 0, 0); arms[1].a.rotation.set(f[10], 0, f[11]); arms[1].k.rotation.set(f[12], 0, 0);
@@ -106,6 +106,8 @@ function strike(p, f, air, round = false) {
 export function gesture(p, name, t, legs = true) {
   const keys = MOVES[name]; if (legs) return strike(p, between(keys, t), false); const { hips, legs: L } = p.userData, y = hips.position.y, x = hips.rotation.x, was = L.flatMap(l => [l.a, l.k]).map(o => [o, o.quaternion.clone()]); strike(p, between(keys, t), false); hips.position.y = y; hips.rotation.x = x; for (const [o, q] of was) o.quaternion.copy(q);
 }
+// More movements, from the files that need them.
+export const learn = l => { Object.assign(MOVES, l); };
 export const lengthOf = name => MOVES[name].at(-1)[0];
 
 // A bat held in both hands. Each key: [seconds, handle x, y, z, blade direction x, y, z, face x, y, z], measured from the hips of a right-hander who faces +z with the bowler on the left.

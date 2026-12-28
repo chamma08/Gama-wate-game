@@ -5,10 +5,11 @@ import { V } from './village-text.js';
 // Which vehicles are the player's: main.js fills this in. Everything here asks only this one function.
 export const garage_ = { list: () => [], alert: () => null }; // alert: somebody to look out for, drawn red
 export const VIOLET = '#7c3aed', DEEP = '#4c1d95';
+let INK = VIOLET; // the colour behind the shapes
 const $ = id => document.getElementById(id), hyp = Math.hypot;
 
 // White shapes seen from the side, 24 wide, the middle at 0, 0.
-const wheel = (g, x, r = 2.9) => { g.beginPath(); g.arc(x, 6, r, 0, 7); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 1.5; g.strokeStyle = VIOLET; g.stroke(); }, poly = (g, l, c = '#fff') => { g.fillStyle = c; g.beginPath(); l.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.fill(); }, pane = (g, ...l) => { g.fillStyle = VIOLET; for (const [x, y, w, h] of l) g.fillRect(x, y, w, h); }, line = (g, w, ...l) => { g.strokeStyle = '#fff'; g.lineWidth = w; g.lineCap = g.lineJoin = 'round'; for (const p of l) { g.beginPath(); p.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke(); } };
+const wheel = (g, x, r = 2.9) => { g.beginPath(); g.arc(x, 6, r, 0, 7); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 1.5; g.strokeStyle = INK; g.stroke(); }, poly = (g, l, c = '#fff') => { g.fillStyle = c; g.beginPath(); l.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.fill(); }, pane = (g, ...l) => { g.fillStyle = INK; for (const [x, y, w, h] of l) g.fillRect(x, y, w, h); }, line = (g, w, ...l) => { g.strokeStyle = '#fff'; g.lineWidth = w; g.lineCap = g.lineJoin = 'round'; for (const p of l) { g.beginPath(); p.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke(); } };
 const SHAPE = {
   tuk(g) { poly(g, [[-10, 5], [-10, -5], [-8, -8.5], [4, -8.5], [7.5, -1], [10.5, 1], [10.5, 5]]); pane(g, [-7.4, -5.8, 4.6, 5.4], [-1.2, -5.8, 4.2, 5.4]); wheel(g, -6); wheel(g, 7.4); },
   car(g) { poly(g, [[-11.5, 5], [-11.5, -.5], [-8, -1.5], [-5, -6], [3.5, -6], [7, -1.5], [11.5, -.3], [11.5, 5]]); pane(g, [-4.4, -4.4, 3.6, 3.2], [.6, -4.4, 3.2, 3.2]); wheel(g, -6.6); wheel(g, 6.6); },
@@ -19,7 +20,7 @@ const SHAPE = {
   bike(g) { line(g, 2.3, [[-7.4, 5], [-3, -1.4], [4.4, -1.4], [7.6, 5]], [[-7, -2.6], [-1, -2]], [[4.4, -1.4], [3.2, -6], [6, -6.6]]); poly(g, [[-3.4, -2], [2, -4.6], [4.6, -1.4], [2.6, 4], [-2.4, 4]]); for (const x of [-7.6, 7.6]) wheel(g, x, 3.7); },
   cycle(g) { for (const x of [-6.6, 6.6]) { g.beginPath(); g.arc(x, 4, 4.4, 0, 7); g.strokeStyle = '#fff'; g.lineWidth = 1.8; g.stroke(); } line(g, 1.7, [[-6.6, 4], [-2.6, -3.4], [4.2, -3.4], [0, 4], [-6.6, 4]], [[0, 4], [-3.4, -5.6]], [[6.6, 4], [3.6, -6.4], [6.4, -7]], [[-5.4, -5.8], [-1.6, -5.8]]); },
 };
-export function badge(g, kind, x, y, s, faint) { g.save(); g.translate(x, y); g.globalAlpha = faint ? .82 : 1; g.beginPath(); g.roundRect(-s * .8, -s * .62, s * 1.6, s * 1.24, s * .34); g.fillStyle = VIOLET; g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = s * .3; g.fill(); g.shadowBlur = 0; g.lineWidth = s * .13; g.strokeStyle = '#fff'; g.stroke(); g.scale(s / 21, s / 21); g.translate(0, .6); (SHAPE[kind] ?? SHAPE.car)(g); g.restore(); }
+export function badge(g, kind, x, y, s, faint, hue = VIOLET, turn = 0) { INK = hue; g.save(); g.translate(x, y); if (turn) g.rotate(turn); g.globalAlpha = faint ? .82 : 1; g.beginPath(); g.roundRect(-s * .8, -s * .62, s * 1.6, s * 1.24, s * .34); g.fillStyle = hue; g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = s * .3; g.fill(); g.shadowBlur = 0; g.lineWidth = s * .13; g.strokeStyle = '#fff'; g.stroke(); g.scale(s / 21, s / 21); g.translate(0, .6); (SHAPE[kind] ?? SHAPE.car)(g); g.restore(); }
 
 // Each vehicle with a name and as something one can be led to. The second of a kind gets a number.
 const ways = new WeakMap();

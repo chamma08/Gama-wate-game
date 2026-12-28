@@ -17,7 +17,7 @@ export function along(corners, { off = 2.4, round = 7, loop = false } = {}) {
 
 const PLAIN = { engine: 2, tyres: 3, seats: 0, horn: 0 }, LOAD = { pull: 1, speed: 1 }, silent = { hit() {}, bump() {} };
 export class Runner {
-  constructor(scene, kind, look, face, path, top, world) { Object.assign(this, { path, top, world, s: 0, side: 0, go: false, done: false, slow: 0 }); this.v = new Vehicle(scene, kind, 0, 0, 0, ...look); this.v.npc = true; this.man = person({ ...seatedLook(face), fine: false }); this.v.driver.add(this.man); pose(this.man, this.v.pose); this.at(0); }
+  constructor(scene, kind, look, face, path, top, world) { Object.assign(this, { path, top, world, s: 0, side: 0, go: false, done: false, slow: 0 }); this.v = new Vehicle(scene, kind, 0, 0, 0, ...look); this.v.npc = true; this.man = person({ ...seatedLook(face), fist: true, fine: false }); this.v.driver.add(this.man); pose(this.man, this.v.pose); this.at(0); }
   at(s) { this.s = s; const p = this.path.at(s); this.v.reset(p.x, p.z, p.h); }
   empty() { this.man.visible = false; }
   tick(dt, player) {

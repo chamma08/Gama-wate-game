@@ -2,9 +2,12 @@
 import * as THREE from 'three';
 import { Athlete, gesture, lengthOf } from './sport.js';
 import { resolve } from './vehicles.js';
+import { Fight, FISTS } from './fight.js';
+import { Arrest, carrying, tuck } from './arrest.js';
 import { Builder, M, gloss } from './builder.js';
 import { Patrol, MEDIC, roadSpot } from './patrol.js';
 import { route } from './town.js';
+import { shelter } from './sky.js';
 import { save, store } from './save.js';
 import { LAW as L, HURT, rupees } from './text.js';
 import { ask, tell } from './talk.js';
@@ -12,13 +15,11 @@ import { lasts } from './voice.js';
 import { sfx } from './audio.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), hyp = Math.hypot, turnTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a)), rnd = (a, b) => a + Math.random() * (b - a), some = l => l[Math.floor(Math.random() * l.length)];
-// The player's blows one after another: movement, when it lands, how hard, how far it reaches.
-const BLOWS = [['jab', .1, 11, 1.3], ['cross', .16, 16, 1.3], ['kick', .21, 22, 1.5]];
 export const isChild = c => c.p.scale.x < .9;
 
 export class Street {
   // o: scene, town, world, people, traffic, me, walker, fleet, damage, puffs, popup, voice(who, female, text, at, loud), goTo, deal, life, story, shake, seen(x, z), open, law (set later)
-  constructor(o) { Object.assign(this, o); this.t = 0; this.list = []; this.swing = null; this.mad = 0; this.low = null; this.amb = null; this.next = 130; this.wallet = null; this.back = 0; this.v3 = new THREE.Vector3(); }
+  constructor(o) { Object.assign(this, o); this.t = 0; this.list = []; this.swing = null; this.mad = 0; this.low = null; this.amb = null; this.next = 130; this.wallet = null; this.back = 0; this.v3 = new THREE.Vector3(); this.arrest = new Arrest(this); this.fight = new Fight(this); }
   get free() { return this.open() && !this.story.busy; }
 
   // ---- people with a body of their own
@@ -27,9 +28,9 @@ export class Street {
   // Somebody new, such as a driver who gets out.
   add(look, x, z, h, role, state, o = {}) { const a = new Athlete(look, this.scene); a.floor = a.y = this.town.height(x, z); a.put(x, z, h); const b = { a, role, female: !!look.female, hp: 34, brave: true, key: role, ...o }; this.enlist(b, state); return b; }
   enlist(b, state) { b.a.host = this; b.a.key = b.key; b.a.body = b; this.list.push(b); this.set(b, state); }
-  set(b, state) { b.state = state; b.t = 0; b.a.rest = 'idle'; if (b.a.act && state !== 'stun') b.a.act = null; }
-  drop(b) { const i = this.list.indexOf(b); if (i >= 0) this.list.splice(i, 1); b.gone = true; const { a, c } = b; if (b.car) { b.car.out = false; b.car.stun = Math.min(b.car.stun, .3); } if (c) { a.lie = 0; c.p.rotation.set(0, a.h, 0); c.body = null; Object.assign(c, { x: a.x, z: a.z, face: a.h, h: a.h, vx: 0, vz: 0, y: null, kind: '' }); if (c.state === 'act') this.people.rejoin(c); } else a.gone(); }
-  clear() { this.pick?.clear(); for (const b of [...this.list]) this.drop(b); this.amb?.p.gone(); this.amb = null; this.low = null; this.swing = null; this.lose(); if (this.wallet) { this.wallet.m.removeFromParent(); this.wallet = null; } }
+  set(b, state) { if (state !== 'fight' && b.max && b.a.tweak === FISTS) { b.a.tweak = null; b.a.back = false; b.plan = b.land = null; } b.state = state; b.t = 0; b.a.rest = 'idle'; if (b.a.act && state !== 'stun') b.a.act = null; }
+  drop(b) { const i = this.list.indexOf(b); if (i >= 0) this.list.splice(i, 1); b.gone = true; const { a, c } = b; a.tweak = null; b.bag?.removeFromParent(); b.bag = null; if (b.car) { b.car.out = false; b.car.stun = Math.min(b.car.stun, .3); } if (c) { a.lie = 0; c.p.rotation.set(0, a.h, 0); c.body = null; Object.assign(c, { x: a.x, z: a.z, face: a.h, h: a.h, vx: 0, vz: 0, y: null, kind: '' }); if (c.state === 'act') this.people.rejoin(c); } else a.gone(); }
+  clear() { this.fight.clear(); this.arrest.end(); this.pick?.clear(); for (const b of [...this.list]) this.drop(b); this.amb?.p.gone(); this.amb = null; this.low = null; this.swing = null; this.lose(); if (this.wallet) { this.wallet.m.removeFromParent(); this.wallet = null; } }
   say(b, text, loud = true) { b.until = this.t + lasts(text); this.voice(b, b.female, text, () => this.v3.set(b.a.x, b.a.y + (b.a.lie > .5 ? .9 : b.state === 'sit' ? 1.35 : 1.95), b.a.z), loud); return b.until - this.t; }
   near(x, z, r, f = () => true) { return this.people.list.filter(c => c.state !== 'away' && c.state !== 'act' && c.state !== 'board' && hyp(c.x - x, c.z - z) < r && f(c)).sort((a, b) => hyp(a.x - x, a.z - z) - hyp(b.x - x, b.z - z)); }
   // Is there nothing solid between two places?
@@ -49,39 +50,26 @@ export class Street {
   // The player goes down.
   tumble(dx, dz, power) { const l = hyp(dx, dz) || 1, w = this.walker; dx /= l; dz /= l; w.h = Math.atan2(-dx, -dz); w.vx = w.vz = w.speed = 0; this.low = { t: 0, vx: dx * Math.min(8, power * .6), vz: dz * Math.min(8, power * .6), vy: power > 6 ? Math.min(3.6, power * .24) : 0, up: 0, stay: clamp(.7 + power * .09, .9, 2.4) }; this.swing = null; sfx.thud(); this.shake(.12); }
   lying(dt) {
-    const o = this.low, w = this.walker; o.t += dt; const k = Math.exp(-3.2 * dt); w.x += o.vx * dt; w.z += o.vz * dt; o.vx *= k; o.vz *= k; w.vx = w.vz = 0; resolve(w, [0], .34, this.world, w); o.up = Math.max(0, o.up + o.vy * dt); o.vy -= 11 * dt; w.y = this.town.height(w.x, w.z);
+    if (this.low.held) return this.arrest.hero(dt); const o = this.low, w = this.walker; o.t += dt; const k = Math.exp(-3.2 * dt); w.x += o.vx * dt; w.z += o.vz * dt; o.vx *= k; o.vz *= k; w.vx = w.vz = 0; resolve(w, [0], .34, this.world, w); o.up = Math.max(0, o.up + o.vy * dt); o.vy -= 11 * dt; w.y = this.town.height(w.x, w.z);
     const down = clamp(o.t / .34, 0, 1), rise = clamp((o.t - .34 - o.stay) / .85, 0, 1), lie = down * down * (3 - 2 * down) * (1 - rise * rise * (3 - 2 * rise)), up = w.up; if (rise > 0) gesture(up, 'tumble', .25 + rise * .25); else if (o.t < .5) gesture(up, 'tumble', o.t); else gesture(up, 'floored', (o.t - .5) % lengthOf('floored')); up.position.set(w.x, w.y + o.up + .13 * lie, w.z); up.rotation.set(-Math.PI / 2 * lie, w.h, 0, 'YXZ'); up.visible = true; if (rise >= 1) { this.low = null; w.kind = ''; w.mix = 0; up.rotation.set(0, w.h, 0, 'YXZ'); }
   }
-  // Fists. Each press is one blow; three in a row end with a kick.
-  punch() {
-    const w = this.walker; if (!this.open() || this.me.vehicle || this.low || w.air) return false; this.mad = this.t + 5; const s = this.swing; if (s) { if (s.hit) s.more = true; return true; }
-    const n = this.t - (this.last ?? -9) < .9 ? ((this.n ?? -1) + 1) % 3 : 0; this.n = n; this.swing = { n, t: 0, hit: false }; const q = this.target(2.6, 2.2); if (q) { const p = q.body?.a ?? q.a ?? q; const dx = p.x - w.x, dz = p.z - w.z, d = hyp(dx, dz) || 1, on = clamp((d - .95) * 11, 0, 9); w.h = Math.atan2(dx, dz); w.vx = dx / d * on; w.vz = dz / d * on; } // a step towards them if (!sfx.swish) return true; sfx.swish(); return true;
-  }
+  // Fists: fight.js knows the moves. x, z: the way the player wants to go.
+  punch() { return this.fight.hit(false); }
+  kick() { return this.fight.hit(true); }
   guarding() { return this.t < this.back; }
-  block() { if (this.t > this.mad || this.me.vehicle) return false; this.back = this.t + .75; this.mad = this.t + 5; return true; }
-  target(r, wide) { const w = this.walker; let best = null, n = r; if (this.story.busy) return null; for (const b of this.list) { if (['fall', 'floored', 'rise', 'sit', 'gone'].includes(b.state) || b.role === 'medic') continue; const dx = b.a.x - w.x, dz = b.a.z - w.z, d = hyp(dx, dz); if (d < n && Math.abs(turnTo(w.h, Math.atan2(dx, dz))) < wide) { n = d; best = b; } } for (const c of this.people.list) { if (c.state === 'away' || c.state === 'act' || c.state === 'board' || isChild(c)) continue; const dx = c.x - w.x, dz = c.z - w.z, d = hyp(dx, dz); if (d < n && Math.abs(turnTo(w.h, Math.atan2(dx, dz))) < wide) { n = d; best = c; } } return best; }
-  // Over the player's own walking figure, every frame.
-  overlay(dt) {
-    const w = this.walker, s = this.swing, still = w.speed < .7; if (s) {
-      const [name, at, power, reach] = BLOWS[s.n], legs = still || name === 'kick'; s.t += dt * 1.12; gesture(w.up, name, s.t, legs); if (!s.hit && s.t >= at) { s.hit = true; const q = this.target(reach, 1.05); if (q) this.strike(q, power); }
-      if (s.t > lengthOf(name) * .86) { this.last = this.t; this.swing = null; if (s.more) this.punch(); } return;
-    }
-    if (this.reel > 0) { this.reel -= dt; gesture(w.up, 'reel', .5 - this.reel, still); return; } if (this.guarding()) return gesture(w.up, 'cover', 0, still); if (this.t < this.mad && this.foes().length) gesture(w.up, 'guard', 0, still);
-  }
-  foes() { return this.list.filter(b => b.state === 'fight' || b.role === 'police' && b.state === 'chase'); }
-  strike(q, power) {
-    const w = this.walker, b = q.a ? q : this.take(q, 'idle'), a = b.a, first = !b.hits, dx = a.x - w.x, dz = a.z - w.z, l = hyp(dx, dz) || 1; b.hits = (b.hits ?? 0) + 1; b.hp -= power; b.last = this.t; sfx.punch(power / 22); this.shake(.045 + power * .0025); this.puffs.burst(a.x - dx / l * .2, a.y + (power > 20 ? 1.05 : 1.45), a.z - dz / l * .2, 3, '#e8dcc6', .13, .3); if (power > 20) save.energy = Math.max(0, save.energy - .6);
-    if (b.role === 'pick') return this.pick.struck(b, dx, dz);
-    if (b.role === 'thief') return this.caught(b); const innocent = b.state !== 'fight' && b.role !== 'police'; if (b.role === 'police') this.law.crime('cop', a, { who: b }); else if (first && innocent) { this.law.crime('punch', a, { who: b }); this.upset(a.x, a.z, b); }
-    if (b.hp <= 0) { this.fall(b, dx, dz, 4.6); b.beaten = true; sfx.thud(); if (b.role === 'folk') this.law.karma(-3); this.say(b, some(HURT.fallen)); return; }
-    a.vx = dx / l * 2.4; a.vz = dz / l * 2.4; b.after = b.role === 'police' ? 'chase' : b.brave ? 'fight' : Math.random() < .7 ? 'flee' : 'cower'; this.set(b, 'stun'); a.play('reel'); if (first) this.say(b, b.after === 'fight' ? HURT.dare : some(HURT.stopIt));
+  block(x = 0, z = 0) { return this.fight.block(x, z); }
+  target(r, wide) { const w = this.walker; let best = null, n = r; if (this.story.busy) return null; for (const b of this.list) { if (b.cast || ['fall', 'floored', 'rise', 'sit', 'gone'].includes(b.state) || b.role === 'medic') continue; const dx = b.a.x - w.x, dz = b.a.z - w.z, d = hyp(dx, dz); if (d < n && Math.abs(turnTo(w.h, Math.atan2(dx, dz))) < wide) { n = d; best = b; } } for (const c of this.people.list) { if (c.state === 'away' || c.state === 'act' || c.state === 'board' || isChild(c)) continue; const dx = c.x - w.x, dz = c.z - w.z, d = hyp(dx, dz); if (d < n && Math.abs(turnTo(w.h, Math.atan2(dx, dz))) < wide) { n = d; best = c; } } return best; }
+  overlay(dt, held) { this.fight.overlay(dt, held); }
+  foes() { return this.fight.foes; }
+  strike(q, power, name = 'cross') {
+    const w = this.walker, b = q.a ? q : this.take(q, 'idle'), a = b.a, first = !b.hits, dx = a.x - w.x, dz = a.z - w.z, l = hyp(dx, dz) || 1;
+    if (b.role === 'pick' || b.role === 'thief') { b.hits = (b.hits ?? 0) + 1; b.last = this.t; sfx.punch(power / 22); this.shake(.08); this.puffs.burst(a.x - dx / l * .2, a.y + 1.45, a.z - dz / l * .2, 3, '#e8dcc6', .13, .3); if (b.role === 'pick') return this.pick.struck(b, dx, dz); if (b.state === 'stalk') { this.lose(); this.set(b, 'flee'); b.for = 12; return; } return this.caught(b); }
+    const innocent = b.state !== 'fight' && b.role !== 'police' && !b.max; if (this.fight.land(b, power, name, dx, dz, l)) return; if (b.role === 'police') this.law.crime('cop', a, { who: b }); else if (first && innocent) { this.law.crime('punch', a, { who: b }); this.upset(a.x, a.z, b); }
+    if (b.role === 'police') b.after = 'chase'; else if (b.after !== 'fight' || !b.brave) b.after = b.brave ? 'fight' : Math.random() < .7 ? 'flee' : 'cower'; const how = this.fight.shaken(b, name, dx, dz, l);
+    if (how === 'out') { this.fall(b, dx, dz, name === 'upper' || name === 'fly' ? 6.6 : 4.6); b.floor = null; b.beaten = true; sfx.thud(); if (b.role === 'folk') this.law.karma(-3); this.say(b, some(HURT.fallen)); return; } if (first) this.say(b, b.after === 'fight' ? HURT.dare : some(HURT.stopIt));
   }
   // Those who stand around: some run, some shout, some only stare.
   upset(x, z, b) { let n = 0; for (const c of this.near(x, z, 13)) { if (isChild(c) || n > 2 && Math.random() < .6) { const q = this.take(c, 'flee'); q.for = rnd(5, 8); continue; } c.wary = this.t_ + 7; if (n++ === 0) setTimeout(() => { if (c.state !== 'away') this.voice(c, c.p.userData.look.female, some([HURT.noFight, HURT.police]), () => this.v3.set(c.x, (c.y ?? 0) + 1.95, c.z), true); }, 1300); } }
-  hitPlayer(b) {
-    const w = this.walker, a = b.a, dx = w.x - a.x, dz = w.z - a.z, d = hyp(dx, dz) || 1; if (d > 1.45 || this.low || this.me.vehicle) return; if (this.guarding()) { sfx.punch(.25); w.vx = dx / d * 1.2; w.vz = dz / d * 1.2; return; }
-    sfx.punch(.8); this.shake(.12); this.mad = this.t + 5; w.vx = dx / d * 3; w.vz = dz / d * 3; this.reel = .45; this.swing = null; this.life.hurt(b.role === 'police' ? 5 : rnd(6, 10)); if ((this.taken = (this.taken ?? 0) + 1) % 5 === 0 && document.body.dataset.screen === 'play') this.tumble(dx, dz, 3.4);
-  }
 
   // ---- accidents
   // The player's vehicle against people. Children always get away in time.
@@ -89,7 +77,7 @@ export class Street {
     const sp = hyp(v.vx, v.vz); if (sp < 3.4) return; const s = Math.sin(v.h), c = Math.cos(v.h); const touch = (x, z) => v.circles.some(k => hyp(v.x + s * k - x, v.z + c * k - z) < v.r + .24);
     const got = (b, x, z) => { const power = Math.min(16, sp), side = (x - v.x) * c - (z - v.z) * s; this.fall(b, v.vx + c * side * 3, v.vz - s * side * 3, power); sfx.thud(); sfx.crash(); this.shake(.1); this.damage.hit(v, 3 + power * .22, -v.vx / sp, -v.vz / sp); v.vx *= .72; v.vz *= .72; this.say(b, some(HURT.fallen)); b.heavy = power > 8.5; b.mine = true; if (b.role === 'police') return this.law.crime('cop', b.a, { who: b }); this.gather(b); this.law.accident(b); };
     for (const f of this.people.list) if (f.state !== 'away' && f.state !== 'act' && f.state !== 'board' && !isChild(f) && Math.abs(f.x - v.x) < 6 && Math.abs(f.z - v.z) < 6 && touch(f.x, f.z)) got(this.take(f, 'idle'), f.x, f.z);
-    for (const b of this.list) if (!['fall', 'floored', 'rise', 'sit'].includes(b.state) && !(b.c && isChild(b.c)) && b.role !== 'medic' && this.t > (b.safe ?? 0) && touch(b.a.x, b.a.z)) { b.safe = this.t + 2; if (b.role === 'pick') { this.pick.struck(b, v.vx, v.vz); continue; } if (b.role === 'thief') { this.caught(b); continue; } got(b, b.a.x, b.a.z); }
+    for (const b of [...this.list]) if (!b.cast && !['fall', 'floored', 'rise', 'sit'].includes(b.state) && !(b.c && isChild(b.c)) && b.role !== 'medic' && this.t > (b.safe ?? 0) && touch(b.a.x, b.a.z)) { b.safe = this.t + 2; if (b.role === 'pick') { this.pick.struck(b, v.vx, v.vz); continue; } if (b.role === 'thief') { this.caught(b, true); continue; } got(b, b.a.x, b.a.z); }
   }
   // People come and stand round whoever lies there.
   gather(b) { let i = 0; for (const c of this.near(b.a.x, b.a.z, 24)) { if (i > 3) break; const q = this.take(c, 'come'); q.at = b; q.ring = i * 1.7 + rnd(0, .6); q.for = rnd(16, 26); if (i === 0) q.word = HURT.look; if (i === 1) q.word = HURT.come; i++; } }
@@ -160,13 +148,22 @@ export class Street {
     if (this.pick?.on) return;
     if (!this.free || this.law.stars || this.amb || (this.next -= dt) > 0 || Math.abs(pb.x) > 112 || Math.abs(pb.z) > 112) return; this.next = rnd(210, 380); if (this.turn = !this.turn) this.snatch(pb); else this.lay(pb);
   }
-  snatch(pb) {
-    const c = this.near(pb.x, pb.z, 24, c => c.p.userData.look.female && !isChild(c) && hyp(c.x - pb.x, c.z - pb.z) > 8)[0]; if (!c) { this.next = 15; this.turn = !this.turn; return; }
-    const h = Math.atan2(c.x - pb.x, c.z - pb.z), b = this.add({ skin: 2, top: '#2b2d33', bottom: '#3a3f46', hair: '#0f0d0c', cap: '#23262b', beard: 'stubble' }, c.x + Math.sin(h + 1) * 1.1, c.z + Math.cos(h + 1) * 1.1, h, 'thief', 'run', { hp: 20 }); b.a.p.add(this.bag()); b.bag = b.a.p.children.at(-1);
-    const f = [...Array(12)].map(() => roadSpot(c, 60, 130, () => false)).sort((p, q) => hyp(q[0] - pb.x, q[1] - pb.z) - hyp(p[0] - pb.x, p[1] - pb.z))[0]; b.goal = f; this.thief = { b, c }; const q = this.take(c, 'after'); q.for = 6; this.say(q, HURT.bag); this.popup(L.thief); this.goTo({ get x() { return b.a.x; }, get z() { return b.a.z; }, name: L.who.thief, quiet: true });
+  // A man comes from where nobody looks and walks up behind a woman with a bag. at once: he is there already.
+  snatch(pb, once = false) {
+    const c = this.near(pb.x, pb.z, 24, c => c.p.userData.look.female && !['aunty', 'fish', 'cricket'].includes(c.p.userData.look.prop) && !isChild(c) && hyp(c.x - pb.x, c.z - pb.z) > (once ? 0 : 5))[0]; if (!c) { this.next = 15; this.turn = !this.turn; return; }
+    let at = null; if (!once) for (let i = 0; i < 24 && !at; i++) { const h = rnd(0, 6.28), r = rnd(9, 18), x = c.x + Math.sin(h) * r, z = c.z + Math.cos(h) * r; if (!this.seen(x, z) && this.sees(x, z, c.x, c.z) && !this.town.near(x, z).boxes.some(o => x > o.x0 - .6 && x < o.x1 + .6 && z > o.z0 - .6 && z < o.z1 + .6)) at = [x, z]; }
+    if (!at && !once) { this.next = 12; this.turn = !this.turn; return; } const h = c.face ?? c.h ?? 0; at ??= [c.x - Math.sin(h) * .8, c.z - Math.cos(h) * .8];
+    const b = this.add({ skin: 2, top: '#2b2d33', bottom: '#3a3f46', hair: '#0f0d0c', cap: '#23262b', beard: 'stubble' }, at[0], at[1], Math.atan2(c.x - at[0], c.z - at[1]), 'thief', 'stalk', { hp: 20 }); this.thief = { b, c }; if (once) this.seize(b, c); return b;
   }
-  bag() { this.bagShape ??= (() => { const b = new Builder(M.paint); b.round(0, 0, 0, .3, .24, .12, .05, '#8a2f4f').rod([-.1, .22, 0], [-.05, .36, 0], .012, '#5a1f33').rod([.1, .22, 0], [.05, .36, 0], .012, '#5a1f33').rod([-.05, .36, 0], [.05, .36, 0], .012, '#5a1f33'); return b.mesh({ material: gloss }); })(); const m = this.bagShape.clone(); m.position.set(.3, .72, .1); return m; }
-  caught(b) { if (b.state !== 'run') return; const c = this.thief?.c; this.set(b, 'cower'); b.for = 5; b.after_ = true; this.say(b, HURT.giveUp); b.bag?.removeFromParent(); sfx.cheer?.(.4); this.law.karma(9); save.respect += 1; save.bank += 250; store(); setTimeout(() => { sfx.pay(); this.popup(L.caught(rupees(250))); if (c && c.state !== 'away') this.voice(c, true, HURT.hero, () => this.v3.set(c.x, (c.y ?? 0) + 1.95, c.z), true); }, 1500); this.lose(); }
+  // One pull at the bag, and off he goes with it under his arm. She is thrown round, and runs after him.
+  seize(b, c) {
+    const pb = this.me.body, a = b.a, dx = c.x - a.x, dz = c.z - a.z, l = hyp(dx, dz) || 1; this.set(b, 'run'); a.h = a.face = Math.atan2(dx, dz); a.play('jab', { rate: .8 }); sfx.swish?.(); b.bag = this.bag(); tuck(a.p, b.bag); a.tweak = carrying(b); a.face = null;
+    b.goal = [...Array(12)].map(() => roadSpot(c, 60, 130, () => false)).sort((p, q) => hyp(q[0] - pb.x, q[1] - pb.z) - hyp(p[0] - pb.x, p[1] - pb.z))[0]; const q = this.take(c, 'stun'); shelter(c.p, false); q.a.vx = dx / l * 1.6; q.a.vz = dz / l * 1.6; q.a.play('reel'); q.after = 'after'; q.for = 70; this.say(q, HURT.bag); this.popup(L.thief); this.goTo({ get x() { return b.a.x; }, get z() { return b.a.z; }, name: L.who.thief, quiet: true });
+  }
+  bag() { this.bagShape ??= (() => { const b = new Builder(M.paint); b.round(0, 0, 0, .3, .24, .12, .05, '#8a2f4f').rod([-.1, .22, 0], [-.05, .36, 0], .012, '#5a1f33').rod([.1, .22, 0], [.05, .36, 0], .012, '#5a1f33').rod([-.05, .36, 0], [.05, .36, 0], .012, '#5a1f33'); return b.mesh({ material: gloss }); })(); const m = this.bagShape.clone(); m.userData.big = true; return m; }
+  caught(b, fell) {
+    if (b.state !== 'run') return; const c = this.thief?.c, bag = b.bag; b.bag = null; this.lose(); this.arrest.begin(b, { fell, bag, owner: c }); sfx.cheer?.(.4); this.law.karma(9); save.respect += 1; save.bank += 250; store(); setTimeout(() => { sfx.pay(); this.popup(L.caught(rupees(250))); }, 1500);
+  }
   lose() { this.thief = null; }
   // A purse on the pavement.
   lay(pb) {
@@ -177,26 +174,26 @@ export class Street {
 
   // ---- every step
   tick(dt, now) {
-    this.t += dt; this.t_ = now; const pb = this.me.body, v = this.me.vehicle; if (v && !this.story.busy) this.runOver(v); this.moments(dt, pb); if (this.amb) this.ambulance(dt, pb);
-    this.pick?.tick(dt, pb);
+    this.t += dt; this.t_ = now; const pb = this.me.body, v = this.me.vehicle; if (v && !this.story.busy) this.runOver(v); this.moments(dt, pb); this.arrest.tick(dt); if (this.amb) this.ambulance(dt, pb);
+    this.pick?.tick(dt, pb); this.fight.tick(dt);
     for (const b of [...this.list]) { if (b.gone) continue; this.act(b, dt, pb); if (b.gone) continue; const a = b.a, lie = +a.lie || 0; a.floor = this.town.height(a.x, a.z) + .13 * lie; if (a.vy <= 0 && a.y < a.floor + .3) a.y = Math.abs(a.y - a.floor) < .02 || a.y < a.floor ? a.floor : Math.max(a.floor, a.y - dt * 3);
-      const d = hyp(a.x - pb.x, a.z - pb.z); if (d > 100 && b.role !== 'police') { if (b.car && !b.done) this.fled(b); this.drop(b); continue; } if (hyp(a.vx, a.vz) > .1 && b.state !== 'in') resolve(a, [0], .28, this.world, b); a.update(dt); if (b.c) { b.c.x = a.x; b.c.z = a.z; b.c.h = b.c.face = a.h; } a.p.visible = !(this.talking && this.talking !== b && hyp(a.x - this.camera.position.x, a.z - this.camera.position.z) < 1.9); if (this.town.surface(a.x, a.z) === 0) this.traffic.walkers.push(a); }
+      const d = hyp(a.x - pb.x, a.z - pb.z); if (d > 100 && b.role !== 'police') { if (b.car && !b.done) this.fled(b); this.drop(b); continue; } if (hyp(a.vx, a.vz) > .1 && b.state !== 'in') resolve(a, [0], .28, this.world, b); if (d < .92 && d > .01 && b.max && (b.state === 'fight' || b.state === 'stun') && !this.me.vehicle && !this.low) { const k = Math.min(.92 - d, dt * 4) / d; a.x += (a.x - pb.x) * k; a.z += (a.z - pb.z) * k; } /* nobody stands inside the other one */ a.update(dt); if (b.c) { b.c.x = a.x; b.c.z = a.z; b.c.h = b.c.face = a.h; } a.p.visible = !(this.talking && this.talking !== b && hyp(a.x - this.camera.position.x, a.z - this.camera.position.z) < 1.9); if (this.town.surface(a.x, a.z) === 0) this.traffic.walkers.push(a); }
   }
   // The other driver watched the player drive off.
   fled(b) { if (b.state === 'sorry' || b.done) return; this.law.crime('crash', b.car, { who: b, sure: true }); }
   act(b, dt, pb) {
     const a = b.a, w = this.walker, d = hyp(pb.x - a.x, pb.z - a.z), look = () => { a.face = Math.atan2(pb.x - a.x, pb.z - a.z); }; b.t += dt; const talk = (b.until ?? 0) > this.t;
-    if (this.law.think(b, dt, pb, d)) return;
+    if (b.cast && !['fall', 'floored', 'rise'].includes(b.state)) return this.arrest.act(b, dt, pb, d); if (this.law.think(b, dt, pb, d)) return;
     if (b.role === 'pick' && this.pick.think(b, dt, pb, d)) return;
     switch (b.state) {
-      case 'fall': { b.lie = clamp(b.t / .3, 0, 1); a.lie = b.lie * b.lie * (3 - 2 * b.lie); const k = Math.exp(-(a.y > a.floor + .05 ? .6 : 4) * dt); a.vx *= k; a.vz *= k; if (b.t > .55 && a.y <= a.floor + .02) { this.set(b, 'floored'); a.play('floored', { loop: true, rate: .8 }); b.stay = b.role === 'police' ? 4 : b.heavy ? 60 : b.mine ? 3 : 6; sfx.thud(.5); } break; }
-      case 'floored': a.lie = 1; a.vx *= .9; a.vz *= .9; if (b.t > b.stay && this.talking !== b) { if (b.heavy) { if (!this.amb) this.call(b); b.stay = 1e9; } else if (b.mine && !b.sat) { b.sat = true; this.set(b, 'rise'); b.then = 'sit'; } else { this.set(b, 'rise'); b.then = b.role === 'police' ? 'chase' : b.role === 'driver' ? 'back' : 'limp'; } } break;
+      case 'fall': { b.lie = clamp(b.t / .3, 0, 1); a.lie = b.lie * b.lie * (3 - 2 * b.lie); const k = Math.exp(-(a.y > a.floor + .05 ? .6 : 4) * dt); a.vx *= k; a.vz *= k; if (b.t > .55 && a.y <= a.floor + .02) { this.set(b, 'floored'); a.play('floored', { loop: true, rate: .8 }); b.stay = b.floor && b.hp > 0 ? b.floor : b.role === 'police' ? 4 : b.heavy ? 60 : b.mine ? 3 : 6; sfx.thud(.5); } break; }
+      case 'floored': a.lie = 1; a.vx *= .9; a.vz *= .9; if (b.t > b.stay && this.talking !== b) { if (b.heavy) { if (!this.amb) this.call(b); b.stay = 1e9; } else if (b.mine && !b.sat) { b.sat = true; this.set(b, 'rise'); b.then = 'sit'; } else { this.set(b, 'rise'); b.then = b.cast ? 'held' : b.floor && b.hp > 0 && b.role !== 'police' && b.role !== 'pick' ? b.brave ? 'fight' : 'flee' : b.role === 'pick' && b.then ? b.then : b.role === 'police' ? 'chase' : b.role === 'driver' ? 'back' : 'limp'; } } break;
       case 'rise': { const k = clamp(b.t / .8, 0, 1); a.lie = b.sat && !b.risen ? 1 - k : Math.max(0, (a.lie || 0) - dt * 1.4); a.act ??= { name: 'tumble', t: .2, hold: true, rate: .4 }; if (k >= 1 && (a.lie || 0) < .02) { a.lie = 0; b.risen = true; a.act = null; b.hp = Math.max(b.hp, 14); this.set(b, b.then ?? 'limp'); b.look_ = 0; } break; }
       case 'sit': a.rest = 'hurtsit'; a.stop(); if (b.mine && !b.helped && !b.plea && d > 13) { b.plea = true; this.say(b, HURT.leaving); } if (b.t > 42 && this.talking !== b && !b.wait) { this.set(b, 'limp'); if (b.mine && !b.helped) this.law.ignored(b); } if (d < 7 && b.t > 6 && this.t > (b.moan ?? 0) && !b.wait) { b.moan = this.t + 11; this.say(b, some(HURT.fallen)); } break;
       case 'limp': if (!a.act) { a.play('limp', { loop: true, rate: .8 }); a.act.moving = true; } this.away(b, pb.x, pb.z, .95, dt); if (b.t > 13 && b.t > 13 + (d < 25 ? 9 : 0) || d > 60) this.drop(b); break;
       case 'carried': { const v = b.car_; if (!a.act) { a.play('limp', { loop: true, rate: .8 }); a.act.moving = true; } this.walk(b, v.x - Math.sin(v.h) * 2.9, v.z - Math.cos(v.h) * 2.9, 1.15, dt); if (b.t > 20) this.set(b, 'limp'); break; }
-      case 'stun': a.vx *= .9; a.vz *= .9; if (b.t > .48) { this.set(b, b.after); b.next = rnd(.25, .7); if (b.after === 'flee') b.for = 11; if (b.after === 'cower') b.for = 6; } break;
-      case 'fight': { look(); a.rest = 'guard'; const car = this.me.vehicle; if (b.role === 'owner' && car) { this.set(b, 'after'); break; } if (d > 1.2 && !a.act) a.go(pb.x, pb.z, d > 4 ? 4.4 : 2.4); else a.stop(); b.next = (b.next ?? .5) - dt; if (d < 1.5 && !a.act && b.next <= 0 && !this.low) { const n = Math.random() < .6 ? 'jab' : 'cross'; a.play(n); b.land = n === 'jab' ? .1 : .16; b.next = rnd(.85, 1.7); sfx.swish(); } if (b.land != null && a.act && a.act.t >= b.land) { b.land = null; this.hitPlayer(b); } if (car && b.t > 3 || d > 16 && b.t > 4 || b.t > 40 || this.t - (b.last ?? this.t) > 22) { if (this.low || Math.random() < .5) this.say(b, HURT.enoughNow); this.set(b, b.role === 'driver' ? 'back' : 'limpless'); } if (this.low && this.low.t < .1) { b.next = 2.2; if (Math.random() < .5) this.say(b, HURT.enoughNow); } break; }
+      case 'stun': a.vx *= .9; a.vz *= .9; if (b.t > (b.long ?? .48)) { b.long = null; this.set(b, b.after); b.next = rnd(.25, .7); if (b.after === 'flee') b.for = 11; if (b.after === 'cower') b.for = 6; } break;
+      case 'fight': this.fight.think(b, dt, pb, d); break;
       case 'flee': this.away(b, b.from?.x ?? pb.x, b.from?.z ?? pb.z, 4.7, dt); if (b.t > (b.for ?? 10)) this.set(b, 'limpless'); break;
       case 'limpless': this.drop(b); break;
       case 'cower': look(); a.stop(); a.rest = 'cower'; if (b.t > (b.for ?? 6)) { if (b.role === 'thief') { this.set(b, 'flee'); b.for = 9; b.after_ = false; } else this.set(b, 'limpless'); } break;
@@ -206,6 +203,8 @@ export class Street {
         const g = this.thief && b.c === this.thief.c ? this.thief.b.a : pb; this.walk(b, g.x, g.z, 3.9, dt); if (b.t > (b.for ?? 8)) this.set(b, b.role === 'owner' ? 'off' : 'limpless'); break; }
       case 'off': this.away(b, pb.x, pb.z, 1.5, dt); if (b.t > 14 && !this.seen(a.x, a.z) || d > 55) this.drop(b); break;
       case 'come': { const q = b.at; if (q.gone || b.t > b.for) { this.set(b, 'limpless'); break; } const s = b.ring, x = q.a.x + Math.sin(s) * 2.3, z = q.a.z + Math.cos(s) * 2.3; if (hyp(x - a.x, z - a.z) > .5) this.walk(b, x, z, b.t < 6 ? 3.2 : 1.6, dt); else { a.stop(); a.face = Math.atan2(q.a.x - a.x, q.a.z - a.z); a.rest = talk ? 'talk' : ['fold', 'hips', 'head', 'idle'][Math.floor(s * 7) % 4]; } if (b.word && b.t > 1.2) { this.say(b, b.word); b.word = null; } break; }
+      case 'stalk': { // from behind, quicker as he comes near
+        const c = this.thief?.c; if (!c || c.state === 'away' || c.state === 'board' || c.state === 'act' || b.t > 16) { this.lose(); this.set(b, 'limpless'); break; } const D = hyp(c.x - a.x, c.z - a.z); if (D > .8) { const h = c.face ?? c.h ?? 0, back = D > 3 ? 1.2 : .3; this.walk(b, c.x - Math.sin(h) * back, c.z - Math.cos(h) * back, D > 6 ? 3.6 : 2.9, dt); if (D < 3) a.go(c.x, c.z, 3.2); } else this.seize(b, c); break; }
       case 'run': { a.top = 5.3; const tired = b.t > 8, [x, z] = b.goal; this.walk(b, x, z, tired ? 3.6 : 5.1, dt); if (hyp(x - a.x, z - a.z) < 4) b.goal = roadSpot(a, 50, 110, () => false); break; }
       case 'inspect': case 'argue': {
         if (b.state === 'inspect') { if (b.t < 6 && hyp(b.spot[0] - a.x, b.spot[1] - a.z) > .35) { a.go(...b.spot, 1.9); break; } a.stop(); a.face = Math.atan2(b.car.x - a.x, b.car.z - a.z); a.rest = b.t % 5 < 2.5 ? 'head' : 'hips'; if (b.t > 2 && !b.spoke) { b.spoke = true; this.say(b, HURT.see); if (this.me.vehicle) this.popup(L.getDown); } if (b.t > 5 || d < 3) this.set(b, 'argue'); break; }

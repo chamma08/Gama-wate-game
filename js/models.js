@@ -43,6 +43,11 @@ function dressUp(look, skin, wear) {
     put(1, b, (x, y, z) => { if (y < .02 && !look.plain) { const k = (z > 0 ? .95 : .6) * ramp(.05, -.09, y); return [1, 1 - k, ...thighs(x, k)]; } const s = x < 0 ? 6 : 8, k = .35 * ramp(.12, .185, Math.abs(x)) * ramp(.3, .4, y) * ramp(.52, .46, y); return k ? [1, 1 - k, s, k] : null; }); }
   if (look.skirt) { const b = B(), g = wrapped(!!look.female, !!look.fine), n = b.c.length; b.add(g, look.bottom, 0, 0, 0, 1, 1, 1, { shade: .1, low: -.86, high: 0 }); const T = g.attributes.tone; for (let i = 0; i < T.count; i++) for (let q = 0; q < 3; q++) b.c[n + i * 3 + q] *= T.getX(i);
     put(1, b, (x, y) => { const k = ramp(-.02, -.36, y), low = ramp(-.42, -.62, y) * .5, t = thighs(x * 1.4, .95 * k), r = 1 - low; return low ? [1, (1 - .95 * k) * r, 2, t[1] * r, 4, t[3] * r, x < 0 ? 3 : 5, low] : [1, 1 - .95 * k, ...t]; }); }
+  for (const i of [0, 1]) { const s = i ? 1 : -1, A = 2 + i * 2, U = 6 + i * 2;
+    if (!look.legless) { const u = B(), l = B(); drawLeg(u, l, look, skin, s); put(A, u, (x, y) => { const k = .5 * ramp(-.33, -.43, y), h = .45 * ramp(-.05, .05, y); return [A, 1 - k - h, A + 1, k, 1, h]; }); put(A + 1, l, (x, y) => { const k = .5 * ramp(-.08, .02, y); return [A + 1, 1 - k, A, k]; }); }
+    const u = B(), l = B(); drawArm(u, l, look, skin, s, look.hold); put(U, u, (x, y) => { const k = .5 * ramp(-.2, -.265, y), h = .3 * ramp(-.02, .045, y); return [U, 1 - k - h, U + 1, k, 1, h]; }); put(U + 1, l, (x, y) => { const k = .5 * ramp(-.05, .015, y); return [U + 1, 1 - k, U, k]; }); }
+  // From here on what is worn over the clothes, which stays when a scanned body takes the place of the drawn one.
+  const mark = parts.reduce((n, p) => n + p[1].p.length / 3, 0);
   { const body = B();   if (prop === 'tourist') body.cyl(0, .737, .014, .2, .015, '#d9c48e').dome(0, .742, .014, .106, .1, '#d9c48e').round(0, .24, .15, .14, .1, .09, .02, '#1b1b1e').round(0, .06, -.2, .3, .42, .16, .06, '#2b6a63');
     if (prop === 'santa') { const wool = '#f6f3ea', out = y => .05 + .235 * Math.sqrt(Math.max(0, 1 - ((y - .14) / .25) ** 2)); body.ball(0, .14, .05, .215, .25, .235, '#b3201a', { shade: .1 }).lathe(0, .02, .05, [[.2, 0], [.212, .008], [.224, .058], [.21, .066]], '#17171a', { shade: 0, sz: 1.09, m: M.leather }).round(0, .02, .283, .085, .07, .022, .008, '#e2b13c', { m: M.chrome, rx: -.2 }).lathe(0, -.17, .01, [[.18, 0], [.205, .01], [.205, .055], [.18, .065]], wool, { shade: 0, sz: .92 }); for (let y = .115; y < .4; y += .03) body.ball(0, y, Math.max(.118, out(y) - .004), .03, .025, .022, wool, { shade: 0 }); }
     if (prop === 'doctor') { const c = '#f2f4f3'; body.lathe(0, 0, 0, [[.2, -.3], [.186, -.16], [.168, -.04], [.15, .05]], c, { sz: .8, low: -.3, high: .05, shade: .1 }).box(0, -.29, .152, .008, .5, .02, '#c9d0d0', { shade: 0, rx: -.1 }).box(.1, -.17, .142, .085, .1, .012, '#e4e8e7', { shade: 0, rx: -.1, ry: .5 }).box(-.1, -.17, .142, .085, .1, .012, '#e4e8e7', { shade: 0, rx: -.1, ry: -.5 }); for (const s of [-1, 1]) body.rod([s * .055, .545, -.03], [s * .075, .47, .1], .0065, '#23394a').rod([s * .075, .47, .1], [s * .03, .3, .142], .0065, '#23394a'); body.rod([.03, .3, .142], [.045, .2, .142], .0065, '#23394a').cyl(.045, .19, .14, .02, .01, '#c4c8cb', { seg: 12, rx: Math.PI / 2, m: M.chrome }); }
@@ -52,15 +57,12 @@ function dressUp(look, skin, wear) {
     if (prop === 'fish') { body.cyl(0, .808, .01, .2, .11, '#9b6f3c', { top: 1.2 }); for (const i of [-1, 0, 1]) body.ball(i * .09, .928, .01, .035, .03, .17, '#8fb0bd', { ry: i * .3 }); }
    // hats, veils and coats
     if (body.p.length) put(1, body, (x, y) => y < -.05 ? [1, .6, ...thighs(x, .4)] : null); }
-  for (const i of [0, 1]) { const s = i ? 1 : -1, A = 2 + i * 2, U = 6 + i * 2;
-    if (!look.legless) { const u = B(), l = B(); drawLeg(u, l, look, skin, s); put(A, u, (x, y) => { const k = .5 * ramp(-.33, -.43, y), h = .45 * ramp(-.05, .05, y); return [A, 1 - k - h, A + 1, k, 1, h]; }); put(A + 1, l, (x, y) => { const k = .5 * ramp(-.08, .02, y); return [A + 1, 1 - k, A, k]; }); }
-    const u = B(), l = B(); drawArm(u, l, look, skin, s, look.hold); put(U, u, (x, y) => { const k = .5 * ramp(-.2, -.265, y), h = .3 * ramp(-.02, .045, y); return [U, 1 - k - h, U + 1, k, 1, h]; }); put(U + 1, l, (x, y) => { const k = .5 * ramp(-.05, .015, y); return [U + 1, 1 - k, U, k]; }); }
   let from = 0; if (!look.plain) { const hat = B(), head = B(); drawHead(hat, look, skin, 'hat'); if (hat.p.length) put(1, hat); from = parts.reduce((n, p) => n + p[1].p.length / 3, 0); drawHead(head, look, skin, 'face'); put(1, head); }
   const V = parts.reduce((n, p) => n + p[1].p.length / 3, 0), P = new Float32Array(V * 3), N = new Int16Array(V * 4), C = new Uint16Array(V * 3), K = new Uint8Array(V), I = new Uint8Array(V * 4), W = new Uint8Array(V * 4); let n = 0;
   for (const [joint, b, follow] of parts) { const [X, Y, Z] = at[joint], c = b.p.length / 3; for (let i = 0; i < c; i++) for (let q = 0; q < 3; q++) { N[(n + i) * 4 + q] = b.n[i * 3 + q] * 32767; C[(n + i) * 3 + q] = Math.min(1, b.c[i * 3 + q]) * 65535; } K.set(b.k, n);
     for (let i = 0; i < c; i++) { const x = b.p[i * 3], y = b.p[i * 3 + 1], z = b.p[i * 3 + 2], o = n + i, f = follow?.(x, y, z); P[o * 3] = x + X; P[o * 3 + 1] = y + Y; P[o * 3 + 2] = z + Z; if (f) for (let q = 0; q < f.length; q += 2) { I[o * 4 + q / 2] = f[q]; W[o * 4 + q / 2] = Math.round(f[q + 1] * 255); } else { I[o * 4] = joint; W[o * 4] = 255; } } n += c; }
   const shape = () => { const g = new THREE.BufferGeometry(); for (const k in A) g.setAttribute(k, A[k]); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, .85, 0), 1.35); return g; }, A = { position: new THREE.BufferAttribute(P, 3), normal: new THREE.BufferAttribute(N, 4, true), color: new THREE.BufferAttribute(C, 3, true), m: new THREE.BufferAttribute(K, 1), skinIndex: new THREE.BufferAttribute(I, 4), skinWeight: new THREE.BufferAttribute(W, 4, true) };
-  const whole = shape(), bare = from ? shape() : null; bare?.setDrawRange(0, from); return { whole, bare };
+  const whole = shape(), bare = from ? shape() : null; bare?.setDrawRange(0, from); const extra = from > mark ? shape() : null; extra?.setDrawRange(mark, from - mark); const none = shape(); none.setDrawRange(0, 0); return { whole, bare, extra, none };
 }
 // A figure frozen in the position its joints are in now, for bake(). It keeps the drawn head.
 function posed(o, inv) {
@@ -85,9 +87,21 @@ export function person(look) {
   if (prop === 'goat') { const k = goat(); k.position.set(.55, 0, .15); g.add(k); g.userData.goat = k; }
   return g;
 }
-const GRIPS = { tuk: [.3, .352, .357], bike: [.31, .355, .36], cycle: [.265, .25, .3], car: [.14, .43, .45] };
+// Where the right hand takes hold, seen from the seat, and which way its thumb points; the left hand is the mirror image. bar: a handlebar; rim: a wheel, its middle, its size, how far it leans, and how high on it the hand is.
+const bar = (at, thumb) => ({ at, thumb, flat: true }), rim = (c, r, lean, high = .2) => { const u = [0, Math.cos(lean), Math.sin(lean)], a = Math.sin(high), b = Math.cos(high); return { at: [r * b, c[0] + r * a * u[1], c[1] + r * a * u[2]], thumb: [-a, b * u[1], b * u[2]] }; };
+const GRIPS = { tuk: bar([.295, .3125, .395], [-1, 0, .05]), bike: bar([.32, .264, .428], [-1, .08, .65]), cycle: bar([.271, .143, .36], [-.25, .85, .5]), tractor: { ...rim([.33, .45], .19, .97), thumb: [-.3, .9, .35] }, car: rim([.469, .51], .165, .45), hatch: rim([.471, .45], .165, .45), van: rim([.4, .51], .165, .45), lorry: rim([.28, .5], .165, .45, .35), bus: rim([.52, .35], .235, 1, .05) };
+const WHEEL = ['car', 'hatch', 'van', 'lorry', 'bus'], turned = (a, x) => { const c = Math.cos(x), s = Math.sin(x); return [a[0], a[1] * c + a[2] * s, a[2] * c - a[1] * s]; };
 // kind: idle, walk, sit, tuk, bike, cycle, tractor, wave, cheer, drink. t is a running phase, amount scales the stride.
 export function pose(p, kind, t = 0, amount = 1) {
+  const u = p.userData; if (u.stick) u.stick.visible = false; if (!u.aged) return pose_(p, kind, t, amount); const go = kind === 'walk'; pose_(p, kind, t, go ? amount * .8 - .25 : amount); if (!go && kind !== 'idle' && kind !== 'talk' && kind !== 'wave') return;
+  // Old people stoop a little and keep their knees bent; some lean on a stick, which goes down with the other foot.
+  const s = go ? Math.sin(t) : 0; u.hips.position.y -= .012; u.torso.rotation.x += .17; for (const [i, l] of u.legs.entries()) { l.a.rotation.x -= .07; l.k.rotation.x += .13; if (go) l.a.rotation.x += (i ? -s : s) * .1; }
+  if (u.stick && kind !== 'wave') { const h = Math.cos(t), at = new THREE.Vector3(.235, -.045 + (go ? Math.max(0, h) * .035 : 0), .2 + s * .13); reach(p, 1, at, .30); u.stick.visible = true; const lean = go ? s * .16 - .04 : -.05; p.updateMatrixWorld(true); tq.setFromEuler(E0.set(lean, 0, .03)).premultiply(p.getWorldQuaternion(q0)); u.stick.quaternion.copy(u.arms[1].k.getWorldQuaternion(q1).invert().multiply(tq)); }
+}
+const E0 = new THREE.Euler(), q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(); let cane = null;
+// Someone's stick, held in the left hand. The handle lies in the palm.
+export function giveStick(p) { cane ??= new Builder(M.wood ?? M.matte).rod([0, .02, 0], [0, -.80, 0], .0115, '#5a3a22').rod([0, .025, -.05], [0, .025, .06], .0125, '#4a2e1a').ball(0, -.80, 0, .015, .015, .015, '#1c1a18').geometry(); const m = new THREE.Mesh(cane, figure); m.castShadow = true; m.visible = false; m.position.set(0, -.315, .012); p.userData.arms[1].k.add(m); p.userData.stick = m; }
+function pose_(p, kind, t, amount) {
   const { hips, legs, arms, torso, look } = p.userData, set = (o, x = 0, z = 0) => o.rotation.set(x, 0, z), seated = !['idle', 'walk', 'wave', 'cheer', 'air', 'talk', 'crouch'].includes(kind);
   hips.position.y = .9; hips.rotation.set(0, 0, 0); torso.rotation.set(0, 0, 0);
   if (kind === 'walk') {
@@ -103,13 +117,29 @@ export function pose(p, kind, t = 0, amount = 1) {
   }
   if (kind === 'idle' || kind === 'wave' || kind === 'talk') { const q = Math.sin(t * .55), z = q * .028; hips.rotation.z = z; torso.rotation.set(breath, Math.sin(t * .37) * .07, -z * 1.4); for (const [i, l] of legs.entries()) { set(l.a, -.02, -z + (i ? .035 : -.035)); set(l.k, .04 + Math.max(0, i ? q : -q) * .16); } set(arms[0].a, .04 + breath, -.11 - z * .5); set(arms[1].a, .03 - breath, .11 - z * .5); set(arms[0].k, -.22 - breath * 2); set(arms[1].k, -.26 + breath * 2); if (kind === 'wave') { set(arms[0].a, 0, -2.6 + Math.sin(t * 6) * .1); set(arms[0].k, 0, (look.prop === 'aunty' ? 0 : -.35) + Math.sin(t * 6 - .6) * .3); } if (kind === 'talk') { const g = Math.sin(t * 2.3), k = Math.sin(t * 3.1 + 1); set(arms[1].a, -.42 - g * .16, .16 + k * .08); set(arms[1].k, -1.15 + k * .32); set(arms[0].a, -.16 + k * .08, -.12); set(arms[0].k, -.55 - g * .22); torso.rotation.y += g * .05; } if (look.prop === 'bride') { if (kind === 'idle') clasp(p); else if (kind === 'wave') { const w = arms[0].a.quaternion.clone(), e = arms[0].k.quaternion.clone(); clasp(p); arms[0].a.quaternion.copy(w); arms[0].k.quaternion.copy(e); } else { const w = arms[1].a.quaternion.clone(), e = arms[1].k.quaternion.clone(); clasp(p); arms[1].a.quaternion.copy(w); arms[1].k.quaternion.copy(e); } } return; }
   if (!seated) { for (const l of legs) { set(l.a, kind === 'air' ? -.5 : 0); set(l.k, kind === 'air' ? .9 : 0); } set(arms[0].a, .02, -.1); set(arms[1].a, .02, .1); set(arms[0].k, -.18); set(arms[1].k, -.18); if (kind === 'wave') { set(arms[0].a, 0, -2.75 + Math.sin(t * 6) * .22); set(arms[0].k, 0, look.prop === 'aunty' ? 0 : -.3); } if (kind === 'cheer') for (const i of [0, 1]) set(arms[i].a, 0, (i ? 1 : -1) * (2.7 + Math.sin(t * 9) * .2)); return; }
-  hips.position.y = 0; const S = { sit: [-1.5, 1.45, -.55, -1.1, .1], tuk: [-1.52, 1.0, -.95, -.42, .1], bike: [-1.05, 1.35, -1.0, -.12, .22], cycle: [-1, 1.2, -1.15, 0, .3], tractor: [-1.3, 1.1, -.95, -.5, .1], car: [-1.5, .42, -1.1, -.62, .02], drink: [-1.5, 1.45, -.6, -1.2, .02], pillion: [-1.15, 1.45, -.75, -.5, .12], guest: [-1.5, .42, -.5, -1, .02] }[kind] ?? [-1.5, 1.45, -.5, -1, 0];
+  hips.position.y = 0; const S = { sit: [-1.5, 1.45, -.55, -1.1, .1], tuk: [-1.52, 1.0, -.95, -.42, .1], bike: [-1.05, 1.35, -1.0, -.12, .22], cycle: [-1, 1.2, -1.15, 0, .3], tractor: [-1.3, 1.1, -.95, -.5, .1], car: [-1.5, .42, -1.1, -.62, .02], drink: [-1.5, 1.45, -.6, -1.2, .02], pillion: [-1.15, 1.45, -.75, -.5, .12], guest: [-1.5, .42, -.5, -1, .02] }[WHEEL.includes(kind) ? 'car' : kind] ?? [-1.5, 1.45, -.5, -1, 0];
   hips.rotation.x = S[4]; for (const i of [0, 1]) { const k = i ? 1 : -1, turn = kind === 'cycle' ? Math.sin(t + i * Math.PI) * .42 : 0; set(legs[i].a, S[0] - S[4] + turn, k * (kind === 'bike' || kind === 'pillion' ? .3 : .1)); set(legs[i].k, S[1] - turn * .8); set(arms[i].a, S[2], k * -.12 + (kind === 'bike' || kind === 'cycle' ? k * .2 : 0)); set(arms[i].k, S[3]); }
   // Hands on the handlebar or the wheel.
-  if (GRIPS[kind]) for (const i of [0, 1]) reach(p, i, new THREE.Vector3((i ? 1 : -1) * GRIPS[kind][0], GRIPS[kind][1], GRIPS[kind][2]), .3);
+  if (GRIPS[kind]) for (const i of [0, 1]) { const g = GRIPS[kind], s = i ? 1 : -1, way = g => turned([g[0] * s, g[1], g[2]], S[4]), pole = g.flat && kind !== 'cycle' ? [s, -.45, -.3] : [s * .8, -1, -.35];
+    if (p.userData.hands) { const r = p.userData.hands[i].grips.at(-1).userData.r; show(p.userData.hands[i], r); lay(p, i, [(i ? -1 : 1) * HOLD(r), -.062, 0], way(g.at), way(g.thumb), pole); } else { const q = way(g.at); reach(p, i, v3([q[0] + (g.flat ? 0 : s * .03), q[1] + (g.flat ? .03 : 0), q[2]]), .31, g.flat ? [s, .1, -.2] : [s * .8, -1, -.35]); } }
   if (kind === 'sit' || kind === 'guest') for (const i of [0, 1]) rest(p, i); if (kind === 'cards') { rest(p, 0, 0); hold(p, 0, [-.052, .275, .27], UPWARD, .012); hold(p, 1, [.052, .275, .27], UPWARD, .012); }
 }
 
+// A leg bent so that the ankle stands z ahead of the hip and y below it.
+const THIGH = .41, SHIN = .47;
+export function plant(l, z, y, out = 0) { const d = Math.min(THIGH + SHIN - .002, Math.hypot(z, y)), k = Math.PI - Math.acos((THIGH * THIGH + SHIN * SHIN - d * d) / (2 * THIGH * SHIN)), a = Math.atan2(z, y) + Math.acos((THIGH * THIGH + d * d - SHIN * SHIN) / (2 * THIGH * d)); l.a.rotation.set(-a, 0, out); l.k.rotation.set(k, 0, 0); }
+// Low to the ground, standing still or creeping. t: phase of the steps, go: 0 to 1.
+export function sneak(p, t, go, idle) {
+  const { hips, legs, arms, torso, look } = p.userData, s = Math.sin(t), c = Math.cos(t), b = Math.sin(idle * 1.7) * .012, w = look.skirt ? .55 : 1, y = .575 + .055 * go + Math.abs(c) * .018 * go; hips.position.y = y; hips.rotation.set(.34, s * .1 * go, 0); torso.rotation.set(.16 + b, -s * .16 * go, 0);
+  [s, -s].forEach((f, i) => { const swing = Math.max(0, i ? -c : c) * go, stand = i ? -.13 : .15, z = stand * (1 - go) + f * .24 * go * w; plant(legs[i], z, y - .035 - swing * .11, (i ? 1 : -1) * .1); legs[i].a.rotation.x -= .34; });
+  [s, -s].forEach((f, i) => { const k = i ? 1 : -1; arms[i].a.rotation.set(-.62 - f * -.22 * go + b, 0, k * .16); arms[i].k.rotation.set(-1.0 - b * 2, 0, 0); });
+}
+// In the air. up: how fast one rises, run: 0 from standing, 1 at full speed, lead: which leg goes first.
+export function leap(p, up, run, lead) {
+  const { hips, legs, arms, torso, look } = p.userData, r = Math.max(0, Math.min(1, up / 3.4)), f = Math.max(0, Math.min(1, -up / 3.6)), top = 1 - Math.max(r, f), w = look.skirt ? .5 : 1, q = run, m = 1 - run; hips.position.y = .9; hips.rotation.set(.05 + .12 * q - .06 * f, 0, 0); torso.rotation.set(.04 + .12 * top + .1 * f, 0, 0);
+  for (const i of [0, 1]) { const first = i === lead, k = i ? 1 : -1, l = legs[i], a = arms[i], R = first ? [-1.15 - .1 * top + .45 * f, .95 + .25 * top - .65 * f] : [.52 - .25 * top - .55 * f, .75 + .45 * top - .55 * f], J = [.1 * r - .62 * top - .42 * f, .22 * r + 1.12 * top + .5 * f]; l.a.rotation.set((R[0] * q + J[0] * m) * w, 0, k * (.04 + .06 * f)); l.k.rotation.set((R[1] * q + J[1] * m) * (.4 + .6 * w), 0, 0);
+    a.a.rotation.set(m * (-2.35 * r - 1.25 * top - .55 * f) + q * (first ? .75 : -1.15) * (1 - .5 * f), 0, k * (.18 + .3 * top + .62 * f)); a.k.rotation.set(-.35 - .35 * top - .8 * q * (1 - f), 0, 0); }
+}
 // Ease from the pose a person was in towards the one just set. k: 1 takes the new pose at once.
 export function settle(p, k) {
   const { hips, torso, legs, arms } = p.userData, list = p.userData.joints ??= [hips, torso, ...legs.flatMap(l => [l.a, l.k]), ...arms.flatMap(l => [l.a, l.k])].map(o => ({ o, q: o.quaternion.clone(), y: o.position.y }));
@@ -126,13 +156,14 @@ export function reach(p, i, target, tip = .284, pole = [i ? .75 : -.75, -1, -.35
   return v3([0, -1, 0]).applyQuaternion(k.quaternion).applyQuaternion(a.quaternion);
 }
 // Put a spot on the hand at a point, thumb side along thumb, and let the wrist turn no more than it has to.
-export function lay(p, i, spot, target, thumb) {
+export function lay(p, i, spot, target, thumb, pole) {
   const h = p.userData.hands[i], A = v3(thumb).normalize(), T = v3(target), F = v3([0, 0, 1]), m = new THREE.Matrix4(); let dir = F.clone();
-  for (let n = 0; n < 5; n++) { F.copy(dir).addScaledVector(A, -dir.dot(A)).normalize(); m.makeBasis(v3().crossVectors(A, F), F.clone().negate(), A); dir = reach(p, i, T.clone().sub(v3(spot).applyMatrix4(m)), WRIST); }
+  for (let n = 0; n < 5; n++) { F.copy(dir).addScaledVector(A, -dir.dot(A)).normalize(); m.makeBasis(v3().crossVectors(A, F), F.clone().negate(), A); dir = reach(p, i, T.clone().sub(v3(spot).applyMatrix4(m)), WRIST, pole); }
   F.copy(dir).addScaledVector(A, -dir.dot(A)).normalize(); m.makeBasis(v3().crossVectors(A, F), F.clone().negate(), A); const { a, k } = p.userData.arms[i]; h.w.quaternion.copy(tq.copy(a.quaternion).multiply(k.quaternion).invert().multiply(new THREE.Quaternion().setFromRotationMatrix(m)));
 }
 const show = (h, grip) => { h.open.visible = !grip; for (const g of h.grips) g.visible = g.userData.r === grip; };
 const hold = (p, i, at, up, r) => { show(p.userData.hands[i], r); lay(p, i, [(i ? -1 : 1) * HOLD(r), -.055, 0], at, up); };
+export const clench = (p, on) => { for (const h of p.userData.hands ?? []) show(h, on ? h.grips.at(-1).userData.r : 0); }; // both fists
 export const grasp = hold, openHand = (p, i) => { if (p.userData.hands) show(p.userData.hands[i], 0); };
 // A hand resting on its thigh.
 function rest(p, i, bend = 0) { const s = i ? 1 : -1; if (p.userData.hands) { show(p.userData.hands[i], 0); lay(p, i, [i ? -.0145 : .0145, -.034, .004], [s * .118, .056 + bend, .245], [-s, 0, .25]); } else reach(p, i, v3([s * .118, .075, .26])); }

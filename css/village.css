@@ -3,7 +3,7 @@
 #myCars .mapKey { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; font-size: 13.5px; color: #c9ccd2; }
 #myCars .mapKey span { display: inline-flex; align-items: center; gap: 6px; }
 #myCars .mapKey i { width: 13px; height: 13px; border-radius: 50%; border: 2px solid #14161a; box-sizing: border-box; flex: none; }
-#myCars .own { width: 19px !important; border-radius: 5px !important; background: #7c3aed; border-color: #fff !important; } #myCars .place { background: #f7b925; } #myCars .ask { background: #59b7ff; } #myCars .me { background: #fff; }
+#myCars .own { width: 19px !important; border-radius: 5px !important; background: #7c3aed; border-color: #fff !important; } #myCars .place { background: linear-gradient(90deg, #d93a3a 33%, #2f6fd0 33% 66%, #2f8f4a 66%); border-radius: 4px !important; border-color: #fff !important; } #myCars .ask { background: #59b7ff; } #myCars .me { background: #fff; }
 #myCars .cars { display: flex; flex-wrap: wrap; gap: 7px; }
 #myCars button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 5px 14px 5px 7px; font-size: 14.5px; border-radius: 14px; text-align: left; color: #f3edff; background: rgb(124 58 237 / .28); border: 1px solid rgb(178 142 255 / .5); }
 #myCars button b { font-weight: 700; } #myCars button span { color: #cdb9ff; font-variant-numeric: tabular-nums; } #myCars button img { width: 40px; height: 32px; }

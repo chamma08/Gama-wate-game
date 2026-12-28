@@ -15,7 +15,7 @@ function words(text, ink, w) { const c = document.createElement('canvas'); c.wid
 export class Patrol {
   constructor(scene, world, kind, crew = 2) {
     this.kind = kind; this.world = world; this.crew = crew; this.s = 0; this.re = 0; this.stuck = 0; this.back = 0; this.t = Math.random() * 9; this.siren = true; const police = kind === 'police', v = this.v = new Vehicle(scene, 'van', 0, 0, 0, police ? '#20407c' : '#f4f4ef'); v.npc = true; v.patrol = this;
-    this.man = person({ ...seatedLook(police ? OFFICER(3) : MEDIC), fine: false }); v.driver.add(this.man); pose(this.man, v.pose);
+    this.man = person({ ...seatedLook(police ? OFFICER(3) : MEDIC), fist: true, fine: false }); v.driver.add(this.man); pose(this.man, v.pose);
     const b = new Builder(M.paint), c = police ? '#f3f5f7' : '#c8372b'; for (const s of [-1, 1]) { b.box(s * .862, .74, -.7, .012, .17, 2.6, c, { shade: 0 }); if (!police) b.box(s * .87, 1.0, -1.15, .01, .32, .1, c, { shade: 0 }).box(s * .87, 1.11, -1.15, .01, .1, .32, c, { shade: 0 }); } b.box(0, 1.9, .62, 1.1, .05, .26, '#23262a'); const m = b.mesh({ material: gloss }); v.lean.add(m);
     plates ??= { police: words('පොලීසිය  POLICE', '#ffffff', 1.7), aid: words('1990  සුවසැරිය', '#c8372b', 1.7) }; for (const s of [-1, 1]) { const q = new THREE.Mesh(...plates[police ? 'police' : 'aid']); q.position.set(s * .876, police ? 1.0 : .56, police ? -.75 : -.5); q.rotation.y = s * Math.PI / 2; v.lean.add(q); }
     const lamp = x => { const l = new THREE.Mesh(new THREE.BoxGeometry(.42, .13, .22), new THREE.MeshBasicMaterial({ toneMapped: false })); l.position.set(x, 2.0, .62); v.lean.add(l); return l; }; this.lamps = [lamp(-.27), lamp(.27)];

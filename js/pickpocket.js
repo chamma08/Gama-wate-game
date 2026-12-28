@@ -8,6 +8,7 @@ import { save, store } from './save.js';
 import { HURT, rupees } from './text.js';
 import { V } from './village-text.js';
 import { sfx } from './audio.js';
+import { carrying, tuck } from './arrest.js';
 
 const hyp = Math.hypot, rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const RICH = 18000, SURE = 20000, MOST = 8000; // when it begins, when it is likely, the most that is ever taken
@@ -17,7 +18,7 @@ const LOOKS = [{ skin: 2, top: '#25272d', bottom: '#33383f', hair: '#0f0d0c', ca
 const dark = { material: { color: { set() {} } } };
 function getaway(scene, world, look) {
   const v = new Vehicle(scene, 'bike', 0, 0, 0, '#22252a'), p = Object.create(Patrol.prototype); v.npc = true; Object.assign(p, { kind: 'getaway', world, crew: 0, s: 0, re: 0, stuck: 0, back: 0, t: 0, siren: false, v, lamps: [dark, dark] });
-  p.man = person({ ...seatedLook({ skin: 1, top: '#4a2b25', bottom: '#2b2f36', hair: '#0f0d0c', helmet: '#16181c' }), fine: false }); v.driver.add(p.man); pose(p.man, v.pose); p.mate = person({ ...seatedLook(look), fine: false }); p.mate.visible = false; v.seat.add(p.mate); pose(p.mate, 'pillion'); return p;
+  p.man = person({ ...seatedLook({ skin: 1, top: '#4a2b25', bottom: '#2b2f36', hair: '#0f0d0c', helmet: '#16181c' }), fist: true, fine: false }); v.driver.add(p.man); pose(p.man, v.pose); p.mate = person({ ...seatedLook(look), fine: false }); p.mate.visible = false; v.seat.add(p.mate); pose(p.mate, 'pillion'); return p;
 }
 
 export class Pickpocket {
@@ -80,23 +81,23 @@ export class Pickpocket {
     const S = this.street, w = this.walker, a = b.a, dx = w.x - a.x, dz = w.z - a.z, l = hyp(dx, dz) || 1; save.pick.day = save.day; a.h = a.face = Math.atan2(dx, dz); a.play('jab', { rate: .8 }); sfx.swish?.(); S.mad = S.t + 6;
     if (S.guarding() || S.swing && !S.swing.hit) { sfx.punch(.5); a.vx = -dx / l * 4; a.vz = -dz / l * 4; store(); this.popup(V.blocked); S.law.karma(2, true); return this.slink(b); }
     const n = clamp(Math.round(save.bank * rnd(.15, .35) / 50) * 50, 50, MOST); save.bank -= n; save.pick.held = n; store(); S.reel = .45; w.vx = dx / l * 2.6; w.vz = dz / l * 2.6; this.shake(.1); sfx.punch(.35); this.puffs.burst(w.x, w.y + 1.1, w.z, 4, '#d8c9a0', .13, .4);
-    this.stage = 'run'; b.t = 0; b.look_ = 0; b.bag = this.bag(); a.p.userData.hips.add(b.bag); const far = o => [...Array(12)].map(() => roadSpot(o, 45, 120, () => false)).sort((p, q) => hyp(q[0] - w.x, q[1] - w.z) - hyp(p[0] - w.x, p[1] - w.z))[0]; b.goal = far(w);
+    this.stage = 'run'; b.t = 0; b.look_ = 0; b.bag = this.bag(); tuck(a.p, b.bag); a.tweak = carrying(b); a.face = null; const far = o => [...Array(12)].map(() => roadSpot(o, 45, 120, () => false)).sort((p, q) => hyp(q[0] - w.x, q[1] - w.z) - hyp(p[0] - w.x, p[1] - w.z))[0]; b.goal = far(w);
     if (Math.random() < this.friends) { const s = [1, 2, 3, 4].map(() => roadSpot(a, 24, 60, this.seen)).find(s => hyp(s[0] - w.x, s[1] - w.z) > 18); if (s) { this.bike = getaway(this.scene, this.world, this.look); this.bike.put(...s); this.bike.to = far(w); } }
     this.popup(V.snatched(rupees(n))); const t = this.trail = { o: a, off: false, get x() { return this.off ? w.x : this.o.x; }, get z() { return this.off ? w.z : this.o.z; }, name: V.him, quiet: true }; this.goTo(t); setTimeout(() => { if (this.b === b) this.cry(HURT.thief); }, 500);
   }
   // Somebody who stands near shouts.
   cry(t) { const w = this.walker, c = this.street.near(w.x, w.z, 26, c => c.p.scale.x > .9)[0]; if (c) { c.wary = this.street.t_ + 6; this.voice(c, c.p.userData.look?.female, t, () => new THREE.Vector3(c.x, (c.y ?? 0) + 1.95, c.z), true); } }
-  bag() { this.shape ??= new Builder(M.paint).round(0, 0, 0, .2, .17, .08, .035, '#6b4526').box(0, .06, .045, .2, .015, .012, '#d9a441').mesh({ material: gloss }); const m = this.shape.clone(); m.position.set(.24, .16, .1); return m; }
+  bag() { this.shape ??= new Builder(M.paint).round(0, 0, 0, .2, .17, .08, .035, '#6b4526').box(0, .06, .045, .2, .015, .012, '#d9a441').mesh({ material: gloss }); const m = this.shape.clone(); return m; }
   riding(dt, pb) {
     const p = this.bike, v = p.v, S = this.street, d = hyp(v.x - pb.x, v.z - pb.z), car = this.me.vehicle; this.rode += dt; p.tick(dt, { x: p.to[0], z: p.to[1] }, { top: Math.min(11.5, 4 + this.rode * 1.6) }); this.b.a.x = v.x; this.b.a.z = v.z; if (S.story.busy) return this.clear();
     if (hyp(p.to[0] - v.x, p.to[1] - v.z) < 12) p.to = roadSpot(v, 55, 130, () => false); if (d < (car ? car.r + 1.9 : 1.5)) { const b = this.b, s = Math.sin(v.h), c = Math.cos(v.h); sfx.crash(); b.a.put(v.x + c * 1.1, v.z - s * 1.1, v.h); b.a.p.visible = true; p.mate.visible = false; this.bike = null; this.leaves?.v.group.removeFromParent(); this.leaves = p; p.t0 = 0; return this.caught(b, true); } if (d > 135 || this.rode > 100) this.escaped();
   }
   // Got him: everything comes back.
   caught(b, fell) {
-    const n = save.pick.held, S = this.street, a = b.a; this.b = null; this.stage = ''; this.seenHim = false; if (this.bike) this.unbike(); this.over(); this.wait = rnd(120, 200); b.bag?.removeFromParent(); if (fell) { S.fall(b, a.x - this.me.body.x, a.z - this.me.body.z, 3.4); b.then = 'cower'; } else S.set(b, 'cower'); b.for = 6; S.say(b, HURT.giveUp); sfx.cheer?.(.4);
+    const n = save.pick.held, S = this.street; this.b = null; this.stage = ''; this.seenHim = false; if (this.bike) this.unbike(); this.over(); this.wait = rnd(120, 200); const bag = b.bag; b.bag = null; S.arrest.begin(b, { fell, bag, mine: true }); sfx.cheer?.(.4);
     save.bank += n; save.pick.held = 0; save.respect += 1; S.law.karma(7); store(); setTimeout(() => { sfx.pay(); this.popup(V.back(rupees(n))); this.cry(HURT.hero); }, 1200);
   }
   // Hit by the player: before, that is the end of it. Afterwards he lets go of the money.
-  struck(b, dx, dz) { if (b !== this.b) { if (b.state !== 'cower') this.street.fall(b, dx, dz, 3); return; } if (this.stage === 'run') return this.caught(b, true); if (this.stage === 'ride') return; this.b = null; this.stage = ''; this.seenHim = false; save.pick.day = save.day; store(); this.wait = rnd(90, 160); this.popup(V.drove); this.street.fall(b, dx, dz, 3.4); b.then = 'slink'; this.street.say(b, HURT.enoughNow); }
+  struck(b, dx, dz) { if (b !== this.b) { if (b.state !== 'cower') this.street.fall(b, dx, dz, 3); return; } if (this.stage === 'run') return this.caught(b, !!this.me.vehicle); if (this.stage === 'ride') return; this.b = null; this.stage = ''; this.seenHim = false; save.pick.day = save.day; store(); this.wait = rnd(90, 160); this.popup(V.drove); this.street.fall(b, dx, dz, 3.4); b.then = 'slink'; this.street.say(b, HURT.enoughNow); }
   escaped() { const n = save.pick.held; this.popup(V.gone(rupees(n))); const b = this.b; this.b = null; this.stage = ''; if (b && !b.gone) this.street.drop(b); this.unbike(); this.over(); this.wait = rnd(120, 200); }
 }

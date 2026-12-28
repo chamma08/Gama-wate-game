@@ -59,6 +59,7 @@ export class Grass {
   }
   green(a, c) { const key = a * 4096 + c; let v = this.tiles.get(key); if (v === undefined) { v = 0; const n = TILE / CELL, i0 = a * n, j0 = c * n; for (let i = 0; i <= n && !v; i += 2) for (let j = 0; j <= n; j += 2) if (this.data[((((j0 + j) % RES + RES) % RES) * RES + (((i0 + i) % RES) + RES) % RES) * 4]) { v = 1; break; } this.tiles.set(key, v); } return v; }
   // For a device that cannot keep up: grass nearer only, then less of it, then none.
+  set(v) { this.mesh.visible = v > 0; this.short.value = v || 1; }
   lower() { const s = this.short; if (s.value > 2) this.mesh.visible = false; else s.value = s.value > 1 ? 2.2 : 1.5; }
   update(eye, camera, body) {
     if (!this.mesh.visible) return; this.eye.value.copy(eye); this.survey(eye); if (body) this.foot.value.set(body.x, body.y ?? 0, body.z);

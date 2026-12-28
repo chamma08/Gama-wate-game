@@ -11,10 +11,11 @@ import { save, store } from './save.js';
 import { sfx } from './audio.js';
 import { say, ready, lasts } from './voice.js';
 import { shown } from './lang.js';
-import { BUS, BUS_TALK, rupees } from './text.js';
+import { BUS, BUS_TALK, SHOP, rupees } from './text.js';
+import { MEAL, portion, eat } from './meals.js';
 
 const F = INSIDE.floor, hyp = Math.hypot, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = (k, dt) => 1 - Math.exp(-k * dt), at = new THREE.Vector3(), nameAt = i => PLACES.find(p => p.key === STOPS[i].place).name;
-const KEEPER = { x: STAND.x, z: STAND.z + 2.1 }, GRANNY = { skin: 0, top: '#c9b8d8', bottom: '#8a5a77', sash: '#c9b8d8', skirt: true, female: true, hair: '#b9b4ac', style: 'bun' }, SELLER = { skin: 2, top: '#e9e6dc', bottom: '#35617c', skirt: true, hair: '#151210', moustache: true };
+const VADAI = MEAL.tray[0], KEEPER = { x: STAND.x, z: STAND.z + 2.1 }, GRANNY = { skin: 0, top: '#c9b8d8', bottom: '#8a5a77', sash: '#c9b8d8', skirt: true, female: true, hair: '#b9b4ac', style: 'bun' }, SELLER = { skin: 2, top: '#e9e6dc', bottom: '#35617c', skirt: true, hair: '#151210', moustache: true };
 // Shifts: where to stop and in which order, and the pay for the day. need: how many shifts somebody must have driven before.
 export const SHIFTS = { town: { halts: [7, 6, 9, 5, 1], base: 450, need: 0 }, coast: { halts: [4, 3, 8, 0, 7, 1], base: 800, need: 1 }, night: { halts: [9, 10, 0, 3, 4, 1], base: 1100, need: 3, night: true } };
 
@@ -106,7 +107,7 @@ function openRide(B, v, cabin) {
   function live(q) { q.live = true; const p = cabin.low(q.rig ? q : (cabin.rigOf(q), q)); if (q.rig !== p) q.rig.visible = false; p.visible = true; p.position.set(q.x, q.y, q.z); p.rotation.set(0, 0, 0); if (p.parent !== cabin.body) cabin.body.add(p); if (q.sat) q.sat.visible = false; pose(p, 'sit', q.t); settle(p, 1); }
   const pay = n => { save.bank -= Math.min(save.bank, n); store(); sfx.pay(); };
   function* sells() {
-    seller = { look: SELLER, rig: person(SELLER), size: 1, x: -.1, z: -3.3, y: F, h: 0, phase: 0, t: 0, aboard: true, state: 'path', path: [[-.1, hero.z - .6]], then: 'hold', loose: true, pace: 1 }; const basket = tray(); seller.rig.userData.hips.add(basket); seller.after = r => { for (const i of [0, 1]) reach(r, i, at.set((i ? 1 : -1) * .19, .15, .27), .3); }; cabin.body.add(seller.rig); cabin.list.push(seller); const S = BUS_TALK.seller; yield pause(tellAll(seller, S[0], 'fish')); yield () => seller.state === 'hold'; seller.face = hero.x > 0 ? 1.2 : -1.2; const c = choose(BUS.who.seller, shown(S[0]), [['yes', BUS.buy(rupees(40)), save.bank < 40], ['no', BUS.noThanks]]), A = asking; yield c; if (A.pick === 'yes') { pay(40); B.feed(16, 4); sfx.bite(); tellAll(seller, S[1], 'fish'); bought = true; arm = 1.6; } else tellAll(seller, S[2], 'fish'); yield pause(1.6);
+    seller = { look: SELLER, rig: person(SELLER), size: 1, x: -.1, z: -3.3, y: F, h: 0, phase: 0, t: 0, aboard: true, state: 'path', path: [[-.1, hero.z - .6]], then: 'hold', loose: true, pace: 1 }; const basket = tray(); seller.rig.userData.hips.add(basket); seller.after = r => { for (const i of [0, 1]) reach(r, i, at.set((i ? 1 : -1) * .19, .15, .27), .3); }; cabin.body.add(seller.rig); cabin.list.push(seller); const S = BUS_TALK.seller; yield pause(tellAll(seller, S[0], 'fish')); yield () => seller.state === 'hold'; seller.face = hero.x > 0 ? 1.2 : -1.2; const c = choose(BUS.who.seller, shown(S[0]), [['yes', `${BUS.buy(rupees(VADAI))} (${SHOP.energy(portion('tray')[0])})`, save.bank < VADAI], ['no', BUS.noThanks]]), A = asking; yield c; if (A.pick === 'yes') { pay(VADAI); eat('tray'); sfx.bite(); tellAll(seller, S[1], 'fish'); bought = true; arm = 1.6; } else tellAll(seller, S[2], 'fish'); yield pause(1.6);
     seller.path = [[-.1, 1.2]]; seller.state = 'path'; yield () => seller.state === 'hold'; seller.face = 0; seller.leaving = true;
   }
   function* brakes() { const k = { t: 1.25 }; hold = k; v.stun = .55; sfx.traffic(true, 1, true); conduct(13); board.big(BUS.hold, 'bad'); yield () => (k.t -= step) <= 0 || k.done; hold = null; if (k.done) { board.big(BUS.held, 'good'); return; } hero.loose = true; hero.after = r => { r.userData.torso.rotation.x += .5; r.userData.hips.rotation.x += .2; }; sfx.bump(); B.shake(.1); board.big(BUS.stumble); yield pause(.8); hero.after = null; hero.loose = false; }

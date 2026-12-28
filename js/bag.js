@@ -5,13 +5,13 @@ import { BAG, SHOP as S, PALS, FARM, FISHING, NEEDS, rupees } from './text.js';
 import { save, store } from './save.js';
 import { reach } from './models.js';
 import { thing, item } from './feeding.js';
+import { MEAL, portion, nourish, marks, needs } from './meals.js';
 import { onLang } from './lang.js';
 import { acct } from './ledger.js';
 import { sfx } from './audio.js';
 
 const $ = id => document.getElementById(id), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), soft = v => { v = clamp(v, 0, 1); return v * v * (3 - 2 * v); }, el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids.filter(k => k != null)); return e; };
-// price, food, health, water
-export const ITEM = { biscuit: [60, 12], soda: [90, 6, 0, 45], bun: [70, 20], cake: [120, 28, 3], water: [70, 0, 0, 70], packet: [150, 60, 5, 5], juice: [80, 10, 6, 50], kottu: [220, 85], cheese: [300, 100, 4], fruit: [90, 18, 12, 18], syrup: [120, 0, 40], balm: [60, 0, 15] };
+export const ITEM = MEAL;
 export const GEAR = { torch: 450, cells: 80 }, ROOM = 20, LIGHT = 420; // seconds of light in one pair of batteries
 const HOW = { water: 'sip', soda: 'sip', juice: 'sip', syrup: 'sip', bun: 'eat', biscuit: 'eat', cake: 'eat', packet: 'eat', fruit: 'eat', balm: 'rub' }, ORDER = [...Object.keys(HOW), 'bottle', 'torch', 'cells'], BEST = { food: ['packet', 'cake', 'bun', 'fruit', 'biscuit', 'juice', 'soda'], water: ['water', 'juice', 'soda', 'fruit'] };
 export const keeps = k => ORDER.includes(k);
@@ -63,7 +63,7 @@ export class Bag {
 
   use(k) {
     if (!this.n(k)) return; if (k === 'torch') { this.toggle(); return this.draw(); } if (k === 'cells') { this.reload(); return this.draw(); } if (k === 'bottle') { this.closePanel(); return this.find('pot'); }
-    const [, e = 0, h = 0, w = 0] = ITEM[k], done = () => { if (!this.take(k)) return; if (k === 'water') save.kit.bottle = this.n('bottle') + 1; this.vitals.feed(e, h, w); this.popup([name(k), [e && S.energy(e), w && S.water(w), h && S.health(h)].filter(Boolean).join(' · ')].join('\n')); };
+    const done = () => { if (!this.take(k)) return; if (k === 'water') save.kit.bottle = this.n('bottle') + 1; this.popup(`${name(k)}\n${nourish(...portion(k))}`); };
     if (this.free()) { this.closePanel(); this.toil(HOW[k], done, k); } else { HOW[k] === 'sip' ? sfx.sip() : HOW[k] === 'eat' ? sfx.munch() : sfx.swish(); done(); this.draw(); }
   }
   reload() { if (!this.n('torch')) return this.popup(BAG.noTorch); if (save.torch.left > LIGHT * .95) return this.popup(BAG.stillFull); if (!this.take('cells')) return this.popup(BAG.dead); save.torch.left = LIGHT; this.weak = false; store(); sfx.clack(1300); this.popup(BAG.fresh); return true; }
@@ -84,17 +84,17 @@ export class Bag {
   // ---- the panel
   show(k) { if (k) this.pick = k; this.pics ??= photos(this.renderer); this.openPanel(); this.draw(); const b = $('bagBody').querySelector('.kitSlot.on'); (b ?? $('bagClose')).focus({ preventScroll: true }); }
   offer(need) { const k = this.best(need); if (!k) return false; this.show(k); return true; }
-  effect(k) { const [, e, h, w] = ITEM[k] ?? []; return k === 'torch' ? BAG.charge(Math.ceil(save.torch.left / LIGHT * 100)) : k === 'cells' ? BAG.cells : k === 'bottle' ? BAG.bottle : [e && S.energy(e), w && S.water(w), h && S.health(h)].filter(Boolean).join(' · '); }
+  effect(k) { return k === 'torch' ? BAG.charge(Math.ceil(save.torch.left / LIGHT * 100)) : k === 'cells' ? BAG.cells : k === 'bottle' ? BAG.bottle : marks(k); }
   verb(k) { return k === 'torch' ? save.torch.on ? BAG.off : BAG.on : k === 'cells' ? BAG.load : k === 'bottle' ? BAG.pots : BAG[HOW[k]]; }
   photo(k) { const i = el('img'); i.src = this.pics?.[k] ?? ''; i.alt = ''; return i; }
   draw() {
     const have = ORDER.filter(k => this.n(k)); if (!have.includes(this.pick)) this.pick = have[0] ?? ''; const n = this.count, p = this.pick, body = $('bagBody'), top = body.scrollTop; $('bagRoom').textContent = BAG.room(n, ROOM); $('bagRoom').className = n >= ROOM ? 'full' : '';
-    const needs = el('div', 'kitNeeds', ...['health', 'food', 'water'].map(k => { const v = Math.round(this.vitals.value(k)), m = el('i', k, el('b')); m.firstChild.style.transform = `scaleX(${v / 100})`; m.setAttribute('role', 'meter'); m.setAttribute('aria-label', NEEDS[k]); m.setAttribute('aria-valuenow', v); return el('div', v < 25 ? 'low' : '', el('span', '', NEEDS[k]), m); }));
-    const grid = el('div', 'kitGrid', ...have.map(k => { const b = el('button', `kitSlot${k === p ? ' on' : ''}`, this.photo(k), el('span', '', name(k)), this.n(k) > 1 ? el('em', '', `×${this.n(k)}`) : null); b.type = 'button'; b.dataset.k = k; b.setAttribute('aria-pressed', k === p); b.onclick = () => { const twice = this.pick === k && matchMedia('(pointer: fine)').matches; this.pick = k; if (twice) return this.use(k); sfx.tick(); this.draw(); $('bagBody').querySelector(`[data-k="${k}"]`)?.focus({ preventScroll: true }); }; return b; }));
+    const bars = this.bars ??= needs(['health', 'food', 'water']); bars.classList.add('kitNeeds'); bars.preview(MEAL[p] ? p : ''); bars.redraw();
+    const grid = el('div', 'kitGrid', ...have.map(k => { const b = el('button', `kitSlot${k === p ? ' on' : ''}`, this.photo(k), el('span', '', name(k)), MEAL[k] ? marks(k) : null, this.n(k) > 1 ? el('em', '', `×${this.n(k)}`) : null); b.type = 'button'; b.dataset.k = k; b.setAttribute('aria-pressed', k === p); b.onclick = () => { const twice = this.pick === k && matchMedia('(pointer: fine)').matches; this.pick = k; if (twice) return this.use(k); sfx.tick(); this.draw(); $('bagBody').querySelector(`[data-k="${k}"]`)?.focus({ preventScroll: true }); }; return b; }));
     const go = p && el('button', 'main', this.verb(p)), off = p && p !== 'torch' && el('button', 'plain', BAG.toss); if (go) { go.type = 'button'; go.onclick = () => this.use(p); } if (off) { off.type = 'button'; off.onclick = () => { this.take(p); store(); sfx.tick(); this.draw(); }; }
     const info = p ? el('div', 'kitInfo', this.photo(p), el('div', '', el('h3', '', name(p)), el('p', '', this.effect(p))), el('div', 'kitDo', go, off || null)) : el('p', 'kitNone', BAG.none);
     const crops = Object.entries(save.bag).filter(([, [c]]) => c > 0), a = acct(), chip = (t, v) => el('li', '', el('span', '', t), el('b', '', v)), rest = el('div', 'kitRest', el('section', '', el('h3', '', BAG.crops), crops.length ? el('ul', '', ...crops.map(([k, [c]]) => chip(FARM.crops[k] ?? FISHING.names[k] ?? PALS.gifts[k] ?? k, `×${c}`))) : el('p', '', BAG.noCrops)), el('section', '', el('h3', '', BAG.purse), el('ul', '', chip(BAG.cash, rupees(save.bank)), a?.on ? chip(BAG.card, rupees(a.bal)) : null)));
-    body.replaceChildren(needs, el('div', 'kitMain', have.length ? grid : null, info), rest); body.scrollTop = top;
+    if (bars.parentNode === body) while (bars.nextSibling) bars.nextSibling.remove(); else body.replaceChildren(bars); body.append(el('div', 'kitMain', have.length ? grid : null, info), rest); body.scrollTop = top;
   }
 }
 

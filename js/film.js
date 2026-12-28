@@ -20,7 +20,7 @@ const target = (w, h, type = THREE.HalfFloatType, more = {}) => new THREE.WebGLR
 export class Film {
   // rich: also corner shading and sun rays
   constructor(renderer, { samples = 4, rich = true } = {}) {
-    Object.assign(this, { renderer, rich, on: true }); renderer.info.autoReset = false; onFilm.value = 1;
+    Object.assign(this, { renderer, rich, full: rich, on: true }); renderer.info.autoReset = false; onFilm.value = 1;
     this.scene = target(4, 4, THREE.HalfFloatType, { depthBuffer: true, samples }); if (rich) this.scene.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType);
     this.mips = Array.from({ length: 5 }, () => target(4, 4)); this.ups = Array.from({ length: 4 }, () => target(4, 4)); this.shade = target(4, 4, THREE.UnsignedByteType); this.soft = target(4, 4, THREE.UnsignedByteType); this.rays = target(4, 4); this.far = [target(4, 4), target(4, 4), target(4, 4)];
     const px = () => new THREE.Vector2(), T = null;
@@ -120,6 +120,8 @@ export class Film {
     }
     this.run(this.print, null, { size: this.scene, t: src, glow: ups[0].texture, shade: this.soft.texture, rays: this.rays.texture, bloom: .3 + .1 * dusk + .18 * night, dusk, night, tick: now * 60 % 97 | 0, away: this.far?.[1].texture ?? null, inv: camera.projectionMatrixInverse }); r.shadowMap.autoUpdate = auto;
   }
+  // 2: everything this device can have, 1: light and colours only, 0: nothing. What was thrown away is made again when it is next drawn to.
+  to(n) { const rich = n > 1 && this.full; if (rich !== this.rich) { this.rich = rich; if (rich) this.print.defines.RICH = 1; else delete this.print.defines.RICH; this.print.needsUpdate = true; if (!rich) for (const t of [this.shade, this.soft, this.rays, ...this.far]) t.dispose(); } if (this.on !== n > 0) { this.on = n > 0; onFilm.value = +this.on; if (!this.on) for (const t of [this.scene, ...this.mips, ...this.ups]) t.dispose(); } }
   // Give up the extras, then the film itself, when a device cannot keep up. Returns false when there is nothing left to give up.
   ease() {
     if (this.rich) { this.rich = false; delete this.print.defines.RICH; this.print.needsUpdate = true; for (const t of [this.shade, this.soft, this.rays, ...this.far]) t.dispose(); return true; }

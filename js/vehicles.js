@@ -1,5 +1,5 @@
 // Every vehicle the player can take, and walking. Heading 0 faces +z; forward is (sin h, cos h).
-import { tuk, motorbike, bicycle, car, van, lorry, bus, tractor, person, pose, settle, seatedLook } from './models.js';
+import { tuk, motorbike, bicycle, car, van, lorry, bus, tractor, person, pose, settle, seatedLook, leap, sneak } from './models.js';
 import { heroLook } from './looks.js';
 import { bayOf } from './parking.js';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = (k, dt) => 1 - Math.exp(-k * dt);
@@ -83,28 +83,34 @@ export class Walker {
     this.scene = scene; this.dress(heroLook());
     this.circles = [0]; this.r = .34; this.reset(-12, 111, 1.6);
   }
-  reset(x, z, h) { Object.assign(this, { x, z, h, vx: 0, vz: 0, y: 0, vy: 0, speed: 0, phase: 0, air: false, idle: 0, mix: 1, kind: '', land: 0, turn: 0, push: 0 }); }
+  reset(x, z, h) { Object.assign(this, { x, z, h, vx: 0, vz: 0, y: 0, vy: 0, speed: 0, phase: 0, air: false, idle: 0, mix: 1, kind: '', land: 0, turn: 0, push: 0, prep: 0, wind: 1, fast: 0, lead: 0, low: 0, duck: false, aim: null, thump: 0 }); }
   // Three figures: standing, at the wheel and with a glass in hand. New clothes take the place of the old ones wherever they are.
   dress(l) {
-    const old = [this.up, this.down, this.glass], now = [person({ ...l, hold: 'free' }), person(seatedLook(l)), person({ ...seatedLook(l), hold: true })]; now.forEach((p, i) => { const o = old[i], home = o ? o.parent : i === 1 ? null : this.scene; p.visible = o ? o.visible : i === 0; if (o) { p.position.copy(o.position); p.rotation.copy(o.rotation); o.removeFromParent(); } home?.add(p); });
+    const old = [this.up, this.down, this.glass], now = [person({ ...l, hold: 'free' }), person({ ...seatedLook(l), hold: 'free' }), person({ ...seatedLook(l), hold: true })]; now.forEach((p, i) => { const o = old[i], home = o ? o.parent : i === 1 ? null : this.scene; p.visible = o ? o.visible : i === 0; if (o) { p.position.copy(o.position); p.rotation.copy(o.rotation); o.removeFromParent(); } home?.add(p); });
     [this.up, this.down, this.glass] = now; this.look = l; pose(this.up, 'idle', 0); pose(this.down, this.ride ?? 'tuk'); pose(this.glass, 'sit', 0);
   }
   // dx, dz: wanted direction, length 0 to 1.
   update(dt, dx, dz, run, jump, world) {
-    const h0 = this.h, v0 = this.speed, want = run === true ? 6.4 : run || 2.7, k = ease(this.air ? 2 : 11, dt); this.vx += (dx * want - this.vx) * k; this.vz += (dz * want - this.vz) * k; this.x += this.vx * dt; this.z += this.vz * dt;
+    if (jump && this.duck) this.duck = jump = false; this.low += ((this.duck ? 1 : 0) - this.low) * ease(9, dt);
+    const h0 = this.h, v0 = this.speed, want = this.duck ? 1.45 : run === true ? 6.4 : run || 2.7, k = ease(this.air ? 1.2 : this.prep > 0 && v0 < 3 ? 4 : 11, dt); this.vx += (dx * want - this.vx) * k; this.vz += (dz * want - this.vz) * k; this.x += this.vx * dt; this.z += this.vz * dt;
     this.struck = resolve(this, this.circles, this.r, world, this); this.speed = Math.hypot(this.vx, this.vz);
-    const floor = world.town.height(this.x, this.z); if (jump && !this.air) { this.vy = 4.6; this.air = true; }
-    if (this.air) { this.vy -= 13 * dt; this.y += this.vy * dt; if (this.y <= floor && this.vy < 0) { this.y = floor; this.air = false; this.land = Math.min(1, -this.vy / 5); this.vy = 0; } } else this.y += (floor - this.y) * ease(16, dt);
-    if (Math.hypot(dx, dz) > .05) { const t = Math.atan2(dx, dz); this.h += Math.atan2(Math.sin(t - this.h), Math.cos(t - this.h)) * ease(11, dt); }
-    const stride = this.phase; this.phase += dt * (this.speed < .1 ? 0 : 3.1 + this.speed * 1.5); this.idle += dt; this.up.position.set(this.x, this.y, this.z); this.up.rotation.y = this.h;
-    const kind = this.air ? 'air' : this.speed > .25 ? 'walk' : 'idle'; if (kind !== this.kind) { this.kind = kind; this.mix = 0; } this.mix = Math.min(1, this.mix + dt * 3.4);
-    pose(this.up, kind, kind === 'walk' ? this.phase : this.idle, clamp((this.speed - 2.7) / 3.5, 0, 1)); this.crouch(dt); settle(this.up, this.mix < 1 ? ease(7 + 20 * this.mix, dt) : 1);
+    // The knees bend first, then the feet leave the ground.
+    const floor = world.town.height(this.x, this.z); if (jump && !this.air && !(this.prep > 0) && this.land < .5) { this.fast = clamp((this.speed - 1.6) / 3, 0, 1); this.prep = this.wind = .13 - .075 * this.fast; }
+    if (this.prep > 0 && (this.prep -= dt) <= 0) { this.prep = 0; this.vy = 4.5 + .35 * this.fast; this.air = true; this.lead = Math.sin(this.phase) > 0 ? 0 : 1; }
+    if (this.air) { this.vy -= 13 * dt; this.y += this.vy * dt; if (this.y <= floor && this.vy < 0) { this.y = floor; this.air = false; this.land = Math.min(1, -this.vy / 5); this.thump = this.land; this.vy = 0; if (this.fast > .4) this.phase = this.lead ? 4.4 : 1.25; } } else this.y += (floor - this.y) * ease(16, dt);
+    if (Math.hypot(dx, dz) > .05 && this.aim == null) { const t = Math.atan2(dx, dz); this.h += Math.atan2(Math.sin(t - this.h), Math.cos(t - this.h)) * ease(this.air ? 3 : 11, dt); } else if (this.aim != null) this.h += Math.atan2(Math.sin(this.aim - this.h), Math.cos(this.aim - this.h)) * ease(14, dt);
+    const stride = this.phase; this.phase += dt * (this.speed < .1 ? 0 : this.duck ? 2 + this.speed * 2.6 : 3.1 + this.speed * 1.5); this.idle += dt; this.up.position.set(this.x, this.y, this.z); this.up.rotation.y = this.h;
+    const go = this.speed > .25, kind = this.air ? 'air' : this.duck ? go ? 'sneak' : 'squat' : go ? 'walk' : 'idle'; if (kind !== this.kind) { this.kind = kind; this.mix = 0; } this.mix = Math.min(1, this.mix + dt * 3.4);
+    if (kind === 'air') leap(this.up, this.vy, this.fast, this.lead); else if (this.duck) sneak(this.up, this.phase, clamp(this.speed / 1.3, 0, 1), this.idle); else pose(this.up, kind, kind === 'walk' ? this.phase : this.idle, clamp((this.speed - 2.7) / 3.5, 0, 1)); if (this.aim != null && go && !this.air) { let r = Math.atan2(Math.sin(Math.atan2(this.vx, this.vz) - this.h), Math.cos(Math.atan2(this.vx, this.vz) - this.h)); if (Math.abs(r) > 1.7) { r -= Math.sign(r) * Math.PI; this.phase -= dt * 2 * (3.1 + this.speed * 1.5); } const { hips, torso } = this.up.userData; hips.rotation.y += r * .75; torso.rotation.y -= r * .75; } this.crouch(dt); settle(this.up, this.mix < 1 ? ease((kind === 'air' ? 12 : 7) + 20 * this.mix, dt) : 1);
     // Lean into turns, forward to speed up and back to stop.
     this.turn += (clamp(Math.atan2(Math.sin(this.h - h0), Math.cos(this.h - h0)) / Math.max(dt, .001) * this.speed * .012, -.22, .22) - this.turn) * ease(8, dt); this.push += (clamp((this.speed - v0) / Math.max(dt, .001) * .014, -.16, .16) - this.push) * ease(9, dt); this.up.rotation.set(this.push, this.h, -this.turn, 'YXZ');
     return !this.air && this.speed > .6 && Math.floor(this.phase / Math.PI) !== Math.floor(stride / Math.PI); // true on each footfall
   }
   // Knees give when the feet land after a jump.
-  crouch(dt) { if (this.land <= 0) return; const { hips, legs, torso } = this.up.userData, l = this.land; hips.position.y -= .13 * l; torso.rotation.x += .3 * l; for (const g of legs) { g.a.rotation.x -= .55 * l; g.k.rotation.x += 1.05 * l; } this.land = Math.max(0, l - dt * 3.6); }
+  crouch(dt) {
+    const { hips, legs, torso, arms } = this.up.userData, w = this.prep > 0 ? 1 - this.prep / this.wind * .5 : 0, l = Math.max(this.land * (1 - .45 * (this.fast ?? 0)), w); if (l <= 0) return; const deep = .27 * l; hips.position.y -= deep; torso.rotation.x += .32 * l;
+    for (const g of legs) { g.a.rotation.x -= .92 * l; g.k.rotation.x += 1.62 * l; } for (const [i, a] of arms.entries()) { a.a.rotation.x += (w ? .75 : .35) * l; a.a.rotation.z += (i ? 1 : -1) * .22 * l; } this.land = Math.max(0, this.land - dt * 3.1);
+  }
   board(v) { this.up.visible = false; this.down.visible = !v.hidden; if (!v.hidden) { v.driver.add(this.down); this.ride = v.pose; pose(this.down, v.pose); } }
   leave(v, world) {
     const fx = Math.sin(v.h), fz = Math.cos(v.h), side = v.r + .75, reach = Math.max(...v.circles) + v.r + .7;

@@ -3,6 +3,7 @@ import { LOTS } from './parking.js';
 import { NODES, EDGES, PLACES, WADIYA, PITCH } from './town.js';
 import { save, COSTS } from './save.js';
 import { T, LIFE, UPGRADES, MENU, rupees } from './text.js';
+import { marks, needs } from './meals.js';
 import { lasts } from './voice.js';
 import { shown } from './lang.js';
 
@@ -18,14 +19,14 @@ const talks = [...$('talks').children].map(p => ({ p, until: 0, who: null, at: n
 export function bubble(who, text, at, now, angry) { const b = talks.find(b => b.who === who) ?? talks.reduce((a, b) => b.until < a.until ? b : a); Object.assign(b, { who, at, until: now + Math.max(1.6 + text.length * .055, lasts(text) + .5) }); b.p.textContent = shown(text); b.p.classList.toggle('angry', !!angry); b.p.hidden = false; b.half = b.p.offsetWidth / 2 + 8; }
 export function placeBubbles(now, project) { for (const b of talks) { const s = b.who && now < b.until ? project(b.at()) : null; b.p.hidden = !s; if (!s) { if (now >= b.until) b.who = null; continue; } const x = Math.max(b.half, Math.min(innerWidth - b.half, s[0])); b.p.style.transform = `translate(${x.toFixed(1)}px,${s[1].toFixed(1)}px) translate(-50%,-100%) scale(${s[2].toFixed(3)})`; b.p.style.transformOrigin = '50% 100%'; } }
 export function chat(name, text) { $('chat').children[0].textContent = `${shown(name)}:`; $('chat').children[1].textContent = shown(text); }
-export function meal(id, left) { $('meal').hidden = left <= 0; if (last.meal !== id) { last.meal = id; $('meal').children[0].textContent = MENU.find(m => m.id === id).name; } $('meal').children[1].firstElementChild.style.transform = `scaleX(${left})`; }
+export function meal(id, left) { $('meal').hidden = left <= 0; if (last.meal !== id) { last.meal = id; $('meal').children[0].textContent = MENU.find(m => m.id === id).name; if (!$('meal').nextElementSibling.classList.contains('needs')) $('meal').after(needs()); } $('meal').children[1].firstElementChild.style.transform = `scaleX(${left})`; }
 export function clearHud() { for (const b of talks) { b.who = null; b.until = 0; b.p.hidden = true; } speechUntil = 0; hide('speech', true); $('pop').classList.remove('on'); }
 
-export function hud({ now, hour, sign = '', left, overtime, rides, hint, dist, prompt, second, third = '', vehicle, coarse, job }) {
+export function hud({ now, hour, sign = '', left, overtime, rides, hint, dist, prompt, second, third = '', vehicle, coarse, job, kind, duck }) {
   set('money', rupees(save.bank + (left != null ? rides.earned : 0))); const m = Math.floor(hour * 6) * 10; set('sky', sign); set('clock', `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`); set('day', LIFE.day(save.day));
   hide('timer', left == null); if (left != null) { const s = Math.max(0, Math.ceil(overtime ?? left)); set('timer', overtime != null ? `+${s}` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`); $('timer').classList.toggle('low', left < 20); }
   const r = rides.current ?? rides.offer; hide('card', !r && !job); if (job) { set('who', job.who); set('trait', job.trait); set('where', job.where); bar('mood', job.mood, 60, 30); } else if (r) { set('who', r.type.name); set('trait', r.type.trait); set('where', rides.current ? `${T.to(r.to.name)}, ${T.metres(dist)}` : T.fare(r.to.name, rupees(r.fare))); bar('mood', r.mood, 60, 30); }
-  set('hint', hint); if (now > speechUntil) hide('speech', true); hide('prompt', !prompt || coarse); if (prompt) { if (last.prompt !== prompt) { last.prompt = prompt; $('prompt').children[1].textContent = prompt; } } set('act', prompt); set('second', second); hide('third', !third); if (third) set('third', third);
+  set('hint', hint); if (now > speechUntil) hide('speech', true); hide('prompt', !prompt || coarse); if (prompt) { if (last.prompt !== prompt) { last.prompt = prompt; $('prompt').children[1].textContent = prompt; } } set('act', prompt); set('second', second); if (last.kind !== kind) $('second').dataset.k = last.kind = kind; if (last.duck !== duck) $('fourth').classList.toggle('on', last.duck = duck); hide('third', !third); hide('fourth', kind === 'horn'); if (third) set('third', third);
   hide('dash', !vehicle); if (vehicle) dash(vehicle);
 }
 
@@ -143,7 +144,8 @@ const arrow = (g, s) => { g.save(); g.shadowColor = 'rgba(0,0,0,0.65)'; g.shadow
 const trail = (g, path, w) => { if (!path || path.length < 2) return; g.save(); g.lineJoin = g.lineCap = 'round'; g.strokeStyle = 'rgba(30, 140, 255, 0.36)'; g.lineWidth = w * 1.7; g.beginPath(); path.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](mx(p.x), mz(p.z))); g.stroke(); g.strokeStyle = '#38a8ff'; g.lineWidth = w; g.stroke(); g.strokeStyle = 'rgba(210, 238, 255, 0.72)'; g.lineWidth = Math.max(2, w * .34); g.stroke(); g.restore(); };
 export function navigator(body, yaw, rides, fleet, path, goal, taxi, spots, marks = [], lost = []) {
   const g = $('mini').getContext('2d'), S = 320, z = Math.max(.42, .72 - Math.abs(body.speed) * .011); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#0f364a'; g.fillRect(0, 0, S, S); g.translate(S / 2, S * .6); g.scale(z, z); g.rotate(yaw - Math.PI); g.translate(-mx(body.x), -mz(body.z)); g.drawImage(base(), 0, 0); trail(g, path, 14);
-  for (const s of spots) if (!s.quiet) dot(g, mx(s.x), mz(s.z), 11, ({ garage: '#8fa3b5', work: '#5fae6a', house: '#f3efe6', clinic: '#e2503f', santa: '#ff3b2f', cake: '#ffb6c9', cracker: '#ffd23f', store: '#4fb3a5', bank: '#e2b04a', atm: '#4f8fe0', halt: '#3b82f6', keeper: '#f2c230', paint: '#e2568a' })[s.kind] ?? '#c98a4a'); for (const p of lost) dot(g, mx(p.x), mz(p.z), 13, '#ff3b2f', '#ffe3a1'); for (const m of marks) call(g, mx(m.x), mz(m.z), 30, m.main, Math.PI - yaw); { const own = garage_.list(); for (const v of fleet) if (v !== body && !own.includes(v)) dot(g, mx(v.x), mz(v.z), v.tint ? 17 : 9, v.tint ?? (v.own ? '#7fd48f' : '#eef1f2'), v.tint && '#fff'); } if (!rides.current && taxi) for (const s of rides.slots) if (s.ride) dot(g, mx(s.ride.from.x), mz(s.ride.from.z), 17, '#f7b925'); if (goal) dot(g, mx(goal.x), mz(goal.z), 19, '#ff4d7a', '#fff');
+  { // signs that would lie on top of one another give way to the more important one
+    const up = Math.PI - yaw, near = [], put = (k, x, z, s) => { if (Math.hypot(x - body.x, z - body.z) > 150 || near.some(q => Math.hypot(q[0] - x, q[1] - z) < 13)) return; near.push([x, z]); sign(g, k, mx(x), mz(z), s, { turn: up }); }; for (const p of PLACES) if (p !== goal) { const q = spot(p); put(p.key, q.x, q.z, 20); } for (const s of spots) if (!s.quiet) put(s.kind, s.x, s.z, 15); } for (const p of lost) dot(g, mx(p.x), mz(p.z), 13, '#ff3b2f', '#ffe3a1'); for (const m of marks) call(g, mx(m.x), mz(m.z), 30, m.main, Math.PI - yaw); { const own = garage_.list(); for (const v of fleet) if (v !== body && !own.includes(v)) v.tint ? dot(g, mx(v.x), mz(v.z), 17, v.tint, '#fff') : badge(g, v.kind, mx(v.x), mz(v.z), v.own ? 16 : 12, true, v.own ? '#2f8f4a' : '#4a5460', Math.PI - yaw); } if (!rides.current && taxi) for (const s of rides.slots) if (s.ride) dot(g, mx(s.ride.from.x), mz(s.ride.from.z), 17, '#f7b925'); if (goal) dot(g, mx(goal.x), mz(goal.z), 19, '#ff4d7a', '#fff');
   g.setTransform(1, 0, 0, 1, S / 2, S * .6); g.rotate(yaw - body.h); arrow(g, 19);
   // Subtle circular depth vignette around minimap rim
   g.setTransform(1, 0, 0, 1, 0, 0);
@@ -158,16 +160,17 @@ export function navigator(body, yaw, rides, fleet, path, goal, taxi, spots, mark
 }
 // Somebody who wants something
 function call(g, x, z, s, main, turn) { g.save(); g.translate(x, z); g.rotate(turn); g.beginPath(); g.arc(0, 0, s * .62, 0, 7); g.fillStyle = main ? '#ffc22e' : '#59b7ff'; g.fill(); g.lineWidth = s * .13; g.strokeStyle = '#14161a'; g.stroke(); g.fillStyle = '#14161a'; g.font = `800 ${s}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('!', 0, s * .06); g.restore(); }
-import { garage_, onMini, onBig, hitBig, list as myList } from './mymap.js';
+import { garage_, onMini, onBig, hitBig, badge, list as myList } from './mymap.js';
+import { sign, signPicture } from './icons.js';
 const placeZ = p => mz(spot(p).z) - (spot(p) === p && !['station', 'lake', 'estate'].includes(p.key) ? 48 : 0);
 let choosePlace = () => {};
 export function bigMap(body, rides, fleet, path, chosen, choose, task, marks = []) {
-  choosePlace = choose; const c = $('big'); c.width = W * K; c.height = H * K; const g = c.getContext('2d'); g.drawImage(base(), 0, 0); trail(g, path, 12); { const own = garage_.list(); for (const v of fleet) if (v !== body && !own.includes(v)) dot(g, mx(v.x), mz(v.z), v.tint ? 17 : 8, v.tint ?? (v.own ? '#7fd48f' : '#eef1f2'), v.tint && '#fff'); }
-  g.textAlign = 'center'; const small = c.clientWidth < 600, size = small ? 46 : 27; g.font = `700 ${size}px "Noto Sans Sinhala", "Nirmala UI", sans-serif`; const names = []; for (const p of PLACES) { const x = mx(spot(p).x), z = placeZ(p); dot(g, x, z, 12, p.key === chosen ? '#ff4d7a' : '#f7b925'); if (small && p.key !== chosen) continue; g.lineWidth = 7; g.strokeStyle = 'rgba(16,18,20,.88)'; g.lineJoin = 'round'; const w = g.measureText(p.name).width / 2 + 6, tx = Math.max(w, Math.min(W * K - w, x)), hits = y => names.some(n => Math.abs(n.x - tx) < n.w + w && Math.abs(n.y - y) < size), ty = !small && hits(z - 22) && !hits(z + 38) ? z + 38 : z - 22; names.push({ t: p.name, x: tx, y: ty, w }); g.strokeText(p.name, tx, ty); g.fillStyle = '#fff'; g.fillText(p.name, tx, ty); }
+  choosePlace = choose; const c = $('big'); c.width = W * K; c.height = H * K; const g = c.getContext('2d'); g.drawImage(base(), 0, 0); trail(g, path, 12); { const own = garage_.list(); for (const v of fleet) if (v !== body && !own.includes(v)) v.tint ? dot(g, mx(v.x), mz(v.z), 17, v.tint, '#fff') : badge(g, v.kind, mx(v.x), mz(v.z), c.clientWidth < 600 ? 22 : 14, true, v.own ? '#2f8f4a' : '#4a5460'); }
+  g.textAlign = 'center'; const small = c.clientWidth < 600, size = small ? 46 : 27; g.font = `700 ${size}px "Noto Sans Sinhala", "Nirmala UI", sans-serif`; const names = []; for (const p of PLACES) { const x = mx(spot(p).x), z = placeZ(p); sign(g, p.key, x, z, small ? 34 : 20, { chosen: p.key === chosen }); if (small && p.key !== chosen) continue; g.lineWidth = 7; g.strokeStyle = 'rgba(16,18,20,.88)'; g.lineJoin = 'round'; const w = g.measureText(p.name).width / 2 + 6, tx = Math.max(w, Math.min(W * K - w, x)), hits = y => names.some(n => Math.abs(n.x - tx) < n.w + w && Math.abs(n.y - y) < size), top = small ? 46 : 30, low = small ? 78 : 47, ty = !small && hits(z - top) && !hits(z + low) ? z + low : z - top; names.push({ t: p.name, x: tx, y: ty, w }); g.strokeText(p.name, tx, ty); g.fillStyle = '#fff'; g.fillText(p.name, tx, ty); }
   for (const m of marks) call(g, mx(m.x), mz(m.z), small ? 44 : 27, m.main, 0); if (task) dot(g, mx(task.x), mz(task.z), 19, '#ff4d7a', '#fff');
-  onBig(g, body, mx, mz, small, chosen, W * K, H * K, PLACES.map(p => names.find(n => n.t === p.name) ?? { t: p.name, x: mx(spot(p).x), y: placeZ(p) - 22 })); myList(body, chosen, choose);
+  onBig(g, body, mx, mz, small, chosen, W * K, H * K, PLACES.map(p => names.find(n => n.t === p.name) ?? { t: p.name, x: mx(spot(p).x), y: placeZ(p) - 30 })); myList(body, chosen, choose);
   g.save(); g.translate(mx(body.x), mz(body.z)); g.rotate(Math.PI - body.h); arrow(g, 25); g.restore();
-  $('places').innerHTML = PLACES.map(p => `<button data-k="${p.key}" class="${p.key === chosen ? 'on' : ''}">${p.name}</button>`).join('');
+  $('places').innerHTML = PLACES.map(p => `<button data-k="${p.key}" class="${p.key === chosen ? 'on' : ''}"><img src="${signPicture(p.key)}" alt="">${p.name}</button>`).join('');
   $('places').onclick = e => { const k = e.target.closest('button')?.dataset.k; if (k) choosePlace(k); };
   c.onclick = e => { { const q = c.getBoundingClientRect(), m = hitBig((e.clientX - q.left) / q.width * W * K, (e.clientY - q.top) / q.height * H * K); if (m) return choosePlace(m); }
     const b = c.getBoundingClientRect(), x = (e.clientX - b.left) / b.width * W + X0, z = (e.clientY - b.top) / b.height * H + Z0; const far = p => { const q = spot(p); return Math.hypot(q.x - x, q.z - 12 - z); }; choosePlace(PLACES.reduce((a, p) => far(p) < far(a) ? p : a).key); };
@@ -180,7 +183,9 @@ export function garage(buy) {
   $('parts').onclick = e => { const id = e.target.closest('button')?.dataset.id; if (id) buy(id); };
 }
 export function teaMenu(name, buy) {
-  set('menuName', name); set('menuCash', rupees(save.bank)); $('items').innerHTML = MENU.map(m => `<li><b>${m.name}</b><button data-id="${m.id}" ${m.cost > save.bank ? 'disabled' : ''} aria-label="${m.name}, ${rupees(m.cost)}">${rupees(m.cost)}</button></li>`).join('');
+  set('menuName', name); set('menuCash', rupees(save.bank)); $('items').innerHTML = MENU.map(m => `<li data-meal="${m.meal}"><b>${m.name}</b><button data-id="${m.id}" ${m.cost > save.bank ? 'disabled' : ''} aria-label="${m.name}, ${rupees(m.cost)}">${rupees(m.cost)}</button></li>`).join('');
+  let bars = $('items').previousElementSibling; if (!bars.classList.contains('needs')) $('items').before(bars = needs()); bars.preview(''); bars.redraw(); for (const li of $('items').children) li.children[0].after(marks(li.dataset.meal));
+  const look = e => bars.preview(e.target.closest('li')?.dataset.meal ?? ''); $('items').onpointerover = $('items').onpointerdown = look; $('items').onpointerleave = () => bars.preview(''); for (const b of $('items').querySelectorAll('button')) b.onfocus = look;
   $('items').onclick = e => { const m = MENU.find(m => m.id === e.target.closest('button')?.dataset.id); if (m) buy(m); };
 }
 export function results(rides, best) {

@@ -82,7 +82,7 @@ function topper() {
 }
 const built = new Map(); function vehicleOf(d, o) {
   let v = built.get(d.id); if (!v) {
-    v = new Vehicle(o.scene, d.kind, 0, 0, 0, ...d.look); v.npc = true; v.tint = '#a58bff'; const man = v.man = person({ ...seatedLook(d.face), fine: false }); v.driver.add(man); pose(man, v.pose); settle(man, 1); const t = topper(); d.kind === 'bike' ? (t.scale.setScalar(.55), t.position.set(0, .93, -.93)) : t.position.set(0, d.kind === 'tuk' ? 1.86 : 1.5, d.kind === 'tuk' ? .25 : -.1); v.lean.add(t);
+    v = new Vehicle(o.scene, d.kind, 0, 0, 0, ...d.look); v.npc = true; v.tint = '#a58bff'; const man = v.man = person({ ...seatedLook(d.face), fist: true, fine: false }); v.driver.add(man); pose(man, v.pose); settle(man, 1); const t = topper(); d.kind === 'bike' ? (t.scale.setScalar(.55), t.position.set(0, .93, -.93)) : t.position.set(0, d.kind === 'tuk' ? 1.86 : 1.5, d.kind === 'tuk' ? .25 : -.1); v.lean.add(t);
     v.glow = new THREE.Mesh(o.traffic.beams.geometry, o.traffic.beams.material); v.glow.position.set(0, .06, .95); v.glow.scale.setScalar(.85); v.group.add(v.glow); built.set(d.id, v);
   } o.scene.add(v.group); return v;
 }

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Builder, M, gloss } from './builder.js';
 import { NEEDS as N, SHOP as S, BAG } from './text.js';
+import { nourish, gain, eat } from './meals.js';
 import { onLang } from './lang.js';
 import { save, store } from './save.js';
 import { sfx } from './audio.js';
@@ -25,12 +26,12 @@ function board() {
 export class Vitals {
   // o: scene, town, solid, popup, body, open (are needs running now), busy (story), toil (a short action of the player), goTo, spots of food
   constructor(o) {
-    Object.assign(this, o); this.breath = 100; this.rest = 0; this.winded = false; this.told = {}; this.t = 0; this.on = {}; const model = stand(), sign = board(), plate = new THREE.PlaneGeometry(.96, .21);
-    this.pots = POTS.map(([x, z, h]) => { const g = model.clone(), p = new THREE.Mesh(plate, sign); p.position.set(0, 1.66, .335); g.add(p); g.position.set(x, o.town.height(x, z), z); g.rotation.y = h; o.scene.add(g); o.solid(x, z, .5); const s = { kind: 'pot', x: x + Math.sin(h) * .85, z: z + Math.cos(h) * .85, r: 1, quiet: true, label: () => N.pot, use: () => o.toil('drink', () => { this.feed(0, 0, 60); o.popup([S.water(60), this.bag?.fill()].filter(Boolean).join('\n')); }) }; o.town.spots.push(s); return s; });
-    const box = $('vitals'); box.onclick = () => { box.blur(); const k = save.energy < save.water ? 'food' : 'water'; if (!this.bag?.offer(k)) this.find(k); }; const names = () => { for (const k of IDS) { const e = $(k); e.querySelector('span').textContent = N[k]; e.querySelector('[role=meter]').setAttribute('aria-label', N[k]); } }; names(); onLang(names); this.box = box;
+    Object.assign(this, o); this.breath = 100; this.rest = 0; this.winded = false; this.told = {}; this.t = 0; this.on = {}; this.up = {}; const model = stand(), sign = board(), plate = new THREE.PlaneGeometry(.96, .21);
+    this.pots = POTS.map(([x, z, h]) => { const g = model.clone(), p = new THREE.Mesh(plate, sign); p.position.set(0, 1.66, .335); g.add(p); g.position.set(x, o.town.height(x, z), z); g.rotation.y = h; o.scene.add(g); o.solid(x, z, .5); const s = { kind: 'pot', x: x + Math.sin(h) * .85, z: z + Math.cos(h) * .85, r: 1, quiet: true, label: () => N.pot, use: () => o.toil('drink', () => { o.popup([eat('pot'), this.bag?.fill()].filter(Boolean).join('\n')); }) }; o.town.spots.push(s); return s; });
+    const box = $('vitals'); for (const k of IDS) $(k).append(document.createElement('em')); box.onclick = () => { box.blur(); const k = save.energy < save.water ? 'food' : 'water'; if (!this.bag?.offer(k)) this.find(k); }; const names = () => { for (const k of IDS) { const e = $(k); e.querySelector('span').textContent = N[k]; e.querySelector('[role=meter]').setAttribute('aria-label', N[k]); } }; names(); onLang(names); this.box = box;
   }
   value(k) { return k === 'health' ? save.health : k === 'breath' ? this.breath : k === 'food' ? save.energy : save.water; }
-  feed(food = 0, health = 0, water = 0) { save.energy = clamp(save.energy + food, 0, 100); save.health = clamp(save.health + health, 0, 100); save.water = clamp(save.water + water, 0, 100); store(); }
+  feed(...a) { return nourish(...a); }
   // May the player run now? Out of breath one jogs for a while.
   pace(run) { return run && (this.winded ? 3.5 : save.energy < 8 || save.water < 8 ? 4.7 : true); }
   jump() { this.breath = Math.max(0, this.breath - 7); this.rest = .8; }
@@ -45,5 +46,10 @@ export class Vitals {
     const b = this.body(); let best = null, near = 1e9; for (const s of this.town.spots) { if (k === 'pot' ? s.kind !== 'pot' : s.kind !== 'tea' && !(k === 'water' && s.kind === 'pot') && !s.eats?.()) continue; const d = Math.hypot(s.x - b.x, s.z - b.z); if (d < near) { near = d; best = s; } } if (!best || this.busy()) return;
     this.goTo({ x: best.x, z: best.z, name: best.kind === 'pot' ? N.pots : best.kind === 'tea' ? N.tea : best.name?.() ?? N.tea }); this.popup(N.way[k] ?? N.way.water);
   }
-  draw() { for (const k of IDS) { const v = Math.round(this.value(k)), e = $(k), was = this.on[k]; if (was === v) continue; this.on[k] = v; const m = e.querySelector('[role=meter]'); m.firstElementChild.style.transform = `scaleX(${v / 100})`; m.setAttribute('aria-valuenow', v); e.classList.toggle('low', v < (k === 'breath' ? 12 : LOW)); } this.box.classList.toggle('winded', this.winded); }
+  draw() {
+    for (const k of IDS) {
+      const v = Math.round(this.value(k)), e = $(k), up = k === 'breath' ? '' : gain(k); if (up !== (this.up[k] ?? '')) { this.up[k] = up; e.classList.toggle('up', !!up); e.querySelector('em').textContent = up; }
+      if (this.on[k] === v) continue; this.on[k] = v; const m = e.querySelector('[role=meter]'); m.firstElementChild.style.transform = `scaleX(${v / 100})`; m.setAttribute('aria-valuenow', v); e.classList.toggle('low', v < (k === 'breath' ? 12 : LOW));
+    } this.box.classList.toggle('winded', this.winded);
+  }
 }
