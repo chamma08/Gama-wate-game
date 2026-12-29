@@ -330,11 +330,12 @@ function dress(mat, world) {
         // UE5 Automotive Clearcoat dual-lobe Fresnel sheen, metallic micro-flake, subtle orange-peel normal & coastal lower-body road dust (k==30)
         if(k==30){
           float px=length(fwidth(vO)), nearP=1.-smoothstep(.002,.02,px);
-          float flk=vn(oP*300.);
-          diffuseColor.rgb*=1.+nearP*(flk-.5)*.055;
-          paintDust = (1.-smoothstep(.16,.58,vO.y))*(.28+.72*vn(vO.xz*7.5+vO.y*6.))*.24;
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.44,.38,.29), paintDust);
-          bumpy = nearP*(vn(oP*185.)-.5)*.00028;
+          // Solid colour, bleached a little by sun and salt; red dust that lies on top and climbs up from the road, thrown up in splashes behind the wheels.
+          vec2 u=vec2(vO.x*.7+vO.z,vO.y+vO.x*.3); float low=1.-smoothstep(.22,.82,vO.y), up=smoothstep(.55,.95,vON.y), worn=fbm(u*2.3+5.), spl=smoothstep(.70,.80,vn(u*85.)*.6+vn(u*190.)*.25+low*.16);
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.3,.5,.2))),.02+.08*worn)*(.95+.09*worn);
+          paintDust=clamp(low*low*(.16+.16*fbm(u*3.1+11.))+up*.05*(.4+worn)+nearP*spl*low*.42,0.,.6)*(1.-uWet*.55);
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.20,.125,.07),paintDust);
+          bumpy=nearP*(vn(oP*17.)-.5)*.00035;
           vec3 halfV=normalize(ev+uSunDir);
           float ccFres=pow(max(0.,1.-max(dot(ev,wnrm),0.)),4.5);
           float ccSpec=pow(max(dot(wnrm,halfV),0.),150.)*.82*(1.-uNight*.85)*(1.-paintDust*1.6);
@@ -450,10 +451,10 @@ function dress(mat, world) {
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(matRough, .035, 1.);')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = clamp(matMetal, 0., 1.);');
     if (!world) s.fragmentShader = s.fragmentShader
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif(k==20||k==0) roughnessFactor=.86; if(k==6) roughnessFactor=.58; if(k==9) roughnessFactor=.45; if(k==4||k==10||k==15) roughnessFactor=.9; if(k==30) roughnessFactor=mix(.15,.62,paintDust); if(k==31) roughnessFactor=mix(.50,.94,rustAmt); if(k==32) roughnessFactor=mix(.74,.95,tyreDust); if(k==29) roughnessFactor=.42; if(k==21) roughnessFactor=.07; if(k==22) roughnessFactor=.04; if(k==23) roughnessFactor=.08; if(k==24||k==25) roughnessFactor=mix(.92,.62,uWet*smoothstep(.35,.85,wnrm.y)); if(k==28) roughnessFactor=mix(.88,.66,hideRidge); if(k==26) roughnessFactor=.49; if(k==27) roughnessFactor=.40;')
-      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nif(k==30) metalnessFactor=mix(.24,.04,paintDust); if(k==21) metalnessFactor=.98; if(k==22) metalnessFactor=.15; if(k==23) metalnessFactor=.12; if(k==29) metalnessFactor=.04; if(k==27) metalnessFactor=.04; if((k>=24&&k<=26)||k==28||k==31||k==32) metalnessFactor=0.;');
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif(k==20||k==0) roughnessFactor=.86; if(k==6) roughnessFactor=.58; if(k==9) roughnessFactor=.45; if(k==4||k==10||k==15) roughnessFactor=.9; if(k==30) roughnessFactor=mix(.19,.95,paintDust); if(k==31) roughnessFactor=mix(.50,.94,rustAmt); if(k==32) roughnessFactor=mix(.74,.95,tyreDust); if(k==29) roughnessFactor=.42; if(k==21) roughnessFactor=.07; if(k==22) roughnessFactor=.04; if(k==23) roughnessFactor=.08; if(k==24||k==25) roughnessFactor=mix(.92,.62,uWet*smoothstep(.35,.85,wnrm.y)); if(k==28) roughnessFactor=mix(.88,.66,hideRidge); if(k==26) roughnessFactor=.49; if(k==27) roughnessFactor=.40;')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nif(k==30) metalnessFactor=mix(.10,.0,paintDust); if(k==21) metalnessFactor=.98; if(k==22) metalnessFactor=.15; if(k==23) metalnessFactor=.12; if(k==29) metalnessFactor=.04; if(k==27) metalnessFactor=.04; if((k>=24&&k<=26)||k==28||k==31||k==32) metalnessFactor=0.;');
   };
-  mat.customProgramCacheKey = () => world ? 'world9' : 'thing8';
+  mat.customProgramCacheKey = () => world ? 'world9' : 'thing9';
   return mat;
 }
 export const paint = dress(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .84, metalness: .02, envMapIntensity: .54 }), true);
