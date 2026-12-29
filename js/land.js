@@ -1,5 +1,6 @@
 // The land itself: forested hills with haze, grass that stands up around you, and the lake.
 import * as THREE from 'three';
+import { air } from './light.js';
 import { UNFILM, onFilm } from './film.js';
 import { Builder, LAMPS, M, random, shared, still } from './builder.js';
 
@@ -19,7 +20,7 @@ export function hills(scene) {
   for (let i = 0; i < A; i++) for (let j = 0; j < B; j++) { const a = i * (B + 1) + j, b = a + B + 1; ix.push(a, b, a + 1, b, b + 1, a + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals(); if (g.attributes.normal.getY(100) < 0) { g.setIndex(ix.reverse()); g.computeVertexNormals(); }
   const m = new THREE.MeshLambertMaterial({ color: '#ffffff', fog: false });
-  m.onBeforeCompile = s => { Object.assign(s.uniforms, { uSky: shared.sky, uSun: shared.sun, uSunDir: shared.sunDir, onFilm });
+  m.onBeforeCompile = s => { Object.assign(s.uniforms, air, { uSky: shared.sky, uSun: shared.sun, uSunDir: shared.sunDir, onFilm });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; varying float vUp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position; vUp=normal.y;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW; varying float vUp; uniform vec3 uSky, uSun, uSunDir; ${UNFILM}\n${NOISE}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -56,7 +57,7 @@ export class Turf {
       x.fillStyle = k; x.beginPath(); x.moveTo(X - 4.8, 256); x.quadraticCurveTo(X + lean * .22 - 3.0, 256 - h * .6, X + lean, 256 - h); x.quadraticCurveTo(X + lean * .22 + 3.2, 256 - h * .55, X + 4.8, 256); x.fill();
     }
     const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; const m = new THREE.MeshLambertMaterial({ map, alphaTest: .3, side: THREE.DoubleSide }); this.eye = { value: new THREE.Vector3() };
-    m.onBeforeCompile = s => { Object.assign(s.uniforms, { uNight: shared.night, uTime: shared.time, uEye: this.eye, uSun: shared.sun, uSunDir: shared.sunDir });
+    m.onBeforeCompile = s => { Object.assign(s.uniforms, air, { uNight: shared.night, uTime: shared.time, uEye: this.eye, uSun: shared.sun, uSunDir: shared.sunDir });
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 at; attribute vec3 tw; uniform float uTime; uniform vec3 uEye; varying float vT; varying vec3 vP;').replace('#include <begin_vertex>', `float cs=cos(tw.x), sn=sin(tw.x), D=distance(at.xz,uEye.xz), grow=at.w*(1.-smoothstep(${(reach * .62).toFixed(1)},${(reach * .98).toFixed(1)},D));
         vec3 transformed=vec3(position.x*cs-position.z*sn,position.y*tw.z,position.x*sn+position.z*cs)*vec3(.5+grow*.9,1.,.5+grow*.9); transformed.y*=grow; float wind=sin(uTime*1.7+at.x*.35+at.z*.22)+.5*sin(uTime*3.1+at.x*1.3); transformed.xz+=vec2(.035,.02)*wind*position.y*position.y*grow*2.4; transformed+=at.xyz; vT=tw.y; vP=transformed;`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vT; varying vec3 vP; uniform vec3 uSun, uSunDir; uniform float uNight;' + LAMPS).replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb*=mix(vec3(1.02,1.12,.74),vec3(1.32,1.2,.84),vT);').replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal=normalize(vNormal);').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif(uNight>.01) totalEmissiveRadiance+=diffuseColor.rgb*lampLight(vP,vec3(0.,1.,0.))*uNight;\ntotalEmissiveRadiance+=diffuseColor.rgb*uSun*.45*pow(max(dot(normalize(vP-cameraPosition),uSunDir),0.),3.);'); };

@@ -1,5 +1,6 @@
 // Merges simple shapes into single meshes, and paints them with procedural surface textures.
 import * as THREE from 'three';
+import { air } from './light.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { forget, loose, thrift, tiled, weave } from './lod.js';
@@ -51,7 +52,7 @@ const SURF = `
     if(uNear>0.&&uBig[L].x>-.5){ float w=uNear*(1.-smoothstep(.6,1.4,max(length(dx),length(dy))*1024.)); if(w>.01){ q.z=uBig[L].x; vec4 c2=textureGrad(uAlbB,q,dx,dy), r2=textureGrad(uNorB,q,dx,dy); if(uBC>.5) r2.zw=textureGrad(uMatB,q,dx,dy).xy; r2.xy=(r2.xy*2.-1.)*uBig[L].y; c=mix(c,c2,w); r=mix(r,r2,w); } } }`;
 function dress(mat, world) {
   mat.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uTime: shared.time, uNight: shared.night, uWet: shared.wet, uRain: shared.rain, uSky: shared.sky, uSun: shared.sun, uSunDir: shared.sunDir, uGround: shared.ground }, surf);
+    Object.assign(s.uniforms, air, { uTime: shared.time, uNight: shared.night, uWet: shared.wet, uRain: shared.rain, uSky: shared.sky, uSun: shared.sun, uSunDir: shared.sunDir, uGround: shared.ground }, surf);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float m; varying float vM; varying vec3 vW; varying vec3 vG; varying vec3 vO; varying vec3 vON; uniform float uTime;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vM = m; vO = position; vON = objectNormal; vec3 wn = objectNormal; vec4 wp = vec4(transformed,1.);
@@ -65,7 +66,7 @@ function dress(mat, world) {
         int pr = 0; if(k>=33&&k<36){ pr=k-32; k=25; }
         float bumpy = 0.; float matRough = .84; float matMetal = .02; float cavity = 1.;
         vec3 wnrm = normalize(vG);
-        vec3 lamplit = uNight>.01 ? lampLight(vW,wnrm)*uNight : vec3(0.);
+        float openSky=skyShare(vW,wnrm); vec3 lamplit = uNight>.01 ? lampLight(vW,wnrm)*uNight*mix(.10,1.,openSky) : vec3(0.);
         ${world ? `
         // The low edge of a yard or a lawn is ground, not a wall.
         if((k==7||k==2)&&abs(wnrm.y)<.5&&vW.y<.22&&max(abs(vW.x),abs(vW.z))<115.) wnrm=vec3(0.,1.,0.);
@@ -426,7 +427,7 @@ function dress(mat, world) {
         if(k!=5&&k!=11&&k!=23&&k!=14){
           float gBounce=clamp(.55-wnrm.y*.65,0.,1.)*smoothstep(-.2,1.,uSunDir.y)*(1.-uNight*.88);
           float sFill=clamp(.5+wnrm.y*.5,0.,1.)*(1.-uNight*.72);
-          glowing += diffuseColor.rgb*(uGround*uSun*.16*gBounce + uSky*.045*sFill)*cavity;
+          glowing += diffuseColor.rgb*(uGround*uSun*.16*gBounce + uSky*.045*sFill)*cavity*openSky;
         }
         diffuseColor.rgb *= cavity;`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
@@ -452,7 +453,7 @@ function dress(mat, world) {
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif(k==20||k==0) roughnessFactor=.86; if(k==6) roughnessFactor=.58; if(k==9) roughnessFactor=.45; if(k==4||k==10||k==15) roughnessFactor=.9; if(k==30) roughnessFactor=mix(.15,.62,paintDust); if(k==31) roughnessFactor=mix(.50,.94,rustAmt); if(k==32) roughnessFactor=mix(.74,.95,tyreDust); if(k==29) roughnessFactor=.42; if(k==21) roughnessFactor=.07; if(k==22) roughnessFactor=.04; if(k==23) roughnessFactor=.08; if(k==24||k==25) roughnessFactor=mix(.92,.62,uWet*smoothstep(.35,.85,wnrm.y)); if(k==28) roughnessFactor=mix(.88,.66,hideRidge); if(k==26) roughnessFactor=.49; if(k==27) roughnessFactor=.40;')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nif(k==30) metalnessFactor=mix(.24,.04,paintDust); if(k==21) metalnessFactor=.98; if(k==22) metalnessFactor=.15; if(k==23) metalnessFactor=.12; if(k==29) metalnessFactor=.04; if(k==27) metalnessFactor=.04; if((k>=24&&k<=26)||k==28||k==31||k==32) metalnessFactor=0.;');
   };
-  mat.customProgramCacheKey = () => world ? 'world8' : 'thing7';
+  mat.customProgramCacheKey = () => world ? 'world9' : 'thing8';
   return mat;
 }
 export const paint = dress(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .84, metalness: .02, envMapIntensity: .54 }), true);

@@ -6,7 +6,7 @@ export const LEVELS = ['auto', 'low', 'medium', 'high'];
 // film: 2 all of it, 1 light and colours only, 0 none. blades: 1 all the grass, more is less of it, 0 none. px: points drawn for each point of the page, at most.
 const SET = { low: { film: 0, blades: 0, shadow: 1024, px: [.75, .8], far: false }, medium: { film: 1, blades: 1.5, shadow: 2048, px: [1, 1.15], far: true }, high: { film: 2, blades: 1, shadow: 4096, px: [2, 1.6], far: true } };
 export class Quality {
-  // o: renderer, film, sun, coarse, grass(), scene, camera, near() leaves out what is far away, whole() brings it back, resize()
+  // o: renderer, film, sun, wide (the light with the wide shadow map, or null), coarse, grass(), scene, camera, near() leaves out what is far away, whole() brings it back, resize()
   constructor(o) { Object.assign(this, o); this.level = 'auto'; this.k = this.top = o.coarse ? .88 : 1; this.slow = this.frames = 0; this.best = o.sun.shadow.mapSize.x; this.short = false; this.turn = 0; }
   get ratio() { const s = SET[this.level] ?? SET.high; return Math.min(devicePixelRatio, 2) < s.px[+this.coarse] ? Math.min(devicePixelRatio, 2) * this.k : s.px[+this.coarse] * this.k; }
   // Every program for drawing into this target, made beside the game. compileAsync waits for one of each material only, so the others are asked here. Never longer than a minute.
@@ -18,7 +18,7 @@ export class Quality {
   async to(level) {
     const S = SET[level] ?? SET.high, turn = ++this.turn, { film } = this; this.level = level; this.k = level === 'auto' ? this.top : 1; this.slow = this.frames = 0;
     if (!!S.film !== film.on) { await this.prepared(S.film ? film.scene : null); if (turn !== this.turn) return; }
-    film.to(S.film); this.grass()?.set(S.blades); const n = Math.min(S.shadow, this.best), sh = this.sun.shadow; if (sh.mapSize.x !== n) { sh.mapSize.setScalar(n); sh.map?.dispose(); sh.map = null; }
+    film.to(S.film); this.grass()?.set(S.blades); const n = Math.min(S.shadow, this.best); for (const l of [this.sun, this.wide]) { const sh = l?.shadow; if (sh && sh.mapSize.x !== n) { sh.mapSize.setScalar(n); sh.map?.dispose(); sh.map = null; sh.needsUpdate = true; } }
     if (S.far) { if (this.short) this.whole(); } else if (!this.short) this.near(); this.short = !S.far; this.resize();
   }
   // Called for every picture while playing.

@@ -2,6 +2,7 @@
 // x runs east, z runs south, and the sea is to the south.
 import { dressRow, dressHouse, dressHotel, advertMesh, halos, pane, door, cooler, pipe } from './facade.js';
 import * as THREE from 'three';
+import { air } from './light.js';
 import { UNFILM, onFilm } from './film.js';
 import { Builder, M, random, pick, paint, paintTwoSided, gloss, shared, bake, still } from './builder.js';
 import { CROWD, HERO, person, pose, settle, statue, bus } from './models.js';
@@ -490,7 +491,7 @@ export function leafMaterial(draw, w, h) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   const m = new THREE.MeshStandardMaterial({ map: t, alphaTest: .38, side: THREE.DoubleSide, roughness: .62, metalness: 0 });
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uTime: shared.time, uSunD: shared.sunDir, uSunC: shared.sun, uNight: shared.night, uWet: shared.wet });
+    Object.assign(s.uniforms, air, { uTime: shared.time, uSunD: shared.sunDir, uSunC: shared.sun, uNight: shared.night, uWet: shared.wet });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime; varying vec3 vLW;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         #ifdef USE_INSTANCING

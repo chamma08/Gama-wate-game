@@ -1,6 +1,7 @@
 // Grass of single blades round the camera: tiles of blades are chosen on the processor, everything else happens on the graphics card.
 // lawn(x, z) gives the height of the ground and how tall grass grows there, as [y, size], or null. body: who treads the blades down.
 import * as THREE from 'three';
+import { air } from './light.js';
 import { LAMPS, NOISE, random, shared } from './builder.js';
 
 const TILE = 2, SPAN = 128, RES = 512, CELL = SPAN / RES; // the map of where grass grows: 128 m square, 25 cm a point, wrapped round as the camera moves
@@ -27,7 +28,7 @@ export class Grass {
     // How much of the full number stands at a distance: the rings meet on this curve.
     const R = T.rings, N = T.blades, pts = [[0, 1], ...R.slice(0, -1).map(([d], i) => [d - 2.2, R[i + 1][1] / N]), [far, R.at(-1)[1] / N * .4]];
     const dens = `float dens(float d){ float k=${pts[0][1].toFixed(3)}; ${pts.slice(1).map(([d, v], i) => `k=mix(k,${v.toFixed(4)},clamp((d-${pts[i][0].toFixed(1)}*.55)/${(d - pts[i][0] * .55).toFixed(2)},0.,1.));`).join(' ')} return k; }`;
-    m.onBeforeCompile = s => { Object.assign(s.uniforms, { uMap: { value: this.map }, uEye: this.eye, uFoot: this.foot, uShort: this.short, uTime: shared.time, uSun: shared.sun, uSunDir: shared.sunDir, uNight: shared.night, uWet: shared.wet });
+    m.onBeforeCompile = s => { Object.assign(s.uniforms, air, { uMap: { value: this.map }, uEye: this.eye, uFoot: this.foot, uShort: this.short, uTime: shared.time, uSun: shared.sun, uSunDir: shared.sunDir, uNight: shared.night, uWet: shared.wet });
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
         attribute vec4 b; attribute float e; attribute vec3 tile; uniform sampler2D uMap; uniform vec3 uEye, uFoot; uniform float uTime, uWet, uShort; varying vec3 vP, vC; varying float vH;
         ${NOISE}

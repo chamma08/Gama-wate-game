@@ -1,6 +1,7 @@
 // Leaves of palms and roadside trees from scanned leaves. The town starts with leaves that are drawn in code; when the pictures are here,
 // the leaves of all palms and trees are changed for these. Trunks, places and sizes stay. If a picture does not come, nothing changes.
 import * as THREE from 'three';
+import { air } from './light.js';
 import { random, shared } from './builder.js';
 
 const V = (...a) => new THREE.Vector3(...a);
@@ -11,7 +12,7 @@ async function picture(name, srgb) {
 function leaves(map, normalMap, { through, sway, tint, lite }) {
   const m = new THREE.MeshStandardMaterial({ map, ...(lite ? {} : { normalMap }), color: new THREE.Color(...tint), alphaTest: .38, side: THREE.DoubleSide, roughness: .66, metalness: 0, envMapIntensity: .5 });
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uTime: shared.time, uSunD: shared.sunDir, uSunC: shared.sun, uNight: shared.night, uWet: shared.wet });
+    Object.assign(s.uniforms, air, { uTime: shared.time, uSunD: shared.sunDir, uSunC: shared.sun, uNight: shared.night, uWet: shared.wet });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime; varying vec3 vLW; varying float vIn; attribute float inner;').replace('#include <begin_vertex>', `#include <begin_vertex>
       vIn=inner; vec2 at=instanceMatrix[3].xz; float far=length(position.xz)*step(.5,position.y), g=sin(uTime*.9+at.x*.11+at.y*.07)*.5+.5;
       transformed+=vec3(sin(uTime*1.3+at.x+position.y),sin(uTime*2.1+position.x*1.5+at.y)*.7,cos(uTime*1.1+position.z))*${sway.toFixed(3)}*far*(.4+g)+vec3(.8,0.,.45)*g*.014*position.y; vLW=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;`);
@@ -21,7 +22,9 @@ function leaves(map, normalMap, { through, sway, tint, lite }) {
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb*=mix(.42,1.12,vIn);')
       .replace('#include <normal_fragment_maps>', lite ? 'normal=normalize(vNormal);' : 'normal=normalize(vNormal); { mat3 fr=getTangentFrame(-vViewPosition,normal,vNormalMapUv); vec3 q=texture2D(normalMap,vNormalMapUv).xyz*2.-1.; q.z=sqrt(max(.05,1.-dot(q.xy,q.xy))); normal=normalize(fr*vec3(q.xy*.85,q.z)); }')
       .replace('#include <opaque_fragment>', `float lit=${lite ? '.6' : '1.'};
-        #if ${lite ? 0 : 1} && defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+        #if ${lite ? 0 : 1} && defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 1
+          lit=sunSeen(1.);
+        #elif ${lite ? 0 : 1} && defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
           DirectionalLightShadow ds=directionalLightShadows[0]; lit=getShadow(directionalShadowMap[0],ds.shadowMapSize,ds.shadowIntensity,ds.shadowBias,ds.shadowRadius,vDirectionalShadowCoord[0]);
         #endif
         vec3 look=normalize(vLW-cameraPosition); outgoingLight-=reflectedLight.directSpecular*.55; outgoingLight+=diffuseColor.rgb*vec3(1.25,1.25,.45)*uSunC*(.25+.75*lit)*(.16+pow(max(dot(look,uSunD),0.),3.)*1.5)*${through.toFixed(2)}*vIn*(1.-uNight*.9);\n#include <opaque_fragment>`)
