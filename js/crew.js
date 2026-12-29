@@ -41,8 +41,8 @@ export class Cabin {
   // Get in through a door. seat: which one, null to stand, undefined to look for one.
   come(q, { door = 'front', seat, pace = 1.45 } = {}) {
     if (q.world) { [q.x, q.z] = this.local(q.x, q.z); q.h = wrap(q.h - this.bus.h); q.y -= this.root.position.y; q.world = false; } this.body.add(q.rig); if (!this.list.includes(q)) this.list.push(q);
-    const D = DOORS[door], i = seat === undefined ? this.seat() : seat; q.out = false; q.door = door; q.pace = pace; q.t = 0; q.seat = i ?? null; if (q.seat != null) this.used.add(q.seat); else { q.slot = BUS.stand.flatMap((z, k) => [[.13, z, k * 2], [-.13, z - .34, k * 2 + 1]]).find(s => !this.held.has(s[2])) ?? [0, -1, 99]; this.held.add(q.slot[2]); }
-    const z = q.seat != null ? BUS.seats[q.seat][2] + .3 : q.slot[1]; q.path = [[1.85, D.z, 1], [.8, D.z], [.1, D.z], [q.seat != null ? .1 : q.slot[0], z]]; q.state = 'path'; q.then = q.seat != null ? 'sit' : 'hold'; return q;
+    const D = DOORS[door], i = seat === undefined ? this.seat() : seat, round = q.x < 1.3 ? [[Math.min(q.x, -1.95), q.z > 0 ? 5 : -5], [2, q.z > 0 ? 5 : -5]] : []; q.out = false; q.door = door; q.pace = pace; q.t = 0; q.seat = i ?? null; if (q.seat != null) this.used.add(q.seat); else { q.slot = BUS.stand.flatMap((z, k) => [[.13, z, k * 2], [-.13, z - .34, k * 2 + 1]]).find(s => !this.held.has(s[2])) ?? [0, -1, 99]; this.held.add(q.slot[2]); }
+    const z = q.seat != null ? BUS.seats[q.seat][2] + .3 : q.slot[1]; q.path = [...round, [1.85, D.z, 1], [.8, D.z], [.1, D.z], [q.seat != null ? .1 : q.slot[0], z]]; q.state = 'path'; q.then = q.seat != null ? 'sit' : 'hold'; return q;
   }
   leave(q, door) {
     if (q.out) return; door ??= q.z > -1 ? 'front' : 'rear'; const D = DOORS[door], away = Math.random() < .5 ? 1 : -1; q.out = true; q.door = door; q.pace = 1.4; q.then = 'gone'; q.path = [[-.1, D.z], [.4, D.z, 1], [.8, D.z], [1.9, D.z], [2.5, D.z - .3], [2.7 + Math.random() * .5, D.z - .4 + away * (7 + Math.random() * 6)]];
@@ -72,7 +72,7 @@ export class Cabin {
         if (!q.mate && !q.world && q.x > 1.26 && sp > .4) { const out = q.out; [q.x, q.z] = this.world(q.x, q.z); q.path = out ? q.path.map(p => this.world(...p)) : []; q.h = wrap(q.h + b.h); q.y += this.root.position.y; q.world = true; this.scene.add(r); if (!out) { q.state = 'queue'; q.missed = true; if (q.seat != null) this.used.delete(q.seat); q.seat = null; } else q.state = 'gone'; continue; }
         if (this.follow(q, dt)) { q.state = q.then; q.t = 0; if (q.then === 'gone') { [q.x, q.z] = this.world(q.x, q.z); q.world = true; q.h = wrap(q.h + b.h); q.y += this.root.position.y; this.scene.add(r); } }
         if (!q.mate && !q.out && !q.aboard && q.x < .9) { q.aboard = true; q.on?.(q); } if (q.out && q.aboard && q.x > 1.3) { q.aboard = false; if (q.seat != null) this.used.delete(q.seat); q.seat = null; q.off?.(q); } continue; }
-      if (q.state === 'gone') { if (q.path.length) this.follow(q, dt); else { pose(r, 'idle', q.t); settle(r, ease(8, dt)); } if (!q.hero && (q.t > 16 || hyp(q.x - b.x, q.z - b.z) > 46)) this.remove(q); continue; }
+      if (q.state === 'gone') { if (q.path.length) this.follow(q, dt); else { pose(r, 'idle', q.t); settle(r, ease(8, dt)); } if (this.adopt?.(q)) { this.list = this.list.filter(o => o !== q); q.low?.removeFromParent(); q.sat?.removeFromParent(); } else if (!q.hero && (q.t > 16 || hyp(q.x - b.x, q.z - b.z) > 46)) this.remove(q); continue; }
       if (q.state === 'queue') { const d = hyp(q.x - b.x, q.z - b.z); if (q.missed && d > 60) { this.remove(q); continue; } const wave = !q.missed && d < 34 && d > 9 && sp > 1; pose(r, wave ? 'wave' : 'idle', q.t); const want = d < 40 ? Math.atan2(b.x - q.x, b.z - q.z) : q.h; q.h += clamp(wrap(want - q.h), -dt * 2.5, dt * 2.5); r.position.set(q.x, q.y, q.z); r.rotation.set(0, q.h, 0); settle(r, ease(8, dt)); r.visible = d < 90; continue; }
       if (q.state === 'hang') { hang(r, q.t); q.x += (HANG.x - q.x) * ease(8, dt); q.z += (HANG.z - q.z) * ease(8, dt); q.h += wrap(HANG.h - q.h) * ease(7, dt); }
       else if (q.state === 'serve') { pose(r, 'talk', q.t); q.h += wrap(q.face - q.h) * ease(6, dt); reach(r, 1, at.set(.16, .14 + Math.sin(q.t * 3) * .015, .3), .3); }
@@ -90,7 +90,7 @@ export class Cabin {
     if (!q.world && q.x < 1.5 && q.x > .5) v *= .72; if (stop) v = 0; if (d < Math.max(.05, v * dt)) { q.x = p[0]; q.z = p[1]; q.path.shift(); } else if (v) { q.x += dx / d * v * dt; q.z += dz / d * v * dt; }
     if (v && d > .1) q.h += clamp(wrap(Math.atan2(dx, dz) - q.h), -dt * 7, dt * 7); q.phase += v * 3.35 / q.size * dt; v ? pose(r, 'walk', q.phase, clamp((v - 1.5) / 3, -.25, 1)) : pose(r, 'idle', q.t);
     const door = !q.world && q.x < 1.55 && q.x > .5; if (door) { r.userData.torso.rotation.x += .16; reach(r, q.out ? 0 : 0, at.set(-.27, .34, .26), .3); } if (!q.world && this.speed > .5) this.sway(r, 1);
-    const y = q.world ? this.height(q.x, q.z) : this.level(q.x, q.z); q.y += (y - q.y) * ease(11, dt); r.visible = true; r.position.set(q.x, q.y, q.z); r.rotation.set(0, q.h, 0); q.after?.(r, dt); settle(r, ease(10, dt)); return !q.path.length;
+    const y = q.world ? this.height(q.x, q.z) : this.level(q.x, q.z); q.y += (y - q.y) * ease(11, dt); r.visible = true; const shade = r.userData.fold; if (shade) shade.visible = q.world || q.x > 2.1; /* a parasol is closed at the door */ r.position.set(q.x, q.y, q.z); r.rotation.set(0, q.h, 0); q.after?.(r, dt); settle(r, ease(10, dt)); return !q.path.length;
   }
   // Slide in along the bench and sit down, or the other way round.
   bench(q, dt) {

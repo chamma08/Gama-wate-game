@@ -15,6 +15,7 @@ import { park, setDown } from './parking.js';
 import { LAW, rupees } from './text.js';
 import { Patrol, OFFICER } from './patrol.js';
 import { AT } from './station.js';
+import { Cabin, conductor } from './crew.js';
 import { V } from './village-text.js';
 import { LINES, SAY, TITLES, NAMES, voiceOf, FUND, GAIN, CREDITS, ABOUT, JOBS } from './script.js';
 
@@ -100,7 +101,7 @@ export class Story {
   }
   tidy() { // take away whatever a mission brought along
     this.dressed = this.fixed = false; this.cop?.gone(); this.cop = null;
-    this.goal = this.offer = this.timer = this.cam = this.speaker = this.railTo = null; this.task = this.hintSay = ''; this.quick = false; this.chat = []; for (const k in this.cast) this.dismiss(k); this.waiting.clear(); this.alone = false; this.unload(); for (const p of this.props.splice(0)) p.removeFromParent(); this.canes?.removeFromParent(); this.canes = null; for (const r of [...(this.runners ?? [])]) this.gone(r); this.runners = []; this.march = null; this.torch?.removeFromParent(); this.torch = null; this.tallyOff(); if (this.lights) this.lights.visible = false; this.town.rail(null); this.sparks.stop(); this.rain = 0; this.quietRoads(false); for (const d of [this.dog, this.tusker]) if (d) { d.loyal = false; d.lead = null; if (d.mode === 'stay' || d.mode === 'follow') d.mode = 'back'; } this.dog = this.tusker = null; this.lent.clear(); document.body.classList.remove('filming', 'past'); $('filmWin').hidden = $('credits').hidden = true; $('filmFade').className = $('filmCard').className = ''; $('filmSay').hidden = true; $('filmTitle').className = '';
+    this.goal = this.offer = this.timer = this.cam = this.speaker = this.railTo = null; this.task = this.hintSay = ''; this.quick = false; this.chat = []; for (const k in this.cast) this.dismiss(k); this.waiting.clear(); this.alone = false; this.unload(); this.empty(); this.hold_ = null; for (const p of this.props.splice(0)) p.removeFromParent(); this.canes?.removeFromParent(); this.canes = null; for (const r of [...(this.runners ?? [])]) this.gone(r); this.runners = []; this.march = null; this.torch?.removeFromParent(); this.torch = null; this.tallyOff(); if (this.lights) this.lights.visible = false; this.town.rail(null); this.sparks.stop(); this.rain = 0; this.quietRoads(false); for (const d of [this.dog, this.tusker]) if (d) { d.loyal = false; d.lead = null; if (d.mode === 'stay' || d.mode === 'follow') d.mode = 'back'; } this.dog = this.tusker = null; this.lent.clear(); document.body.classList.remove('filming', 'past'); $('filmWin').hidden = $('credits').hidden = true; $('filmFade').className = $('filmCard').className = ''; $('filmSay').hidden = true; $('filmTitle').className = '';
   }
   async start(m) {
     const run = this.run = {}; this.timed = false; for (const k of this.waiting.keys()) if (k !== m.who) this.dismiss(k); else { this.cast[k].bang?.removeFromParent(); this.cast[k].greets = false; } this.waiting.clear(); this.busy = true; this.mission = m; this.offer = null; this.aim('', null); let done = false, tries = 1; const at = performance.now(), told = (what, more) => count(`mission ${what}`, { mission: m.id, main_story: !!m.main, tries, seconds: Math.round((performance.now() - at) / 1000), ...more }); count('mission started', { mission: m.id, main_story: !!m.main });
@@ -108,7 +109,7 @@ export class Story {
       for (let again = false; ;) { this.why = SAY.failed; const r = m.main ? await this[m.run](again) : await this[m.run](again); if (r !== 'failed') break; this.timer = null; told('failed'); const go = await this.choice(this.why); if (!go) { told('left', { after_failing: true }); this.end(run); return; } this.tidy(); again = true; tries++; }
       done = true; told('finished', m.id === 'm15' ? { ending: this.side ?? 'good' } : {}); const bad = m.id === 'm15' && this.side === 'bad'; if (m.id === 'm15') save.law.end = this.side; if (bad) { save.story = Math.max(save.story, m.n + 1); save.runs++; if (save.track === m.id) save.track = ''; store(); } else { await this.passed(m); await this.fade(true); this.after(); } if (m.id === 'm15') await this.credits(this.side); else { this.dismissAll(); this.toPlay(...this.lastAt); await this.fade(false); }
       this.end(run);
-    } catch (e) { if (!done) told('left', { after_failing: false }); if (e !== STOP) { this.end(run); throw e; } }
+    } catch (e) { if (!done) told('left', { after_failing: false }); if (e !== STOP) { this.end(run); if (this.state() === 'film') this.toPlay(); throw e; } }
   }
   // Back to doing whatever one likes.
   end(run) { if (run !== this.run) return; this.run = this.mission = null; this.busy = false; this.steps = []; this.blind = false; this.tidy(); this.follow(); this.panel(); }
@@ -273,8 +274,8 @@ export class Story {
   async part7() {
     const X = WADIYA.x, Z = 116.8, bus = this.fleet[4]; this.lent.add(bus); await this.open('poya', X, Z); this.unride(); this.place('mudalali', X - .3, Z + 1.6, 3.1); this.place('siri', X + 1, Z + 1.1, -2.6); this.place('hero', X - .2, Z - .2, 0); this.fade(false); await this.talk('poya'); await this.close(X + 1.2, Z - 2, 1); park(bus, this.fleet, 'beach');
     this.preload('ride7'); await this.collect(FOLKS, bus, SAY.bus, SAY.folk, 'ride7');
-    await this.reach(SAY.home7, X, 112.2, { v: bus, ride: SAY.bus, r: 6 }); this.chat = []; this.preload('night'); await this.fade(true); await this.pause(.3); this.lights ??= lanterns(this.scene); this.lights.visible = true;
-    await this.open('night', X, Z); this.unride(); park(bus, this.fleet, 'beach'); park(this.fleet[3], this.fleet, 'wadiya'); this.setHour(19.7);
+    await this.reach(SAY.home7, X, 112.2, { v: bus, ride: SAY.bus, r: 6 }); this.chat = []; this.preload('night'); await this.getOff(bus); this.hold_ = bus; await this.fade(true); await this.pause(.3); this.empty(); this.lights ??= lanterns(this.scene); this.lights.visible = true;
+    await this.open('night', X, Z); this.hold_ = null; this.unride(); park(bus, this.fleet, 'beach'); park(this.fleet[3], this.fleet, 'wadiya'); this.setHour(19.7);
     this.place('wickrama', X, Z - .5, 0); this.place('mudalali', X + .7, Z + 1.4, Math.PI); this.place('hero', X - .9, Z + 1.5, Math.PI - .4); this.place('siri', X - 2.2, Z + 1.7, 2.6);
     const rows = ['achchi', 'sandun', 'mahout', 'cook', 'bandu', 'chaminda', 'a0', 'b0', 'a1', 'b1', 'a2', 'b2']; rows.forEach((k, i) => { const a = i / (rows.length - 1) * Math.PI - Math.PI / 2, r = 5.2 + (i % 2) * .8; this.place(k, X + Math.sin(a) * r, Z + 1.2 + Math.cos(a) * r * .55, Math.atan2(-Math.sin(a), -.6)); });
     this.fade(false); this.title([TITLES[6], '']); await this.shot([X - 13, 5.2, Z - 11], [X, 1.4, Z + 1], { to: [X - 5, 2.6, Z - 7], fov: 48, time: 5.5 }); await this.talk('night', { wide: 1 });
@@ -309,7 +310,7 @@ export class Story {
   async part12(again) {
     const x = -81, z = 103.4; this.rain = 1; if (!again) { await this.open('storm', x, z); this.unride(); this.place('bandu', x, z, -1.4); this.place('hero', x - 1.6, z + .2, 1.4); this.fade(false); await this.talk('storm'); await this.fade(true); } else await this.fade(true); this.unride(); const van = this.lend(9, null, [-74, 107.4, Math.PI / 2]); this.quick = false; this.toPlay(x + 3, z + 1.4, 1.2); await this.fade(false); this.preload('rescue');
     this.timer = 190; const late = this.wait(() => this.timer != null && this.timer <= 0).then(() => 'late'), all = (async () => { await this.collect([[-44, 112.4, 'cook', 4.6], [2, 112.4, 'ranga', 4.6], [48, 112.4, 'mudalali', 4.6]], van, SAY.van, SAY.save, 'rescue'); await this.reach(SAY.shelter, 44, -24.6, { v: van, ride: SAY.van, r: 6 }); return 'there'; })(); late.catch(() => {}); all.catch(() => {}); const r = await Promise.race([late, all]); this.clearWaits(); this.timer = null; this.chat = []; this.aim('', null); if (r === 'late') return this.fail();
-    const X = 53.6, Z = -27.8; await this.open('stormEnd', X, Z); this.unride(); park(van, this.fleet, 'school'); this.dismissAll(); this.rain = .35; this.place('cook', X, Z, 1.4); this.place('wickrama', X + 1.1, Z - 1.1, .9); this.place('hero', X + 1.7, Z + .4, -1.9); this.fade(false); await this.talk('stormEnd'); this.clearSay();
+    const X = 53.6, Z = -27.8; await this.open('stormEnd', X, Z); this.unride(); this.unload(); park(van, this.fleet, 'school'); this.dismissAll(); this.rain = .35; this.place('cook', X, Z, 1.4); this.place('wickrama', X + 1.1, Z - 1.1, .9); this.place('hero', X + 1.7, Z + .4, -1.9); this.fade(false); await this.talk('stormEnd'); this.clearSay();
   }
   async part13(again) {
     const [x, z] = [1.4, 104.5]; if (!again) { await this.open('dare', x, z); this.unride(); this.place('silva', x, z, -1.4); this.place('hero', x - 1.6, z + .2, 1.4); this.fade(false); await this.talk('dare'); } await this.fade(true); this.dismiss('silva');
@@ -419,7 +420,7 @@ export class Story {
   // Drive from group to group and take them all along. A group: x, z of the stop, who, how far to the side they stand, how many.
   async collect(groups, v, ride, text, lines) {
     const all = groups.length, set = groups.map(([x, z, k, off = -3.6, n = 3], i) => ({ x, z, k, A: [k, `a${i}`, `b${i}`].slice(0, n).map((name, j) => { LOOKS[name] ??= { ...this.looks[(i * 2 + j) % 6], fine: false }; const a = this.place(name, x + (n === 1 ? 0 : -1.6 + j * 1.5), z + off - Math.sign(-off) * (j % 2) * .5, off > 0 ? Math.PI : 0); a.greets = true; return a; }) })); await this.mount(ride, v);
-    for (const [i, f] of set.entries()) { await this.reach(text(i, all), f.x, f.z, { v, ride, r: 5.4 }); for (const a of f.A) { a.greets = false; const s = Math.sin(v.h), c = Math.cos(v.h), side = (a.x - v.x) * c - (a.z - v.z) * s > 0 ? 1 : -1, w = v.r + .1; a.go(v.x + c * side * w + s * (v.kind === 'bus' ? 2.4 : -.4), v.z - s * side * w + c * (v.kind === 'bus' ? 2.4 : -.4), 3); a.boards = true; } sfx.board(); if (lines) { this.chat = [{ k: f.k, t: LINES[lines][i][1] }]; this.chatAt = this.t + .6; } await this.pause(1.9); for (const a of f.A) a.shown = false; if (v.kind === 'tuk' && f.A.length === 1) this.load(f.k, v); sfx.door(); }
+    for (const [i, f] of set.entries()) { await this.reach(text(i, all), f.x, f.z, { v, ride, r: 5.4 }); for (const a of f.A) a.greets = false; if (v.kind === 'bus') { sfx.board(); if (lines) { this.chat = [{ k: f.k, t: LINES[lines][i][1] }]; this.chatAt = this.t + .6; } await this.getOn(v, f.A); sfx.door(); continue; } for (const a of f.A) { const s = Math.sin(v.h), c = Math.cos(v.h), side = (a.x - v.x) * c - (a.z - v.z) * s > 0 ? 1 : -1, w = v.r + .1; a.go(v.x + c * side * w - s * .4, v.z - s * side * w - c * .4, 3); a.boards = true; } sfx.board(); if (lines) { this.chat = [{ k: f.k, t: LINES[lines][i][1] }]; this.chatAt = this.t + .6; } await this.pause(1.9); for (const a of f.A) a.shown = false; if (f.A.length === 1 && v.kind === 'tuk') this.load(f.k, v, all > 1 ? [.26, -.26, 0][i] : 0); else if (v.kind === 'van') f.A.forEach((a, j) => { const p = VANS[i * f.A.length + j]; if (p) this.load(a.name, v, p); }); sfx.door(); }
   }
   // A race: the rival drives the same way round, the player through one gate after another.
   async contest([kind, look, k, top], car, corners) {
@@ -439,12 +440,28 @@ export class Story {
   clearWaits() { for (const w of this.waits.splice(0)) w.no(STOP); }
 
   // Someone in the passenger seat.
-  load(k, v) { const p = person(seatedLook(LOOKS[k])); v.seat.add(p); pose(p, 'sit'); this.riders.push(p); }
+  load(k, v, at = 0) { const p = person(seatedLook(LOOKS[k])); p.scale.setScalar(SIZE[k] ?? 1); if (at.length) { p.position.set(...at); v.lean.add(p); } else { p.position.x = at; v.seat.add(p); } pose(p, 'sit'); this.riders.push(p); }
   unload() { for (const p of this.riders.splice(0)) p.removeFromParent(); }
+
+  // Light of the torch and the lanterns. A new lamp in the world would make the graphics card prepare every surface again, which stops the game for up
+  // to a minute, so lamps that are there anyway and not needed at this place are borrowed: from the hospital and the shops on a computer, from the hut on a phone.
+  shine(lamps) {
+    const want = []; if (this.torch?.parent) { this.torch.updateWorldMatrix(true, false); want.push([this.torch.localToWorld(v3(0, -.3, 1.2)), '#ff9a40', 9, 15, 1.5]); } if (this.lights?.visible) want.push([v3(WADIYA.x, 3.2, WADIYA.z - 9), '#ffb070', 7, 19, 1.4]);
+    lamps.forEach((l, i) => { const w = want[i], own = l.userData.own; if (w) { l.userData.own ??= [l.color.getHex(), l.distance, l.decay]; l.position.copy(w[0]); l.color.set(w[1]); l.intensity = w[2]; l.distance = w[3]; l.decay = w[4]; } else if (own) { l.color.setHex(own[0]); l.distance = own[1]; l.decay = own[2]; l.intensity = 0; l.userData.own = null; } });
+  }
+  // The people of a stop walk to the doors of the bus, climb in and sit down, and stay to be seen in their seats. The bus waits for them.
+  async getOn(v, A) {
+    if (!this.cabin) { v.cabin?.close(); this.cabin = new Cabin(this.scene, v, conductor(3), [], (x, z) => this.town.height(x, z)); }
+    const c = this.cabin, L = A.map(a => { const q = c.wait(LOOKS[a.name], a.x, a.z, a.h, SIZE[a.name] ?? 1), [, z] = c.local(a.x, a.z); a.boards = true; a.shown = false; return [q, z]; }).sort((a, b) => b[1] - a[1]); this.hold_ = v; c.down();
+    try { L.forEach(([q, z]) => c.come(q, { door: z < -1.2 ? 'rear' : 'front', pace: 1.9 })); const end = this.t + 16; await this.wait(() => L.every(([q]) => q.state === 'seated') || this.t > end); c.back(); sfx.ding(); await this.pause(.9); } finally { this.hold_ = null; }
+  }
+  // Everybody gets off again.
+  async getOff(v) { const c = this.cabin; if (!c) return; this.hold_ = v; sfx.door(); c.down(); try { for (const q of [...c.list]) if (q.aboard) c.leave(q); await this.pause(3.4); } finally { this.hold_ = null; } }
+  empty() { const c = this.cabin; if (!c) return; this.cabin = null; c.close(); c.mate.rig.removeFromParent(); }
 
   // ---- every step of the game
   tick(dt) {
-    this.lookalikes(); if (!this.on) return; this.t += dt; this.wet += (this.rain - this.wet) * ease(.6, dt); if (!this.busy && this.state() === 'play') this.gather(); this.race_(dt); this.portrait = this.camera.aspect < 1; const film = this.state() === 'film', b = this.me.body; if (this.timer != null && !film) this.timer -= dt;
+    this.lookalikes(); if (!this.on) return; this.t += dt; this.wet += (this.rain - this.wet) * ease(.6, dt); if (!this.busy && this.state() === 'play') this.gather(); this.race_(dt); if (this.cabin && this.state() !== 'film') this.cabin.tick(dt); this.portrait = this.camera.aspect < 1; const film = this.state() === 'film', b = this.me.body; if (this.timer != null && !film) this.timer -= dt;
     if (this.railTo) { const R = this.railTo, k = Math.min(1, (R.t += dt) / R.time); this.town.rail(R.from + (R.to - R.from) * (1 - (1 - k) ** 2.2)); }
     for (const k in this.cast) { const a = this.cast[k], d = Math.hypot(a.x - b.x, a.z - b.z); if (!film && d > 110) { a.p.visible = false; continue; } if (!a.boards || film) a.p.visible = !this.alone; if (a.greets && !film) { if (d < 14) a.face = Math.atan2(b.x - a.x, b.z - a.z); if (d < 14 && d > 3 && !a.act && this.t > (a.waved ?? 0)) { a.waved = this.t + 5; a.rest = 'wave'; a.waveEnd = this.t + 2; } if (a.rest === 'wave' && this.t > a.waveEnd) a.rest = 'idle'; } this.live_(a, dt); a.update(dt); }
     if (film && this.hero) { this.live_(this.hero, dt); this.hero.update(dt); } else this.hero?.face_.set(0, false);
@@ -501,10 +518,13 @@ const thingOf = {
 };
 // Beams on a trestle, being worked on.
 function timber() { return thing(b => { for (const x of [-.8, .8]) for (const s of [-1, 1]) b.rod([x, 0, s * .28], [x, .74, 0], .035, '#6a4a32', wood); b.box(0, .74, 0, 2.6, .16, .2, '#b08050', wood); for (let i = 0; i < 6; i++) b.box(-.2 + (i % 2) * .1, (i / 3 | 0) * .15, 1.2 + (i % 3) * .24, 2.8, .14, .2, i % 2 ? '#a87848' : '#b98a5a', wood); }); }
-// A burning torch to carry. big: the one in the player's hand gives real light.
+// A burning torch to carry. big: the one in the player's hand gives real light, see shine().
 function torch(big) {
-  const g = new THREE.Group(), b = new Builder(M.plain); b.rod([0, -.3, .02], [0, -.3, .9], .018, '#6a4a32', wood).rod([0, -.3, .86], [0, -.3, 1.02], .045, '#3a2a1e', mat); g.add(new THREE.Mesh(b.geometry(), gloss)); for (const [s, c, o] of [[.2, '#ff7a1c', .75], [.1, '#ffe08a', 1]]) { const f = new THREE.Mesh(new THREE.SphereGeometry(s, 8, 6), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, fog: false, toneMapped: false, depthWrite: false, blending: THREE.AdditiveBlending })); f.position.set(0, -.3, 1.1 + s * .5); f.scale.z = 1.5; g.add(f); } if (big) { const l = new THREE.PointLight('#ff9a40', 9, 15, 1.5); l.position.set(0, -.3, 1.2); g.add(l); } g.rotation.x = -.25; return g;
+  const g = new THREE.Group(), b = new Builder(M.plain); b.rod([0, -.3, .02], [0, -.3, .9], .018, '#6a4a32', wood).rod([0, -.3, .86], [0, -.3, 1.02], .045, '#3a2a1e', mat); g.add(new THREE.Mesh(b.geometry(), gloss)); for (const [s, c, o] of [[.2, '#ff7a1c', .75], [.1, '#ffe08a', 1]]) { const f = new THREE.Mesh(new THREE.SphereGeometry(s, 8, 6), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, fog: false, toneMapped: false, depthWrite: false, blending: THREE.AdditiveBlending })); f.position.set(0, -.3, 1.1 + s * .5); f.scale.z = 1.5; g.add(f); } g.userData.big = big; g.rotation.x = -.25; return g;
 }
+
+// Seats in a van, measured from its middle.
+const VANS = [[.4, .74, .72], [-.45, .74, -.55], [.2, .74, -.5], [.5, .74, -1.45], [-.2, .74, -1.4]];
 
 // A bundle of sugar cane.
 function bundle() { const g = new THREE.Group(), b = new Builder(M.plain); for (let i = 0; i < 9; i++) { const a = i * .7, r = .03 + (i % 3) * .05, x = Math.sin(a) * r, z = Math.cos(a) * r; b.rod([x, 0, z], [x * 1.3, 1.25, z * 1.3], .021, i % 2 ? '#8a6a8f' : '#9aa35a', { m: M.matte }); for (let q = 1; q < 6; q++) b.cyl(x * (1 + .05 * q), q * .21, z * (1 + .05 * q), .0235, .012, '#5d4a3a'); b.tri([x, 1.2, z], [x + .03, 1.22, z], [x * 5, 1.75 + (i % 3) * .1, z * 5], '#6f9a42').tri([x + .03, 1.22, z], [x, 1.2, z], [x * 5, 1.75 + (i % 3) * .1, z * 5], '#6f9a42'); } b.cyl(0, .45, 0, .16, .05, '#c9b27a').cyl(0, .85, 0, .17, .05, '#c9b27a'); const m = new THREE.Mesh(b.geometry(), gloss); m.castShadow = true; g.add(m); return g; }
@@ -541,5 +561,5 @@ function lanterns(scene) {
   const g = new THREE.Group(), X = WADIYA.x, Z = WADIYA.z, cols = ['#ff5a4a', '#ffd23f', '#5ad17a', '#4aa8ff', '#ff7ac2', '#fff2d0'], list = [], wire = new Builder(M.plain), ends = [[X - 6.6, 3.1, Z - 4.6], [X - 9.5, 3.5, Z - 13.5], [X + 6.6, 3.1, Z - 4.6], [X + 9.5, 3.5, Z - 13.5]], strings = [[ends[0], ends[1]], [ends[2], ends[3]], [ends[1], ends[3]], [ends[0], ends[2]]];
   const body = new THREE.OctahedronGeometry(.24).toNonIndexed(), tail = new THREE.ConeGeometry(.05, .34, 5, 1, true);
   for (const [a, b] of strings) { const n = Math.round(Math.hypot(a[0] - b[0], a[2] - b[2]) / 1.9); let last = a; for (let i = 1; i <= n; i++) { const k = i / n, p = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k - Math.sin(k * Math.PI) * .55, a[2] + (b[2] - a[2]) * k]; wire.rod(last, p, .009, '#1c1a18', { m: M.matte }); last = p; if (i === n) continue; const c = cols[list.length % 6], q = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(.95), fog: false }); q.add(new THREE.Mesh(body, m)); for (const [x, z] of [[.17, 0], [-.17, 0], [0, .17], [0, -.17]]) { const t = new THREE.Mesh(tail, m); t.position.set(x, -.2, z); t.rotation.x = Math.PI; q.add(t); } q.position.set(p[0], p[1] - .34, p[2]); g.add(q); list.push(q); } }
-  for (const e of [ends[1], ends[3]]) wire.rod([e[0], -.1, e[2]], e, .045, '#6a4a30', { m: M.matte }); const w = new THREE.Mesh(wire.geometry(), gloss); w.castShadow = true; g.add(w); const lamp = new THREE.PointLight('#ffb070', 7, 19, 1.4); lamp.position.set(X, 3.2, Z - 9); g.add(lamp); scene.add(g); g.userData.sway = t => { for (const [i, q] of list.entries()) { q.rotation.z = Math.sin(t * 1.1 + i) * .09; q.rotation.y = t * .3 + i; } }; return g;
+  for (const e of [ends[1], ends[3]]) wire.rod([e[0], -.1, e[2]], e, .045, '#6a4a30', { m: M.matte }); const w = new THREE.Mesh(wire.geometry(), gloss); w.castShadow = true; g.add(w); scene.add(g); g.userData.sway = t => { for (const [i, q] of list.entries()) { q.rotation.z = Math.sin(t * 1.1 + i) * .09; q.rotation.y = t * .3 + i; } }; return g;
 }

@@ -22,7 +22,7 @@ export const SHIFTS = { town: { halts: [7, 6, 9, 5, 1], base: 450, need: 0 }, co
 export class Buses {
   // o: what the game offers: scene, camera, town, traffic, people, walker, me, fleet, input, touch, deal, popup, ask, screen, bubble, now, hour, light, begin, lend, home.
   constructor(o) {
-    Object.assign(this, o); this.clock = 0; this.cabins = []; this.job = null; this.asked = null; this.build(); const { spots } = this.town;
+    Object.assign(this, o); this.clock = 0; this.cabins = []; this.job = null; this.asked = null; this.small = matchMedia('(pointer: coarse)').matches; this.people.reach = this.reach = this.small ? 52 : 76; this.build(); const { spots } = this.town;
     STOPS.forEach((s, i) => spots.push({ kind: 'halt', x: s.x + s.dz * .2, z: s.z - s.dx * .2, r: 2.6, hide: () => !this.open() || !!this.job, label: () => this.at(i) ? BUS.getIn : this.asked?.i === i ? BUS.coming : BUS.hail, use: () => this.wave(i) })); spots.push({ kind: 'keeper', x: KEEPER.x, z: KEEPER.z - 2.1, r: 1.9, hide: () => !this.open(), label: () => BUS.keeper, use: () => this.offer() });
   }
   // ---- what stands in the village
@@ -49,12 +49,29 @@ export class Buses {
   wave(i) { const v = this.at(i); if (v) return this.ride(v); if (this.asked?.i === i) return this.popup(BUS.comes); const w = this.walker, s = STOPS[i]; this.asked = { i, t: 0 }; w.h = Math.atan2(-s.dz, s.dx); this.signal(() => { const d = this.dir ??= new THREE.Vector3(); this.camera.getWorldDirection(d); const c = this.camera.position, v = this.traffic.hail(i, w, (x, z) => hyp(x - c.x, z - c.z) < 120 && ((x - c.x) * d.x + (z - c.z) * d.z) / (hyp(x - c.x, z - c.z) * hyp(d.x, d.z) || 1) > .5); if (!v) { this.asked = null; return; } this.asked = { i, t: 0, v }; this.popup(BUS.comes); ready(BUS_TALK.conductor); }); }
   // The bus waits while the player walks to its door.
   near(v) { return hyp(v.x + v.fx * 1.53 + v.fz * 1.8 - this.walker.x, v.z + v.fz * 1.53 - v.fx * 1.8 - this.walker.z); }
-  ride(v) { if (!this.open() || !(v.dwell > 0 || v.v < .5)) return; this.asked = null; let c = v.cabin; if (!c) { c = new Cabin(this.scene, v, v.mate, [], (x, z) => this.town.height(x, z)); this.cabins.push(c); if (v.crowd) v.crowd.visible = false; for (const s of v.taken) { const q = pick(this.people.list); c.put(q.p.userData.look, s, q.p.scale.x); } } this.begin(openRide(this, v, c)); }
+  ride(v) { if (!this.open() || !(v.dwell > 0 || v.v < .5)) return; this.asked = null; const c = this.cabinOf(v); c.street = false; if (!c.full) { c.full = true; c.fixed = 0; if (v.crowd) v.crowd.visible = false; for (const s of v.taken) { const q = pick(this.people.list); c.put(q.p.userData.look, s, q.p.scale.x); } } this.begin(openRide(this, v, c)); }
+  cabinOf(v) { let c = v.cabin; if (!c) { c = new Cabin(this.scene, v, v.mate, v.taken, (x, z) => this.town.height(x, z)); c.adopt = q => this.free(q); this.cabins.push(c); } return c; }
+  // Off the bus and on with the day.
+  free(q) { return !q.hero && q.look !== SELLER && q.look !== GRANNY && this.people.adopt(q.rig, q.x, q.z, q.h); }
+  // Buses that come past: some of the people in them can get up and leave, and whoever waits at a stop climbs in, looks for a seat and stays to be seen there.
+  street(dt) {
+    const w = this.walker, me = this.me.body ?? w; for (const v of this.traffic.cars) {
+      if (v.kind !== 'bus') continue; let c = v.cabin; const d = hyp(v.x - me.x, v.z - me.z); if (!c) { if (d > this.reach) continue; c = this.cabinOf(v); c.street = true; c.more = 2 + Math.floor(Math.random() * 2); } if (!c.street) continue;
+      if (c.more > 0 && (c.pause = (c.pause ?? 0) - dt) < 0) { c.pause = .35; c.more--; const s = c.seat(), q = pick(this.people.list); if (s != null) c.put(q.p.userData.look, s, q.p.scale.x); } // one by one, since each takes a moment to make
+      if (v.dwell > 0) {
+        if (!c.at) { c.at = .01; c.shut = false; c.down(); const out = c.list.filter(q => q.state === 'seated'), n = out.length > (this.small ? 4 : 7) ? 2 : out.length > 1 ? Math.floor(Math.random() * 2.4) : 0; for (const q of out.sort(() => Math.random() - .5).slice(0, n)) c.leave(q); const s = STOPS.find(s => s.key === v.lane.key); if (s) for (const q of this.waiting(s)) this.board(c, q); }
+        c.at += dt; if (!c.shut && c.at > 1.6 && c.settled()) { c.shut = true; c.back(); } if (c.at < 24 && (!c.shut || c.mate.state !== 'hang')) v.dwell = Math.max(v.dwell, .9);
+      } else if (c.at) { c.at = 0; if (!c.shut) c.back(); }
+    }
+  }
+  // People who wait at a stop, taken over from the street.
+  waiting(s) { return this.people.list.filter(c => (c.state === 'wait' || c.state === 'board') && hyp(c.x - s.x, c.z - s.z) < 8).slice(0, 3); }
+  board(cabin, c) { if (cabin.count > (cabin.street ? 21 : 30)) return; const look = c.p.userData.look, q = { look, rig: person(look), size: c.p.scale.x, world: true, x: c.x, z: c.z, y: c.y ?? .15, h: c.h, phase: 0, t: 0, path: [], stops: 0 }; q.rig.scale.setScalar(q.size); q.rig.position.copy(c.p.position); q.rig.rotation.y = c.h; const [, z] = cabin.local(c.x, c.z); c.state = 'away'; c.spot = null; c.gone = this.clock + 12; c.x = c.z = 999; c.p.visible = false; cabin.come(q, { door: z < -1.2 || Math.random() < .2 ? 'rear' : 'front', pace: 1.35 }); }
   // Every frame, whatever else goes on: bays, the timekeeper, and buses that still carry people after the player got off.
   tick(dt, t, playing) {
     const w = this.walker, k = this.keeper; this.clock = t; const d = hyp(w.x - KEEPER.x, w.z - KEEPER.z); k.visible = d < 70; if (d < 40) { pose(k, this.greet > t ? 'talk' : 'idle', t); k.rotation.y += wrap((d < 7 ? Math.atan2(w.x - KEEPER.x, w.z - KEEPER.z) : Math.PI) - k.rotation.y) * ease(4, dt); settle(k, ease(8, dt)); }
     if (this.asked) { this.asked.t += dt; const s = STOPS[this.asked.i], v = this.asked.v; if (this.asked.t > 60 || hyp(w.x - s.x, w.z - s.z) > 24) this.asked = null; else if (v?.dwell > 0 && v.lane.key === s.key && !this.asked.told) { this.asked.told = true; const C = BUS_TALK.conductor[0]; this.speak(v, () => at.set(v.x + v.fx * 1.5 + v.fz * 1.2, 2.7, v.z + v.fz * 1.5 - v.fx * 1.2), C, 'conductor'); } if (v?.dwell > 0 && this.near(v) < 9) v.dwell = Math.max(v.dwell, 1.6); }
-    for (const c of [...this.cabins]) { if (c === this.table?.cabin || c === this.job?.cabin) continue; const v = c.bus; c.idle = (c.idle ?? 0) + dt; if (v.cabin !== c || !this.traffic.cars.includes(v) && v.v != null || c.idle > 40 && hyp(v.x - w.x, v.z - w.z) > 40 || hyp(v.x - w.x, v.z - w.z) > 95) { c.close(); this.cabins = this.cabins.filter(o => o !== c); continue; } if (v.dwell > 0 && c.busy()) v.dwell = Math.max(v.dwell, .9); c.tick(dt); }
+    this.street(dt); for (const c of [...this.cabins]) { if (c === this.table?.cabin || c === this.job?.cabin) continue; const v = c.bus, D = hyp(v.x - this.me.body.x, v.z - this.me.body.z); c.idle = (c.idle ?? 0) + dt; if (v.cabin !== c || !this.traffic.cars.includes(v) && v.v != null || !c.street && c.idle > 40 && hyp(v.x - w.x, v.z - w.z) > 40 || D > 95) { c.close(); this.cabins = this.cabins.filter(o => o !== c); continue; } if (v.dwell > 0 && c.busy()) v.dwell = Math.max(v.dwell, .9); c.tick(dt); }
     if (this.job) this.job.tick(dt, t, playing); if (this.spare && !this.me.vehicle && hyp(this.spare.x - w.x, this.spare.z - w.z) > 60) { const v = this.spare; this.spare = null; if (!this.keeps(v)) v.reset(...v.home); }
   }
   speak(who, where, text, voice, near = 1) { this.bubble(who, text, where); say(text, voice, near); return Math.max(1.4, lasts(text)); }
@@ -118,8 +135,8 @@ function openRide(B, v, cabin) {
     else { yield pause(conduct(14) + .4); const o = cabin.list.find(o => o.state === 'seated' && !o.live && Math.abs(o.x) < .6 && !o.hero); if (o) { const s = o.seat; cabin.rigOf(o); o.t = 0; o.state = 'rise'; o.path = [[-.13, o.z - .5]]; o.then = 'hold'; o.out = false; yield () => o.state === 'hold'; o.seat = null; q.seat = s; cabin.held.delete(q.slot?.[2]); q.slot = null; q.path = [[.1, INSIDE.seats[s][2] + .3]]; q.state = 'path'; q.then = 'sit'; } }
   }
   // People who wait at this stop, taken over from the street.
-  function waiting() { const s = STOPS.find(s => s.key === v.lane.key); if (!s) return []; return people.list.filter(c => (c.state === 'wait' || c.state === 'board') && hyp(c.x - s.x, c.z - s.z) < 8).slice(0, 3); }
-  function board_(c) { if (cabin.count > 30) return; const q = { look: c.p.userData.look, rig: person(c.p.userData.look), size: c.p.scale.x, world: true, x: c.x, z: c.z, y: c.y ?? .15, h: c.h, phase: 0, t: 0, path: [], stops: 0 }; q.rig.scale.setScalar(q.size); c.state = 'away'; c.x = c.z = 999; c.p.visible = false; cabin.come(q, { door: Math.random() < .35 ? 'rear' : 'front' }); }
+  function waiting() { const s = STOPS.find(s => s.key === v.lane.key); return s ? B.waiting(s) : []; }
+  function board_(c) { B.board(cabin, c); }
   const others = () => cabin.list.filter(q => !q.hero && q !== granny && q !== seller && (q.state === 'seated' && !q.live || q.state === 'hold') && q.aboard);
   // Decide in time whether to stop: somebody rang, somebody waits, or the player wants to get off.
   function road() {
@@ -182,7 +199,7 @@ function tray() { if (basket) return basket; const b = new Builder(M.matte); b.l
 class Shift {
   constructor(B, v, key) {
     this.B = B; this.v = v; this.key = key; this.halts = SHIFTS[key].halts; this.i = 0; this.phase = 'fetch'; this.fares = 0; this.people = 0; this.punctual = 0; this.comfort = 100; this.good = 0; this.t = 0; this.moan = 0; this.still = 0; this.speed = 0; this.runner = null; this.tip = 0;
-    this.cabin = v.cabin ?? new Cabin(B.scene, v, conductor(3), [], (x, z) => B.town.height(x, z)); if (!B.cabins.includes(this.cabin)) B.cabins.push(this.cabin); this.cabin.idle = 0; delete this.cabin.close; ready(BUS_TALK.conductor); B.popup(BUS.job.fetch); this.goal = { get x() { return v.x; }, get z() { return v.z; }, name: BUS.job.names[key] }; for (let n = 0; n < 5; n++) this.seat(1 + Math.floor(Math.random() * 3));
+    this.cabin = v.cabin ?? new Cabin(B.scene, v, conductor(3), [], (x, z) => B.town.height(x, z)); if (!B.cabins.includes(this.cabin)) B.cabins.push(this.cabin); this.cabin.idle = 0; this.cabin.adopt = q => B.free(q); delete this.cabin.close; ready(BUS_TALK.conductor); B.popup(BUS.job.fetch); this.goal = { get x() { return v.x; }, get z() { return v.z; }, name: BUS.job.names[key] }; for (let n = 0; n < 5; n++) this.seat(1 + Math.floor(Math.random() * 3));
   }
   look() { const c = pick(this.B.people.list); return [c.p.userData.look, c.p.scale.x]; }
   seat(to) { const s = this.cabin.seat(); if (s == null) return; const [l, z] = this.look(); this.cabin.put(l, s, z, { to }); this.people++; this.fares += 40; }
