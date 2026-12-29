@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { air } from './light.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
-import { forget, loose, thrift, tiled, weave } from './lod.js';
+import { PHONE, forget, lighter, loose, thrift, tiled, weave } from './lod.js';
 
 // Surface kinds, read by the shaders below.
 export const M = { plain: 0, tar: 1, grass: 2, tile: 3, plaster: 4, window: 5, wood: 6, sand: 7, leaf: 8, slab: 9, thatch: 10, lamp: 11, shelf: 12, tin: 13, matte: 20, chrome: 21, glass: 22, light: 23, fur: 24, cloth: 25, skin: 26, hair: 27, hide: 28, leather: 29, paint: 30, rusty: 31, tyre: 32, room: 14, bark: 15, palm: 16, rock: 17, hole: 18, line: 19 };
@@ -478,11 +478,15 @@ const mat4 = new THREE.Matrix4(), nm = new THREE.Matrix3(), v = new THREE.Vector
 export class Builder {
   // kind: surface for everything drawn here, unless a shape says otherwise. Without it the colour decides.
   constructor(kind = null) { this.p = []; this.n = []; this.c = []; this.k = []; this.kind = kind; this.base = new THREE.Matrix4(); }
+  // Plain lists take four times the room of packed ones, so what is ready of a large shape is packed on the way. Figures (wear) are still painted over after they are drawn.
+  stow() { (this.done ??= []).push(this.whole()); this.p = []; this.n = []; this.c = []; this.k = []; }
+  whole() { return packed({ position: this.p, normal: this.n, color: this.c, m: this.k }); }
   at(x, y, z, turn, draw) { const keep = this.base.clone(); this.base.multiply(new THREE.Matrix4().makeRotationY(turn).setPosition(x, y, z)); draw(this); this.base.copy(keep); return this; }
   add(geo, color, x, y, z, sx, sy, sz, { rx = 0, ry = 0, rz = 0, shade = .16, low = 0, high = 1, m, quat } = {}) {
+    if (this.k.length > 24000 && !this.wear) this.stow();
     mat4.compose(pos.set(x, y, z), quat ?? q.setFromEuler(e.set(rx, ry, rz)), scl.set(sx, sy, sz)).premultiply(this.base);
     nm.getNormalMatrix(mat4); col.set(color); const P = geo.attributes.position, N = geo.attributes.normal, kind = m ?? this.wear?.[color] ?? this.kind ?? kindOf.get(color) ?? 0, own = kind === M.window ? Math.abs(Math.sin(mat4.elements[12] * 12.9 + mat4.elements[13] * 7.1 + mat4.elements[14] * 78.2) * 43758.5) % 1 : 0;
-    if ((kind === M.tin || kind === M.tile) && (m ?? this.wear?.[color] ?? this.kind) == null && geo === cache.get('box')) (this.guess ??= []).push(this.k.length, P.count);
+    if ((kind === M.tin || kind === M.tile) && (m ?? this.wear?.[color] ?? this.kind) == null && geo === cache.get('box')) (this.guess ??= []).push(this.done?.length ?? 0, this.k.length, P.count);
     let grain = 0; if (kind === M.wood || kind === M.bark || kind === M.palm) { geo.boundingBox ?? geo.computeBoundingBox(); geo.boundingBox.getSize(v); const s = [v.x * Math.abs(sx), v.y * Math.abs(sy), v.z * Math.abs(sz)], q = s.indexOf(Math.max(...s)) * 4, t = [0, 1, 2].map(i => Math.abs(mat4.elements[q + i])); grain = 64 * (1 + t.indexOf(Math.max(...t))); } // the long side of every board and trunk, for the way the grain runs
     // Written out in plain numbers: this runs for every corner in the village.
     const a = mat4.elements, b = nm.elements, plain = !P.normalized && !N.normalized && P.array && !P.isInterleavedBufferAttribute, X = P.array, Y = N.array, step = N.itemSize, { p, n, c } = this, R = col.r, G = col.g, B = col.b, span = high - low;
@@ -509,7 +513,7 @@ export class Builder {
     const A = new THREE.Vector3(...a), d = new THREE.Vector3(...b).sub(A), l = d.length(), quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
     return this.add(shape(`rod${(l / r).toFixed(1)}${!!this.low}`, () => prep(new THREE.CapsuleGeometry(1, l / r, this.low ? 1 : 3, this.low ? 6 : 9).translate(0, l / r / 2, 0))), color, ...a, r, r, r, { shade: 0, ...o, quat });
   }
-  ring(x, y, z, r, t, color, o = {}) { return this.add(shape(`ring${(t / r).toFixed(2)}`, () => prep(new THREE.TorusGeometry(1, t / r, 8, 26).rotateY(Math.PI / 2))), color, x, y, z, r, r, r, { shade: 0, ...o }); }
+  ring(x, y, z, r, t, color, o = {}) { return this.add(shape(`ring${(t / r).toFixed(2)}`, () => prep(new THREE.TorusGeometry(1, t / r, PHONE ? 6 : 8, PHONE ? 20 : 26).rotateY(Math.PI / 2))), color, x, y, z, r, r, r, { shade: 0, ...o }); }
   // Side profile (z, y) pushed out to a width, with softened edges: car bodies, cabins, mudguards.
   profile(draw, width, color, { x = 0, bevel = .07, ...o } = {}) {
     const s = new THREE.Shape(); draw(s); const g = new THREE.ExtrudeGeometry(s, { depth: width - bevel * 2, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelOffset: -bevel, bevelSegments: 3, curveSegments: 14 }).translate(0, 0, -(width - bevel * 2) / 2).rotateY(-Math.PI / 2);
@@ -519,10 +523,10 @@ export class Builder {
 
   // A pit in the road: a flat round patch whose colour says how far from the middle a point is; the shader does the rest.
   pit(x, y, z, r) { for (let i = 0; i < 16; i++) { const a = i / 16 * 6.2832, c = (i + 1) / 16 * 6.2832; for (const [R, t] of [[0, 0], [r, a], [r, c]]) { this.p.push(x + Math.sin(t) * R, y + (R ? -.0065 : .008), z + Math.cos(t) * R); this.n.push(0, 1, 0); const d = R ? 1 : 0; this.c.push(d, d, d); this.k.push(M.hole); } } return this; }
-  geometry() { return packed({ position: this.p, normal: this.n, color: this.c, m: this.k }); }
+  geometry() { if (!this.done) return this.whole(); if (this.k.length) this.stow(); const g = this.done.length > 1 ? mergeGeometries(this.done) : this.done[0]; this.done = [g]; return g; }
   // Iron and roof tiles were only guessed from the colour: the upright sides of such a box are painted boards.
   mesh({ cast = true, receive = true, material = paint } = {}) {
-    if (this.guess && (material === paint || material === paintTwoSided)) { for (let i = 0; i < this.guess.length; i += 2) for (let k = this.guess[i], end = k + this.guess[i + 1]; k < end; k++) if (Math.abs(this.n[k * 3 + 1]) < .3) this.k[k] = M.plain; this.guess = null; }
+    if (this.guess && (material === paint || material === paintTwoSided)) { for (let i = 0; i < this.guess.length; i += 3) { const g = this.done?.[this.guess[i]], n = g ? g.attributes.normal.array : this.n, m = g ? g.attributes.m.array : this.k, least = g ? .3 * 32767 : .3; for (let k = this.guess[i + 1], end = k + this.guess[i + 2]; k < end; k++) if (Math.abs(n[k * 3 + 1]) < least) m[k] = M.plain; } this.guess = null; }
     const m = new THREE.Mesh(this.geometry(), material); m.castShadow = cast; m.receiveShadow = receive; return material === paint || material === paintTwoSided ? tiled(m) : m; }
 }
 
@@ -535,11 +539,15 @@ export function packed(lists) {
 export function pack(g) {
   for (const n in ROOM) { const a = g.attributes[n], [size, Kind, top] = ROOM[n]; if (!a || a.array instanceof Kind && a.itemSize === size) continue; const l = new Array(a.count * size); for (let i = 0; i < a.count; i++) for (let q = 0; q < size; q++) l[i * size + q] = a.getComponent(i, q); g.setAttribute(n, packed({ [n]: l }).attributes[n]); } return g;
 }
-export function shed(scene) { for (const o of scene.children.flatMap(o => o.isMesh ? [o, ...o.children.filter(c => c.userData.tile)] : [])) if (o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && o.geometry.attributes.m?.count > 3000) forget(o.geometry); }
-export function bake(group, material = gloss) {
+// Scenery that nothing reads or changes after it is made: on phones only the graphics card keeps its shape.
+export const settled = o => { o.traverse(c => { if (c.isMesh && !c.isSkinnedMesh && !c.isInstancedMesh) c.geometry.userData.fixed = true; }); return o; };
+export function shed(scene) { if (PHONE) scene.traverse(o => { if (o.geometry?.userData.fixed && !o.geometry.userData.shed) { o.geometry.userData.shed = true; forget(o.geometry); } }); shed_(scene); }
+function shed_(scene) { for (const o of scene.children.flatMap(o => o.isMesh ? [o, ...o.children.filter(c => c.userData.tile)] : [])) if (o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && o.geometry.attributes.m?.count > 3000) forget(o.geometry); }
+// cell: how fine the lighter form for phones is, in metres.
+export function bake(group, material = gloss, cell = .012) {
   group.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(group.matrixWorld).invert(), list = [];
   group.traverse(o => { if (o.isMesh && o.visible && o.geometry.attributes.m && !o.material.transparent) list.push(pack(o.posed?.(o, inv) ?? (o.geometry.userData.levels ? loose(o.geometry) : o.geometry.clone()).applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)))); });
-  const m = new THREE.Mesh(mergeGeometries(list), material); m.castShadow = m.receiveShadow = true; if (m.geometry && weave(m.geometry)) thrift(m); return m;
+  const all = mergeGeometries(list), m = new THREE.Mesh(all && lighter(all, cell), material); m.castShadow = m.receiveShadow = true; if (m.geometry && weave(m.geometry)) thrift(m); return m;
 }
 export function still(o) { o.traverse(c => { c.updateMatrix(); c.matrixAutoUpdate = false; }); return o; }
 

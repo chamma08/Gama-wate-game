@@ -1,7 +1,7 @@
 // Everybody who only watches the cricket: the tea stall, the benches, the papare band, an old man with an umbrella, children, and a dog.
 // After a wicket or a big hit the camera goes to one of them. Places here are in the world; the pitch runs along x and the crowd stands south of it.
 import * as THREE from 'three';
-import { Builder, M, gloss, bake, paintTwoSided } from './builder.js';
+import { Builder, M, gloss, bake, paintTwoSided, settled } from './builder.js';
 import { statue } from './models.js';
 import { Beast } from './animals.js';
 import { anybody } from './looks.js';
@@ -59,7 +59,7 @@ export class Crowd {
     b.box(x - 1.6, y, z - 1.75, .5, .3, .34, '#c8372b', P).cyl(x + 3.1, y, z + .3, .24, .6, '#2e7d5b', { m: M.paint, top: 1.12 }); for (const q of [-1.3, -.4, .5, 1.4]) solid(x + q, z - .75, .5); solid(x + 1.9, z + .3, .4); solid(x - 1.9, z + .3, .4); solid(x - 2.6, z - .9, .45);
     // Benches round the south side; the families on them are drawn as one piece
     const seats = new THREE.Group(); BENCH.forEach(([bx, bz, h], j) => { b.at(bx, y, bz, h, () => { b.box(0, .4, 0, 3, .06, .38, '#a9783f'); for (const s of [-1, 1]) b.box(s * 1.2, 0, 0, .08, .4, .34, '#7a5638'); }); const c = Math.cos(h), s = Math.sin(h); for (const k of [-1, 0, 1]) solid(bx + c * k, bz - s * k, .3); for (let i = 0; i < 3; i++) if ((i * 7 + j * 5) % 4) { const p = statue(anybody(), 'sit', i * 3 + j), k = (i - 1) * .92; p.position.set(bx + c * k, y + .46, bz - s * k); p.rotation.y = h + R(-.4, .4); p.userData.torso.rotation.set(R(-.05, .14), R(-.35, .35), 0); seats.add(p); } });
-    const sat = bake(seats), base = b.mesh({ material: gloss }), cloth = f.mesh({ material: paintTwoSided }); for (const m of [sat, base, cloth]) { m.matrixAutoUpdate = false; this.scene.add(m); } this.fixed = [sat, base, cloth];
+    const sat = bake(seats, gloss, .022), base = b.mesh({ material: gloss }), cloth = f.mesh({ material: paintTwoSided }); for (const m of [sat, base, cloth]) { settled(m); m.matrixAutoUpdate = false; this.scene.add(m); } this.fixed = [sat, base, cloth];
   }
   // Where they stand while the others play.
   home() {

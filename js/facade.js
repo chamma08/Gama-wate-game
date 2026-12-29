@@ -1,6 +1,7 @@
 // What people have added to their walls over the years: grilles, pipes, cables, coolers, tanks, dishes and painted adverts.
 // It keeps its own dice, so the town itself is laid out as before.
 import * as THREE from 'three';
+import { painted } from './lod.js';
 import { M, random } from './builder.js';
 
 const r = random(4021), R = (a, b) => a + r() * (b - a), any = l => l[Math.floor(r() * l.length)], P = { m: M.plain }, T = { m: M.tin }, W = { m: M.wood }, METAL = '#8d9498', RUST = '#6e5a4c';
@@ -81,7 +82,7 @@ export function adverts() {
     const fit = (t, y, size, font, w) => { do g.font = `800 ${size -= 2}px ${font}`; while (g.measureText(t).width > w); g.fillText(t, 338, y); }; g.fillStyle = ink; fit(name, 104, 92, '"Gemunu Libre", "Noto Sans Sinhala", sans-serif', 296); fit(line, 186, 40, '"Noto Sans Sinhala", sans-serif', 288);
     for (let k = 0; k < 420; k++) { g.fillStyle = `rgba(${r() < .5 ? '214,202,176' : '60,48,36'},${r() * .16})`; const x = r() * S, y = r() * H; g.fillRect(x, y, 1 + r() * (r() < .2 ? 60 : 7), 1 + r() * (r() < .2 ? 40 : 6)); } for (let k = 0; k < 16; k++) { const x = r() * S, q = g.createLinearGradient(0, 0, 0, H * (.4 + r() * .6)); q.addColorStop(0, `rgba(70,58,42,${.1 + r() * .16})`); q.addColorStop(1, 'rgba(70,58,42,0)'); g.fillStyle = q; g.fillRect(x, 0, 3 + r() * 16, H); } g.restore();
   });
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return new THREE.MeshStandardMaterial({ map: t, roughness: .84, metalness: .02, emissive: '#ffd9a0', emissiveMap: t, emissiveIntensity: 0 });
+  const t = painted(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return new THREE.MeshStandardMaterial({ map: t, roughness: .84, metalness: .02, emissive: '#ffd9a0', emissiveMap: t, emissiveIntensity: 0 });
 }
 // All of them in one mesh. list: { x, y, z, w, turn }, y is the lower edge.
 export function advertMesh(list) {

@@ -1,6 +1,6 @@
 // What stands round the beach volleyball court: seats with people, flags, string lights, the umpire's stand, the scoreboard, and the ball itself.
 import * as THREE from 'three';
-import { Builder, M, gloss, paintTwoSided, bake, shared } from './builder.js';
+import { Builder, M, gloss, paintTwoSided, bake, shared, settled } from './builder.js';
 import { statue } from './models.js';
 import { anybody } from './looks.js';
 import { COURT as C } from './town.js';
@@ -38,7 +38,7 @@ export class Courtside {
     { const g = new THREE.Group(); for (const [x, z, k] of [[-9.1, -4.9, 0], [-9.35, -4.72, 1], [-9.0, -4.62, 2]]) { const m = new THREE.Mesh(ballShape(.125), ballSkin(BALLS[k].id)); m.position.set(X + x, y + .125, Z + z); m.rotation.set(x, z, k); m.castShadow = true; g.add(m); } this.spare = g; scene.add(g); }
     // The board behind the far end
     { const x = X + 12.2, z = Z - 2.2; for (const q of [-1.7, 1.7]) b.box(x + .1, y, z + q, .1, 2.9, .1, '#5a4030'); b.box(x + .06, y + 1.05, z, .08, 1.75, 3.7, '#6a4a32'); solid(x, z - 1.7, .2); solid(x, z + 1.7, .2); solid(x, z, .5); const c = this.sheet = document.createElement('canvas'); c.width = 512; c.height = 232; const t = this.print = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const m = new THREE.Mesh(new THREE.PlaneGeometry(3.52, 1.6), new THREE.MeshStandardMaterial({ map: t, roughness: .85 })); m.position.set(x + .01, y + 1.925, z); m.rotation.y = -PI / 2; m.matrixAutoUpdate = false; m.updateMatrix(); scene.add(m); this.post([0, 0], [0, 0]); }
-    const crowd = bake(seats), base = b.mesh({ material: gloss }), wave = flags.mesh({ cast: false, material: paintTwoSided }), bulbs = lights.mesh({ cast: false }); this.set = [crowd, base, wave, bulbs]; for (const m of this.set) { m.matrixAutoUpdate = false; scene.add(m); }
+    const crowd = bake(seats, gloss, .022), base = b.mesh({ material: gloss }), wave = flags.mesh({ cast: false, material: paintTwoSided }), bulbs = lights.mesh({ cast: false }); this.set = [crowd, base, wave, bulbs]; for (const m of this.set) { settled(m); m.matrixAutoUpdate = false; scene.add(m); }
     // Those who stand jump and cheer. The umpire has the best place.
     this.fans = (small ? [[-1.8, -6.6], [1.6, -6.7], [8.6, -6.7]] : [[-1.8, -6.6], [-1.2, -7.2], [1.6, -6.7], [1.9, -7.3], [8.6, -6.7]]).map(([x, z], i) => { const a = new Athlete(anybody(), scene); a.floor = y; a.put(X + x, Z + z, 0); a.rest = i % 2 ? 'fold' : 'idle'; a.update(.1); return a; });
     this.ref = new Athlete({ skin: 1, top: '#fbf8f0', bottom: '#2b2b2f', hair: '#77736e', brim: '#f1eee4', moustache: true }, scene); this.ref.floor = y + 1.36; this.ref.put(X, Z - 6.05, 0); this.ref.rest = 'idle'; this.ref.update(.1);

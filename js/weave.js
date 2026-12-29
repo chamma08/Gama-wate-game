@@ -23,10 +23,21 @@ function coarse(A, I, from, to, cell) {
   };
   for (let t = from; t < to; t += 3) { const a = rep(I[t]), b = rep(I[t + 1]), c = rep(I[t + 2]); if (a !== b && b !== c && c !== a) out.push(a, b, c); } return out;
 }
+// The same shape for good with fewer triangles, one corner after the other: for phones, where the finest form would never be seen and only fills the memory.
+// cuts: places where one part ends and the next begins. Gives the new lists and the new places.
+export function thin(A, cell, cuts = []) {
+  const V = A.position.array.length / A.position.itemSize, first = same(A, V), ends = [0, ...cuts, V], all = [], at = []; for (let i = 1; i < ends.length; i++) { const l = coarse(A, first, ends[i - 1], ends[i], cell); all.push(l); at.push(at.length ? at.at(-1) + l.length : l.length); }
+  const n = at.at(-1), B = {}; for (const k in A) { const { array, itemSize: s } = A[k], to = new array.constructor(n * s); let o = 0; for (const l of all) for (let i = 0; i < l.length; i++) for (let q = 0, f = l[i] * s; q < s; q++) to[o++] = array[f + q]; B[k] = to; } return { attributes: B, cuts: at.slice(0, -1) };
+}
 // A: { position: { array, itemSize }, ... }. parts: places in the list of corners where one part ends and the next begins, kept apart in every level.
 // press: leave out the points nobody uses any more, only for scenery that nothing else reads.
 // Gives index, the lists [start, count] of each part for each level, and with press the new attributes.
-export function work({ A, parts, press }) {
+// rough: the finest list is left out for good.
+export function work({ A, parts, press, rough = 0 }) {
+  if (rough) A = { ...A }, Object.entries(thin(A, rough).attributes).forEach(([k, array]) => { A[k] = { array, itemSize: A[k].itemSize }; });
+  return lists_({ A, parts, press });
+}
+function lists_({ A, parts, press }) {
   const V = A.position.array.length / A.position.itemSize, first = same(A, V), cut = [0, ...(parts ?? []), V], lists = [first], levels = [cut.slice(1).map((e, i) => [cut[i], e - cut[i]])]; let at = V, last = first, had = V;
   for (const cell of CELLS) { const row = []; let next = [], n = 0; for (const [s, c] of levels.at(-1)) { const o = at - last.length, l = coarse(A, last, s - o, s - o + c, cell); row.push([at + n, l.length]); n += l.length; for (let i = 0; i < l.length; i++) next.push(l[i]); } if (n > had * .8) { levels.push(levels.at(-1)); continue; } next = Uint32Array.from(next); lists.push(next); levels.push(row); at += n; last = next; had = n; }
   let index = new (V > 65535 ? Uint32Array : Uint16Array)(at), o = 0; for (const l of lists) { index.set(l, o); o += l.length; } if (!press) return { index, levels };

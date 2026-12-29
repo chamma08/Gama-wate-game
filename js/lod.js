@@ -1,22 +1,30 @@
 // Fewer triangles for the same picture. Points that are alike are shared, wide scenery is cut into tiles that can be left out when they are out of
 // sight, and every shape gets coarser lists of triangles for the distance and for shadows. The points themselves keep their places and their order.
 import * as THREE from 'three';
-import { CELLS, work } from './weave.js';
+import { CELLS, thin, work } from './weave.js';
+import { lean } from './lean.js';
+
+// Phones close a page that takes too much room (Safari on an iPhone above all), so there everything drawn by the code is kept in a lighter form.
+export const PHONE = matchMedia('(pointer: coarse)').matches;
+export function lighter(g, cell) {
+  if (!PHONE || g.index || !g.attributes.m || g.attributes.position.count < 600 || Object.values(g.attributes).some(a => a.isInterleavedBufferAttribute)) return g; const t = thin(g.attributes, lean ? cell * 1.8 : cell).attributes;
+  for (const k in t) { const a = g.attributes[k]; g.setAttribute(k, new THREE.BufferAttribute(t[k], a.itemSize, a.normalized)); } return g;
+}
 
 const TILE = 48, WIDE = 30, FEW = 700;
 // The lists are worked out beside the game. Until they are there everything is drawn whole, and if they never come it stays so.
 const queue = []; let hands, busy = 0;
-const spare = () => { try { return Array.from({ length: matchMedia('(pointer: coarse)').matches ? 1 : 2 }, () => { const w = new Worker(new URL('./weave.worker.js', import.meta.url), { type: 'module' }); w.free = true; w.onerror = () => { const j = w.job; hands = []; if (j) { w.job = null; busy--; queue.unshift(j); } next(); }; return w; }); } catch { return []; } };
+const spare = () => { try { return Array.from({ length: PHONE ? 1 : 2 }, () => { const w = new Worker(new URL('./weave.worker.js', import.meta.url), { type: 'module' }); w.free = true; w.onerror = () => { const j = w.job; hands = []; if (j) { w.job = null; busy--; queue.unshift(j); } next(); }; return w; }); } catch { return []; } };
 const fits = j => { const { g, p, v } = j; return !g.index && g.attributes.position === p && p.version === v && p.array; };
 function land(j, r) {
   const { g } = j; g.userData.waits = false; if (!r || r.error || !fits(j)) return;
   if (r.attributes) { g.dispose(); for (const k in r.attributes) { const a = g.attributes[k], n = new THREE.BufferAttribute(r.attributes[k], a.itemSize, a.normalized); if (g.userData.shed) n.onUpload(gone); g.setAttribute(k, n); } }
-  g.setIndex(new THREE.BufferAttribute(r.index, 1)); g.userData.levels = r.levels.map(l => { const s = l[0][0], e = l.at(-1); return [s, e[0] + e[1] - s]; }); show(g, 0); j.done?.(r.levels);
+  g.setIndex(new THREE.BufferAttribute(r.index, 1)); if (PHONE && g.userData.shed) g.index.onUpload(gone); g.userData.levels = r.levels.map(l => { const s = l[0][0], e = l.at(-1); return [s, e[0] + e[1] - s]; }); show(g, 0); j.done?.(r.levels);
 }
 function next() {
   hands ??= spare(); while (queue.length) {
     const w = hands.find(w => w.free); if (hands.length && !w) return; const j = queue[0]; if (!w && busy) return; queue.shift(); if (!fits(j)) { j.g.userData.waits = false; continue; }
-    const A = {}; for (const k in j.g.attributes) { const a = j.g.attributes[k]; A[k] = { array: w ? a.array.slice() : a.array, itemSize: a.itemSize }; } const data = { A, parts: j.parts, press: j.press }; busy++;
+    const A = {}; for (const k in j.g.attributes) { const a = j.g.attributes[k]; A[k] = { array: w ? a.array.slice() : a.array, itemSize: a.itemSize }; } const data = { A, parts: j.parts, press: j.press, rough: PHONE && j.press ? lean ? .022 : .01 : 0 }; busy++;
     if (w) { w.free = false; w.job = j; w.onmessage = ({ data: r }) => { if (!w.job) return; w.job = null; w.free = true; busy--; try { land(j, r); } finally { next(); } }; w.postMessage(data, Object.values(A).map(a => a.array.buffer)); }
     else { setTimeout(() => { busy--; let r; try { r = work(data); } catch { /* it stays whole */ } land(j, r); next(); }, 60); return; }
   }
@@ -30,7 +38,9 @@ export function weave(g, { parts = null, press = false, done } = {}) {
 export const waiting = () => queue.length + busy;
 // The fixed scenery is read once, by the graphics card. After that the computer's own copy can go; a shape that still waits keeps it until then.
 const gone = function () { this.array = null; };
-export const forget = g => { if (g.userData.waits) g.userData.shed = true; else for (const k in g.attributes) g.attributes[k].onUpload(gone); };
+export const forget = g => { if (g.userData.waits) g.userData.shed = true; else for (const k in g.attributes) g.attributes[k].onUpload(gone); if (PHONE && g.index) g.index.onUpload(gone); };
+// A painted picture that never changes: once the graphics card has it, a phone lets go of the canvas.
+export function painted(t) { if (PHONE) t.onUpdate = () => { t.onUpdate = null; const c = t.image; if (c?.getContext) c.width = c.height = 1; }; return t; }
 // Without any lists again, one corner after the other: for whoever bends the metal.
 export function loose(g) { if (!g.userData.levels) return g; const c = g.clone(); c.setIndex(null); c.setDrawRange(0, Infinity); c.userData = {}; return c; }
 

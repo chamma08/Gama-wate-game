@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Builder, M, gloss } from './builder.js';
+import { PHONE } from './lod.js';
 import { Labels } from './labels.js';
 import { coat, dyed, born } from './coat.js';
 
@@ -56,7 +57,12 @@ function house({ from, to, belt, roof, base, top, crown = .03, keep = [], step =
 }
 const inside = (z, spans) => spans.some(([a, b]) => z > a && z < b);
 
+// On phones wheels that are alike share one shape. Painted rims stay apart, because the paint shop changes them.
+const alike = new Map();
 function wheel(r, w, look) {
+  if (!PHONE || look?.paint) return turner(r, w, look); const k = JSON.stringify([r, w, look]), had = alike.get(k); if (had) { const g = new THREE.Group(); for (const c of had) g.add(c.clone()); return g; } const g = turner(r, w, look); alike.set(k, [...g.children]); return g;
+}
+function turner(r, w, look) {
   const b = B(), g = new THREE.Group(), side = { rz: -Math.PI / 2 };
   if (typeof look === 'number') { b.ring(0, 0, 0, r - w * .42, w * .42, BLACK, tyre).ring(0, 0, 0, r - w * .95, .014, STEEL, chrome); b.low = true; for (let i = 0; i < look; i++) { const a = i / look * 6.283, q = a + (i % 2 ? .5 : -.5); b.rod([(i % 4 < 2 ? 1 : -1) * .03, Math.sin(q) * .035, Math.cos(q) * .035], [0, Math.sin(a) * (r - w), Math.cos(a) * (r - w)], .0035, STEEL, chrome); } b.cyl(-.05, 0, 0, .035, .1, '#999', { ...side, ...chrome }).cyl(-.03, 0, 0, .07, .012, '#777', { ...side, ...chrome }); if (w > .06) b.cyl(.026, 0, 0, r * .4, .009, '#9da2a6', { ...side, seg: 20, ...chrome }); g.add(thing(b)); return g; }
   // Sculpted tyre with chevron tread & sidewall bead, pressed steel wheel, lug nuts and recessed brake rotor.

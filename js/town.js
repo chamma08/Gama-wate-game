@@ -2,9 +2,10 @@
 // x runs east, z runs south, and the sea is to the south.
 import { dressRow, dressHouse, dressHotel, advertMesh, halos, pane, door, cooler, pipe } from './facade.js';
 import * as THREE from 'three';
+import { painted } from './lod.js';
 import { air } from './light.js';
 import { UNFILM, onFilm } from './film.js';
-import { Builder, M, random, pick, paint, paintTwoSided, gloss, shared, bake, still } from './builder.js';
+import { Builder, M, random, pick, paint, paintTwoSided, gloss, shared, bake, still, settled } from './builder.js';
 import { CROWD, HERO, person, pose, settle, statue, bus } from './models.js';
 import { Train, railway, platform } from './train.js';
 import { Board } from './board.js';
@@ -123,7 +124,7 @@ function signMaterial() {
     for (let k = 0; k < 72; k++) { g.fillStyle = `rgba(40,26,14,${Math.random() * .09})`; g.fillRect(x + Math.random() * 512, y + Math.random() * 128, 2 + Math.random() * 38, 1 + Math.random() * 5); }
     for (let k = 0; k < 8; k++) { const rx = x + 16 + Math.random() * 480, rg = g.createLinearGradient(0, y, 0, y + 40 + Math.random() * 70); rg.addColorStop(0, 'rgba(28,22,16,0.16)'); rg.addColorStop(1, 'rgba(28,22,16,0)'); g.fillStyle = rg; g.fillRect(rx, y, 2 + Math.random() * 5, 120); }
   });
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  const t = painted(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   return new THREE.MeshStandardMaterial({ map: t, roughness: .62, metalness: .06 });
 }
 
@@ -146,7 +147,7 @@ export function buildTown(scene, { modest } = {}) {
   const palm = (x, z, s = R(.85, 1.25)) => { if (lotAt(x, z, 1.1)) return R(0, 6.28); palms.push({ x, z, s, r: R(0, 6.28) }); post(x, z, .35); };
   const bushes = [], bush = (x, y, z, a, h, c, color) => bushes.push({ x, y, z, a, h, c, color });
   const tree = (x, z, s = R(.8, 1.3)) => { if (lotAt(x, z, 1.1)) return R(0, 6.28); trees.push({ x, z, s, r: R(0, 6.28) }); post(x, z, .45); };
-  const add = b => { if (b.p.length) scene.add(still(b.mesh())); };
+  const add = b => { if (b.p.length || b.done) scene.add(still(b.mesh())); };
   const offRoad = (x, z, gap = 7) => EDGES.every(e => toEdge(e, x, z).d > gap);
 
   // Ground and roads
@@ -428,7 +429,7 @@ export function buildTown(scene, { modest } = {}) {
   const coco = palmModel(); for (const [parts, list] of [[coco, palms], [oak, trees]]) for (const [g, m] of parts) scatter(scene, g, m, list);
   scatter(scene, ...riceModel(), rice, false);
   const boardsLit = signMesh(scene, signs), walls = advertMesh(ads); scene.add(still(walls), halos(lamps, shared.night));
-  { const areas = new Map(); for (const o of still2) { const k = `${Math.floor(o.position.x / 60)},${Math.floor(o.position.z / 60)}`; if (!areas.has(k)) areas.set(k, new THREE.Group()); areas.get(k).add(o); } for (const box of areas.values()) scene.add(still(bake(box))); }
+  { const areas = new Map(); for (const o of still2) { const k = `${Math.floor(o.position.x / 60)},${Math.floor(o.position.z / 60)}`; if (!areas.has(k)) areas.set(k, new THREE.Group()); areas.get(k).add(o); } for (const box of areas.values()) scene.add(settled(still(bake(box)))); }
 
   // Pools of light under the street lamps
   const c = document.createElement('canvas'); c.width = c.height = 64; const q = c.getContext('2d'), rg = q.createRadialGradient(32, 32, 0, 32, 32, 32); rg.addColorStop(0, 'rgba(255,200,120,.9)'); rg.addColorStop(1, 'rgba(255,180,90,0)'); q.fillStyle = rg; q.fillRect(0, 0, 64, 64);
@@ -488,7 +489,7 @@ export function buildTown(scene, { modest } = {}) {
 
 // Leaves are small textured cards, cut out by their alpha, shaded with UE5 Two-Sided Foliage waxy specular & sunlit subsurface translucency.
 export function leafMaterial(draw, w, h) {
-  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d')); const t = painted(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   const m = new THREE.MeshStandardMaterial({ map: t, alphaTest: .38, side: THREE.DoubleSide, roughness: .62, metalness: 0 });
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, air, { uTime: shared.time, uSunD: shared.sunDir, uSunC: shared.sun, uNight: shared.night, uWet: shared.wet });

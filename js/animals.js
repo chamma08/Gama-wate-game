@@ -1,6 +1,8 @@
 // Dogs, cats, cows, goats, buffalo, monkeys and elephants. Each body is one smooth skin grown round its bones, so it bends at the joints instead of coming apart.
 import * as THREE from 'three';
 import { Builder, M, gloss } from './builder.js';
+import { PHONE } from './lod.js';
+import { lean } from './lean.js';
 import { moreKinds, COATS, DYE, TRIM } from './species.js';
 
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, k) => a + (b - a) * k, soft = (a, b, v) => { const k = clamp((v - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); }, near = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
@@ -36,7 +38,7 @@ const skinAt = (flesh, x, y, z) => { let d = 9; for (const f of flesh) { const e
 
 // The surface where that distance is zero, one corner in every cell it passes through.
 export function grow(K) {
-  const s = K.cell, [lo, hi] = K.size, n = [0, 1, 2].map(i => Math.ceil((hi[i] - lo[i]) / s) + 1), [X, Y, Z] = n, D = new Float32Array(X * Y * Z).fill(1), at = (i, j, k) => i + X * (j + Y * k), B = 4;
+  const s = K.cell * (PHONE ? lean ? 1.7 : 1.35 : 1), [lo, hi] = K.size, n = [0, 1, 2].map(i => Math.ceil((hi[i] - lo[i]) / s) + 1), [X, Y, Z] = n, D = new Float32Array(X * Y * Z).fill(1), at = (i, j, k) => i + X * (j + Y * k), B = 4;
   for (let k = 0; k < Z; k += B) for (let j = 0; j < Y; j += B) for (let i = 0; i < X; i += B) { // blocks far from the skin are left empty
     if (skinAt(K.flesh, lo[0] + (i + 1.5) * s, lo[1] + (j + 1.5) * s, lo[2] + (k + 1.5) * s) > s * B * 1.1) continue; for (let c = k; c < Math.min(Z, k + B); c++) for (let b = j; b < Math.min(Y, j + B); b++) for (let a = i; a < Math.min(X, i + B); a++) D[at(a, b, c)] = skinAt(K.flesh, lo[0] + a * s, lo[1] + b * s, lo[2] + c * s);
   }

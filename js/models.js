@@ -2,8 +2,10 @@
 import * as THREE from 'three';
 import { Beast } from './animals.js';
 export { tuk, car, van, bus, lorry, motorbike, bicycle, tractor, tinted, clearer } from './machines.js';
-import { Builder, M, gloss, bake, random } from './builder.js';
-import { deep, thrift, weave } from './lod.js';
+import { Builder, M, gloss, bake, random, settled } from './builder.js';
+import { PHONE, deep, thrift, weave } from './lod.js';
+import { thin } from './weave.js';
+import { lean } from './lean.js';
 import { figure, TWILL, LOOM } from './fabric.js';
 import { wanted } from './faces.js';
 import { drawBody, drawHead, drawArm, drawHand, drawLeg, wrapped, WRIST, HOLD } from './people.js';
@@ -37,6 +39,7 @@ const clasp = p => { for (const i of [0, 1]) reach(p, i, new THREE.Vector3((i ? 
 const REST = fem => { const a = .16 * (fem ? .88 : 1); return [[0, .9, 0], [0, .9, 0], ...[-1, 1].flatMap(s => [[s * .085, .88, 0], [s * .085, .47, 0]]), ...[-1, 1].flatMap(s => [[s * a, 1.302, 0], [s * a, 1.042, 0]])]; };
 const ramp = (a, b, v) => { const k = Math.max(0, Math.min(1, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
 function dressUp(look, skin, wear) {
+  if (PHONE && look.fine) look = { ...look, fine: false };
   const at = REST(look.female), parts = [], prop = look.prop, B = () => { const b = new Builder(M.plain); b.low = !look.fine; b.wear = wear; return b; };
   // follow(x, y, z): which joints a corner goes with and how much, from its place in the joint's own space.
   const put = (joint, b, follow) => parts.push([joint, b, follow]), thighs = (x, k) => { const l = ramp(.05, -.05, x); return [2, k * l, 4, k * (1 - l)]; };
@@ -48,7 +51,7 @@ function dressUp(look, skin, wear) {
     if (!look.legless) { const u = B(), l = B(); drawLeg(u, l, look, skin, s); put(A, u, (x, y) => { const k = .5 * ramp(-.33, -.43, y), h = .45 * ramp(-.05, .05, y); return [A, 1 - k - h, A + 1, k, 1, h]; }); put(A + 1, l, (x, y) => { const k = .5 * ramp(-.08, .02, y); return [A + 1, 1 - k, A, k]; }); }
     const u = B(), l = B(); drawArm(u, l, look, skin, s, look.hold); put(U, u, (x, y) => { const k = .5 * ramp(-.2, -.265, y), h = .3 * ramp(-.02, .045, y); return [U, 1 - k - h, U + 1, k, 1, h]; }); put(U + 1, l, (x, y) => { const k = .5 * ramp(-.05, .015, y); return [U + 1, 1 - k, U, k]; }); }
   // From here on what is worn over the clothes, which stays when a scanned body takes the place of the drawn one.
-  const mark = parts.reduce((n, p) => n + p[1].p.length / 3, 0);
+  let mark = parts.reduce((n, p) => n + p[1].p.length / 3, 0);
   { const body = B();   if (prop === 'tourist') body.cyl(0, .737, .014, .2, .015, '#d9c48e').dome(0, .742, .014, .106, .1, '#d9c48e').round(0, .24, .15, .14, .1, .09, .02, '#1b1b1e').round(0, .06, -.2, .3, .42, .16, .06, '#2b6a63');
     if (prop === 'santa') { const wool = '#f6f3ea', out = y => .05 + .235 * Math.sqrt(Math.max(0, 1 - ((y - .14) / .25) ** 2)); body.ball(0, .14, .05, .215, .25, .235, '#b3201a', { shade: .1 }).lathe(0, .02, .05, [[.2, 0], [.212, .008], [.224, .058], [.21, .066]], '#17171a', { shade: 0, sz: 1.09, m: M.leather }).round(0, .02, .283, .085, .07, .022, .008, '#e2b13c', { m: M.chrome, rx: -.2 }).lathe(0, -.17, .01, [[.18, 0], [.205, .01], [.205, .055], [.18, .065]], wool, { shade: 0, sz: .92 }); for (let y = .115; y < .4; y += .03) body.ball(0, y, Math.max(.118, out(y) - .004), .03, .025, .022, wool, { shade: 0 }); }
     if (prop === 'doctor') { const c = '#f2f4f3'; body.lathe(0, 0, 0, [[.2, -.3], [.186, -.16], [.168, -.04], [.15, .05]], c, { sz: .8, low: -.3, high: .05, shade: .1 }).box(0, -.29, .152, .008, .5, .02, '#c9d0d0', { shade: 0, rx: -.1 }).box(.1, -.17, .142, .085, .1, .012, '#e4e8e7', { shade: 0, rx: -.1, ry: .5 }).box(-.1, -.17, .142, .085, .1, .012, '#e4e8e7', { shade: 0, rx: -.1, ry: -.5 }); for (const s of [-1, 1]) body.rod([s * .055, .545, -.03], [s * .075, .47, .1], .0065, '#23394a').rod([s * .075, .47, .1], [s * .03, .3, .142], .0065, '#23394a'); body.rod([.03, .3, .142], [.045, .2, .142], .0065, '#23394a').cyl(.045, .19, .14, .02, .01, '#c4c8cb', { seg: 12, rx: Math.PI / 2, m: M.chrome }); }
@@ -59,12 +62,13 @@ function dressUp(look, skin, wear) {
    // hats, veils and coats
     if (body.p.length) put(1, body, (x, y) => y < -.05 ? [1, .6, ...thighs(x, .4)] : null); }
   let from = 0; if (!look.plain) { const hat = B(), head = B(); drawHead(hat, look, skin, 'hat'); if (hat.p.length) put(1, hat); from = parts.reduce((n, p) => n + p[1].p.length / 3, 0); drawHead(head, look, skin, 'face'); put(1, head); }
-  const V = parts.reduce((n, p) => n + p[1].p.length / 3, 0), P = new Float32Array(V * 3), N = new Int16Array(V * 4), C = new Uint16Array(V * 3), K = new Uint8Array(V), I = new Uint8Array(V * 4), W = new Uint8Array(V * 4); let n = 0;
+  let V = parts.reduce((n, p) => n + p[1].p.length / 3, 0), P = new Float32Array(V * 3), N = new Int16Array(V * 4), C = new Uint16Array(V * 3), K = new Uint8Array(V), I = new Uint8Array(V * 4), W = new Uint8Array(V * 4); let n = 0;
   for (const [joint, b, follow] of parts) { const [X, Y, Z] = at[joint], c = b.p.length / 3; for (let i = 0; i < c; i++) for (let q = 0; q < 3; q++) { N[(n + i) * 4 + q] = b.n[i * 3 + q] * 32767; C[(n + i) * 3 + q] = Math.min(1, b.c[i * 3 + q]) * 65535; } K.set(b.k, n);
     for (let i = 0; i < c; i++) { const x = b.p[i * 3], y = b.p[i * 3 + 1], z = b.p[i * 3 + 2], o = n + i, f = follow?.(x, y, z); P[o * 3] = x + X; P[o * 3 + 1] = y + Y; P[o * 3 + 2] = z + Z; if (f) for (let q = 0; q < f.length; q += 2) { I[o * 4 + q / 2] = f[q]; W[o * 4 + q / 2] = Math.round(f[q + 1] * 255); } else { I[o * 4] = joint; W[o * 4] = 255; } } n += c; }
+  if (PHONE) { const t = thin({ position: { array: P, itemSize: 3 }, normal: { array: N, itemSize: 4 }, color: { array: C, itemSize: 3 }, m: { array: K, itemSize: 1 }, skinIndex: { array: I, itemSize: 4 }, skinWeight: { array: W, itemSize: 4 } }, lean ? .016 : .009, from ? [mark, from] : [mark]); ({ position: P, normal: N, color: C, m: K, skinIndex: I, skinWeight: W } = t.attributes); [mark, from = 0] = t.cuts; V = K.length; }
   const shape = () => { const g = new THREE.BufferGeometry(); for (const k in A) g.setAttribute(k, A[k]); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, .85, 0), 1.35); return g; }, A = { position: new THREE.BufferAttribute(P, 3), normal: new THREE.BufferAttribute(N, 4, true), color: new THREE.BufferAttribute(C, 3, true), m: new THREE.BufferAttribute(K, 1), skinIndex: new THREE.BufferAttribute(I, 4), skinWeight: new THREE.BufferAttribute(W, 4, true) };
   const late = [], whole = shape(), part = (a, b) => { const g = shape(); g.setDrawRange(a, b - a); late.push([g, a, b]); return g; }, bare = from ? part(0, from) : null, extra = from > mark ? part(mark, from) : null; const none = shape(); none.setDrawRange(0, 0);
-  weave(whole, { parts: [mark, from].filter((q, i, l) => q > 0 && q < V && q !== l[i - 1]), done: L => { for (const [g, a, b] of late) { g.setIndex(whole.index); const n = L[0].findIndex(r => r[0] === a), e = L[0].findIndex(r => r[0] + r[1] === b); g.userData.levels = L.map(r => [r[n][0], r[e][0] + r[e][1] - r[n][0]]); g.setDrawRange(...g.userData.levels[0]); } } }); return { whole, bare, extra, none };
+  const lace = () => weave(whole, { parts: [mark, from].filter((q, i, l) => q > 0 && q < V && q !== l[i - 1]), done: L => { for (const [g, a, b] of late) { g.setIndex(whole.index); const n = L[0].findIndex(r => r[0] === a), e = L[0].findIndex(r => r[0] + r[1] === b); g.userData.levels = L.map(r => [r[n][0], r[e][0] + r[e][1] - r[n][0]]); g.setDrawRange(...g.userData.levels[0]); } } }); if (!PHONE) lace(); return { whole, bare, extra, none, lace: PHONE ? lace : null };
 }
 // A figure frozen in the position its joints are in now, for bake(). It keeps the drawn head.
 function posed(o, inv) {
@@ -77,13 +81,15 @@ function posed(o, inv) {
   const f = new THREE.BufferGeometry(); f.setAttribute('position', new THREE.BufferAttribute(p, 3)); f.setAttribute('normal', new THREE.BufferAttribute(n, 3, true)); f.setAttribute('color', new THREE.BufferAttribute(g.attributes.color.array.slice(), 3, true)); f.setAttribute('m', new THREE.BufferAttribute(K, 1)); return f;
 }
 const inverse = new Map(), still_ = new THREE.Matrix4();
+// Many are only drawn once into a crowd or a bus. A phone need not keep their single shapes; those still in use stay.
+export const tidy = () => { if (PHONE) wardrobe.clear(); };
 export function person(look) {
   // People dressed alike share their shapes, which keeps loading short.
   const id = JSON.stringify(look), kept = wardrobe.get(id), made = kept ?? []; let part = 0; if (!kept) wardrobe.set(id, made);
   const wear = { [look.bottom]: look.skirt ? LOOM : TWILL, [look.top]: M.cloth + (look.print ? 8 + look.print - 1 : 0), [look.sash ?? look.top]: look.sash ? LOOM : M.cloth + (look.print ? 8 + look.print - 1 : 0), [SKIN[look.skin ?? 1] ?? look.skin]: M.skin, [look.hair]: M.hair, [look.cap ?? look.top]: M.cloth }, B = () => { const b = new Builder(M.plain); b.low = !look.fine; b.wear = wear; return b; }, thing = draw => { const n = part++; made[n] ??= (() => { const b = B(); draw(b); return b.geometry(); })(); const m = new THREE.Mesh(made[n], figure); m.castShadow = m.receiveShadow = true; return m; };
   const g = new THREE.Group(), skin = SKIN[look.skin ?? 1] ?? look.skin, prop = look.prop, G = (parent, x, y, z) => { const o = new THREE.Group(); o.position.set(x, y, z); parent.add(o); return o; };
   const hips = G(g, 0, .9, 0), torso = G(hips, 0, 0, 0), legs = [-1, 1].map(s => { const a = G(hips, s * .085, -.02, 0); return { a, k: G(a, 0, -.41, 0) }; }), arms = [-1, 1].map(s => { const a = G(hips, s * .16 * (look.female ? .88 : 1), .402, 0); return { a, k: G(a, 0, -.26, 0) }; });
-  made.body ??= dressUp(look, skin, wear); const body = new THREE.SkinnedMesh(made.body.whole, figure), bones = [hips, torso, ...legs.flatMap(l => [l.a, l.k]), ...arms.flatMap(l => [l.a, l.k])], key = !!look.female; body.castShadow = body.receiveShadow = true; body.posed = posed; thrift(body); body.customDepthMaterial = deep.skin; g.add(body); g.updateMatrixWorld(true); if (!inverse.has(key)) inverse.set(key, bones.map(b => b.matrixWorld.clone().invert())); body.bind(new THREE.Skeleton(bones, inverse.get(key)), still_); body.boundingSphere = made.body.whole.boundingSphere;
+  made.body ??= dressUp(look, skin, wear); const body = new THREE.SkinnedMesh(made.body.whole, figure), bones = [hips, torso, ...legs.flatMap(l => [l.a, l.k]), ...arms.flatMap(l => [l.a, l.k])], key = !!look.female; body.castShadow = body.receiveShadow = true; body.posed = posed; thrift(body); if (made.body.lace) { const draw = body.onBeforeRender, m = made.body; body.onBeforeRender = (...a) => { if (m.lace) { const l = m.lace; m.lace = null; l(); } draw(...a); }; } body.customDepthMaterial = deep.skin; g.add(body); g.updateMatrixWorld(true); if (!inverse.has(key)) inverse.set(key, bones.map(b => b.matrixWorld.clone().invert())); body.bind(new THREE.Skeleton(bones, inverse.get(key)), still_); body.boundingSphere = made.body.whole.boundingSphere;
   if (prop === 'aunty' || prop === 'cricket') arms[0].k.add(g.prop_ = thing(b => { if (prop === 'aunty') { b.rod([0, -.28, 0], [0, -1.0, 0], .009, '#5a3a2a').add(new THREE.ConeGeometry(.55, .2, 10, 1, true).toNonIndexed().rotateX(Math.PI), '#6b2a7a', 0, -1, 0, 1, 1, 1, { shade: 0 }).add(new THREE.ConeGeometry(.54, .19, 10, 1, true).toNonIndexed().scale(1, 1, 1).rotateX(Math.PI), '#6b2a7a', 0, -.995, 0, -1, 1, 1, { shade: 0 }); } if (prop === 'cricket') b.rod([0, -.28, 0], [0, -.48, .02], .016, '#222').round(0, -1.02, .02, .11, .55, .045, .018, '#d9b77c'); }));
   g.userData = { hips, torso, legs, arms, look, body, shapes: made.body, fold: prop === 'aunty' ? g.prop_ : null }; if (look.hold) handy(g, thing, skin); if (!look.plain) { const pick = body.onBeforeRender; body.onBeforeRender = (r, sc, c, geo) => { pick(r, sc, c, geo); if (g.userData.face === undefined) wanted(g, r, sc, c); }; }
   if (prop === 'goat') { const k = goat(); k.position.set(.55, 0, .15); g.add(k); g.userData.goat = k; }
@@ -224,7 +230,7 @@ export const CROWD = [
 const DRIVERS = [['#e9e4d6', '#35404f', '#151210', 1], ['#5d7f9b', '#2f3a4b', '#151210'], ['#a8432c', '#3a302b', '#1d1512', 1], ['#c79a2e', '#2b3542', '#151210'], ['#6f8f63', '#3a302b', '#77736e', 1], ['#8a5a77', '#2f3a4b', '#151210']];
 export const driverLook = i => { const [top, bottom, hair, moustache] = DRIVERS[i % 6]; return { skin: i % 3, top, bottom, hair, moustache: !!moustache }; };
 // A still group of people for back seats: places are [x, y, z].
-export function riders(places, seed, inside) { const g = new THREE.Group(), r = random(seed); for (const [x, y, z] of places) { const fem = r() < .5, i = Math.floor(r() * 30), l = { ...driverLook(i), female: fem, helmet: inside === 'bike' ? '#a3241c' : null, moustache: false, plain: inside === 'bus', legless: !['tuk', 'bike', 'bus'].includes(inside), top: ['#d9d2c0', '#a84a63', '#50669e', '#3d7a6d', '#c79a2e', '#a8432c'][i % 6] }, p = person(l); pose(p, inside === 'bike' ? 'pillion' : 'sit', i); p.position.set(x, y, z); p.rotation.y = inside === 'bike' ? 0 : (r() - .5) * .5; g.add(p); } return bake(g); }
+export function riders(places, seed, inside) { const g = new THREE.Group(), r = random(seed); for (const [x, y, z] of places) { const fem = r() < .5, i = Math.floor(r() * 30), l = { ...driverLook(i), female: fem, helmet: inside === 'bike' ? '#a3241c' : null, moustache: false, plain: inside === 'bus', legless: !['tuk', 'bike', 'bus'].includes(inside), top: ['#d9d2c0', '#a84a63', '#50669e', '#3d7a6d', '#c79a2e', '#a8432c'][i % 6] }, p = person(l); pose(p, inside === 'bike' ? 'pillion' : 'sit', i); p.position.set(x, y, z); p.rotation.y = inside === 'bike' ? 0 : (r() - .5) * .5; g.add(p); } return settled(bake(g, gloss, .02)); }
 // Shaking an arm out of the window at whoever is in the way.
 export function shake(p, t, side = 0) { const { arms, torso } = p.userData; arms[side].a.rotation.set(-.5, 0, (side ? 1 : -1) * (1.75 + Math.sin(t * 11) * .3)); arms[side].k.rotation.set(-.35 - Math.sin(t * 11) * .3, 0, 0); torso.rotation.y = (side ? 1 : -1) * .3; }
 export const HERO = { skin: 1, top: '#7f9fbd', bottom: '#2f3a4b', hair: '#13100e', cap: '#b3271f', fine: true };

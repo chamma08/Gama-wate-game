@@ -1,5 +1,6 @@
 // The cricket ground: a mown outfield, a worn earth pitch, thick grass and broad trees round it, a pavilion, houses and hedges.
 import * as THREE from 'three';
+import { painted } from './lod.js';
 import { air } from './light.js';
 import { Builder, LAMPS, M, gloss, paint, bake, random, shared } from './builder.js';
 import { PITCH, cards, leafMaterial } from './town.js';
@@ -70,7 +71,7 @@ function earthSheet() {
   g.globalAlpha = 1; g.globalCompositeOperation = 'destination-out'; const bite = (x, y, s) => { const q = g.createRadialGradient(x, y, 0, x, y, s); q.addColorStop(0, '#000'); q.addColorStop(.6, 'rgba(0,0,0,.8)'); q.addColorStop(1, 'transparent'); g.fillStyle = q; g.beginPath(); g.arc(x, y, s, 0, 7); g.fill(); }; for (let x = 0; x < W; x += 9) for (const y of [0, H]) bite(x, y, 24 + r() * 24 + 14 * Math.sin(x * .021 + y)); for (let y = 0; y < H; y += 9) for (const x of [0, W]) bite(x, y, 26 + r() * 46);
   return c;
 }
-const sheet = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+const sheet = c => { const t = painted(new THREE.CanvasTexture(c)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
 
 // Tufts of grass that stay where they grow.
 // The earth of the pitch takes the floodlights too.

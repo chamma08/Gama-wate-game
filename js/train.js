@@ -1,6 +1,6 @@
 // The coast line train: a hood-nosed diesel and red carriages with open windows and doors. Every model faces +z, and y = 0 is the top of the rails.
 import * as THREE from 'three';
-import { Builder, M, gloss, bake, shared, still } from './builder.js';
+import { Builder, M, gloss, bake, shared, still, settled } from './builder.js';
 import { Labels } from './labels.js';
 import { person, pose, driverLook } from './models.js';
 import { tinted } from './machines.js';
@@ -86,8 +86,8 @@ function coach(mix, last) {
   // People: most by a window, and the young ones in the doorways, holding on
   const seats = []; for (let i = 0; i < 9; i++) for (const s of [-1, 1]) for (const q of [-1, 1]) if (rnd(i * 7 + s * 3 + q + 40) < (last ? .3 : .44)) seats.push([s * (rnd(i + s + q * 9) < .7 ? 1.06 : .7), FLOOR + .47, -6.0 + i * 1.4 + .26]);
   const crowd = new THREE.Group(); crowd.add(sitters(seats, mix)); const hang = (d, s, i, out) => { const p = person({ ...driverLook(i), plain: true, moustache: false }); pose(p, 'idle', i * 1.7); const { arms, legs, torso } = p.userData; arms[0].a.rotation.set(-.35, 0, -1.25); arms[0].k.rotation.set(-.9, 0, 0); arms[1].a.rotation.set(-.35, 0, 1.25); arms[1].k.rotation.set(-.9, 0, 0); if (out) { torso.rotation.x = .12; legs[1].a.rotation.x = -.35; legs[1].k.rotation.x = .5; } p.position.set(s * (out ? W - .1 : W - .32), FLOOR + .01, d); p.rotation.set(0, s * Math.PI / 2 + (i % 3 - 1) * .3, 0); crowd.add(p); };
-  if (!last) { hang(DOORS[mix % 2], -1, mix, true); hang(DOORS[(mix + 1) % 2], 1, mix + 2, true); if (mix % 2) hang(DOORS[1], -1, mix + 4, false); } const people = bake(crowd); people.castShadow = false;
-  const g = new THREE.Group(); g.add(thing(b), lining.mesh({ material: inner, cast: false }), people, glass.mesh({ material: tinted, cast: false }), L.mesh()); return g;
+  if (!last) { hang(DOORS[mix % 2], -1, mix, true); hang(DOORS[(mix + 1) % 2], 1, mix + 2, true); if (mix % 2) hang(DOORS[1], -1, mix + 4, false); } const people = bake(crowd, gloss, .022); people.castShadow = false;
+  const g = new THREE.Group(); g.add(thing(b), lining.mesh({ material: inner, cast: false }), people, glass.mesh({ material: tinted, cast: false }), L.mesh()); return settled(g);
 }
 
 function engine() {
@@ -115,7 +115,7 @@ function engine() {
   b.round(0, .28, 0, 2.3, .78, 2.5, .16, '#2f2c2a', dark); for (const s of [-1, 1]) b.cyl(s * 1.15, 1.02, -1.2, .12, 2.4, '#46413c', { ...side, seg: 12, ...dark }).box(s * 1.16, .62, .6, .03, .16, .3, STEEL, chrome); for (const z of [-4.1, 4.1]) bogie(b, z, [-1.6, 0, 1.6]); b.low = false;
   for (const s of [-1, 1]) { L.side('railNo', 0, s, s * (cw + .003), 2.1, 3.35, 1.15, .27).side('railName', 0, s, s * .89, D + .24, -1.6, 2.6, .2); } L.front('railNo', 0, 0, 2.02, 6.253, .7, .17).back('railNo', 0, 0, 2.42, -6.353, .7, .17);
   const men = new THREE.Group(); [[-.6, 0], [.6, 3]].forEach(([x, i]) => { const p = person({ ...driverLook(i), plain: true }); pose(p, 'sit', i); p.position.set(x, D + .82, 3.05); men.add(p); });
-  const g = new THREE.Group(); g.add(thing(b), pane.mesh({ material: tinted, cast: false }), L.mesh(), bake(men)); return g;
+  const g = new THREE.Group(); g.add(thing(b), pane.mesh({ material: tinted, cast: false }), L.mesh(), bake(men, gloss, .02)); return settled(g);
 }
 
 // The whole train. It comes through one way and then the other, and stops at the platform each time.
@@ -166,5 +166,5 @@ export function platform(b, scene, z) {
   for (let x = -24; x <= 24; x += 6) { b.box(x, top, mid + .5, .14, 3.2, .14, '#2f5c7d', { m: M.plain }); b.rod([x, 3.5, mid + .5], [x, 4.28, face + .7], .04, '#2f5c7d', { m: M.plain }); } b.box(0, 4.3, mid + .3, 54, .07, 4.1, '#7c1f24', { rx: -.07 });
   for (const x of [-20, -14, 14, 20, 30, -30]) { b.box(x, top + .4, back - .75, 1.8, .06, .42, '#8a6238').box(x, top + .5, back - .52, 1.8, .42, .05, '#8a6238'); for (const s of [-.75, .75]) b.box(x + s, top, back - .72, .07, .42, .4, '#5a4030'); }
   for (let x = -X; x <= X; x += 2.5) if (Math.abs(x) > 13.5) b.box(x, top, back - .06, .1, 1.0, .1, '#fff6e0'); for (const s of [-1, 1]) for (const y of [.45, .85]) b.box(s * (X + 13.5) / 2, top + y, back - .06, X - 13.5, .08, .05, '#fff6e0');
-  const g = new THREE.Group(); [[-29.7, 'sit', 2], [-19.6, 'sit', 7], [-20.5, 'sit', 4], [14.3, 'sit', 9], [-16, 'idle', 5], [-25, 'idle', 1], [9, 'idle', 8], [24.5, 'idle', 3], [31, 'talk', 10], [32.1, 'talk', 6]].forEach(([x, how, i]) => { const p = person({ ...driverLook(i), female: i % 3 === 1, moustache: false, plain: true }); pose(p, how, i * 2.1); const sit = how === 'sit'; p.position.set(x, sit ? top + .47 : top, sit ? back - .74 : face + 1.6 + (i % 3) * .5); p.rotation.y = i === 10 ? Math.PI / 2 : i === 6 ? -Math.PI / 2 : Math.PI + (i % 3 - 1) * .2; g.add(p); }); scene.add(still(bake(g)));
+  const g = new THREE.Group(); [[-29.7, 'sit', 2], [-19.6, 'sit', 7], [-20.5, 'sit', 4], [14.3, 'sit', 9], [-16, 'idle', 5], [-25, 'idle', 1], [9, 'idle', 8], [24.5, 'idle', 3], [31, 'talk', 10], [32.1, 'talk', 6]].forEach(([x, how, i]) => { const p = person({ ...driverLook(i), female: i % 3 === 1, moustache: false, plain: true }); pose(p, how, i * 2.1); const sit = how === 'sit'; p.position.set(x, sit ? top + .47 : top, sit ? back - .74 : face + 1.6 + (i % 3) * .5); p.rotation.y = i === 10 ? Math.PI / 2 : i === 6 ? -Math.PI / 2 : Math.PI + (i % 3 - 1) * .2; g.add(p); }); scene.add(settled(still(bake(g))));
 }
