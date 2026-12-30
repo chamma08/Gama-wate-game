@@ -96,7 +96,7 @@ export class Cab {
     const w = this.walker; w.figure = sitting => { const now = sitting ? w.down : w.up, old = sitting ? w.up : w.down; if (now !== w.shown_ || now.parent !== this.scene) { const a = old.userData.joints, b = now.userData.joints; if (w.shown_ && a && b) b.forEach((j, i) => { if (a[i]) { j.q.copy(a[i].q); j.y = a[i].y; } }); w.shown_ = now; old.visible = false; now.visible = true; this.scene.add(now); } return now; };
   }
   aboard() { return this.trip?.phase === 'ride'; }
-  horn(v) { const d = hyp(v.x - this.me.body.x, v.z - this.me.body.z); if (d < 60) sfx.traffic(false, 1 - d / 60); }
+  horn(v) { const d = hyp(v.x - this.me.body.x, v.z - this.me.body.z); if (d < 60) sfx.traffic(v.kind, 1 - d / 60); }
   why() { return this.law.stars ? 'law' : this.story.busy || this.busy() ? 'busy' : this.me.vehicle ? 'foot' : ''; }
   price(kind, to) { const [a, b] = PRICE[kind], k = this.wet() > .3 || this.night() > .7 ? 1.2 : 1; return Math.round((a + b * byRoad(this.walker, to)) * k / 10) * 10; }
   // Who could come, and from where: a place on the road out of sight, not too far. Asked once each time the list is opened.
@@ -137,12 +137,12 @@ export class Cab {
     if (!T || T.phase === 'ride') return; T.t += dt; if (this.story.busy) return this.release(); if (this.law.stars) return this.release(W.scared); const d = hyp(v.x - w.x, v.z - w.z);
     if (T.phase === 'come') {
       if (hyp(w.x - T.at.x, w.z - T.at.z) > 14) this.fetch(); D.tick(dt, TOP[T.kind] * (this.wet() > .3 ? .85 : 1)); T.total = (T.total ?? 0) + dt;
-      if (D.left < 1.6 && Math.abs(v.speed) < .35 || d < 7 && Math.abs(v.speed) < .3 && D.left < 9) { this.set('wait'); sfx.traffic(false, .8); this.popup(W.here); this.say('come'); }
+      if (D.left < 1.6 && Math.abs(v.speed) < .35 || d < 7 && Math.abs(v.speed) < .3 && D.left < 9) { this.set('wait'); sfx.traffic(v.kind, .8); this.popup(W.here); this.say('come'); }
       // Held up somewhere for too long: on from a place nearer, when nobody sees it.
       else if (T.total > 75 && !T.moved && d > 40 && !this.seen(v.x, v.z)) { T.moved = true; const s = Math.max(D.s, D.end - 55); for (let k = 0; k < 40; k += 4) { const p = D.at(s - k); if (s - k > D.s && !this.seen(p.x, p.z) && D.free(p)) { v.reset(p.x, p.z, p.h); D.s = s - k; break; } } } else if (T.total > 190) this.release(W.lost);
     } else {
       D.tick(dt, 0, true); if (d > 17) { if ((T.off = (T.off ?? 0) + dt) > 2.5) { if (++T.again > 3) return this.release(W.left(this.name)); this.set('come'); T.off = 0; T.all = 60; this.fetch(); } } else T.off = 0;
-      if (T.t > 24 && !T.told) { T.told = true; sfx.traffic(false, .7); this.popup(W.waits(this.name)); } if (T.t > 55) this.release(W.left(this.name));
+      if (T.t > 24 && !T.told) { T.told = true; sfx.traffic(v.kind, .7); this.popup(W.waits(this.name)); } if (T.t > 55) this.release(W.left(this.name));
     }
   }
 

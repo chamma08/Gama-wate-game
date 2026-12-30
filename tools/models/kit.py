@@ -14,7 +14,7 @@ def mat(name):
     if not m: m = bpy.data.materials.new(name); m.use_nodes = True
     return m
 
-parts = []
+parts = []; keep = [] # keep: what the lighter form leaves as it is
 def obj(bm, mats, smooth=True, name='p'):
     me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free(); o = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(o)
     for m in (mats if isinstance(mats, (list, tuple)) else [mats]): me.materials.append(mat(m))
@@ -161,9 +161,11 @@ def bolt(p, axis, r=.007, m='#8d9296|chrome'):
 def mirrored(make):
     for s in (1, -1): make(s)
 
-def finish(name, crease=38, samples=48, reach=.55, levels=(1,), ground=True):
+def finish(name, crease=38, samples=48, reach=.55, levels=(1,), ground=True, light=()):
     # one mesh: everything joined, the shade in the corners baked into its colours, sharp edges kept sharp
     sc = bpy.context.scene; deps = bpy.context.evaluated_depsgraph_get(); objs = list(parts); parts.clear(); done = []
+    for o in keep: o.vertex_groups.new(name='keep').add(range(len(o.data.vertices)), 1, 'REPLACE')
+    held = bool(keep); keep.clear()
     for o in objs:
         me = bpy.data.meshes.new_from_object(o.evaluated_get(deps)); o.modifiers.clear(); o.data = me; done.append(o)
     bpy.ops.object.select_all(action='DESELECT')
@@ -179,13 +181,19 @@ def finish(name, crease=38, samples=48, reach=.55, levels=(1,), ground=True):
     bpy.ops.object.bake(type='AO')
     if g: bpy.data.objects.remove(g)
     A = [0.]*(len(me.vertices)*4); a.data.foreach_get('color', A)
-    for i in range(0, len(A), 4): k = max(0, min(1, A[i])); k = .30+.70*k**.85; A[i] = A[i+1] = A[i+2] = k; A[i+3] = 1
+    pale = {v for f in me.polygons if me.materials[f.material_index].name.split('|')[0] in light for v in f.vertices} # wide light surfaces take less of it, or they look stained
+    for i in range(0, len(A), 4): k = max(0, min(1, A[i])); k = .30+.70*k**.85; k = 1-(1-k)*.5 if i//4 in pale else k; A[i] = A[i+1] = A[i+2] = k; A[i+3] = 1
     a.data.foreach_set('color', A); out = []
     for i, ratio in enumerate(levels):
         q = o if i == len(levels)-1 else o.copy()
         if q != o: q.data = o.data.copy(); bpy.context.scene.collection.objects.link(q)
         o.name = 'whole'; q.name = f'{name}_{i}' if i else name
-        if ratio < 1: bpy.ops.object.select_all(action='DESELECT'); q.select_set(True); bpy.context.view_layer.objects.active = q; d = q.modifiers.new('d', 'DECIMATE'); d.ratio = ratio; d.use_collapse_triangulate = True; bpy.ops.object.modifier_apply(modifier='d')
+        if ratio < 1: bpy.ops.object.select_all(action='DESELECT'); q.select_set(True); bpy.context.view_layer.objects.active = q; d = q.modifiers.new('d', 'DECIMATE'); d.ratio = ratio; d.use_collapse_triangulate = True; d.vertex_group = 'keep' if held else ''; d.invert_vertex_group = held; bpy.ops.object.modifier_apply(modifier='d')
+        if ratio < 1 and light: # new smoothing: what is left of the old one bends the light on flat panels
+            bpy.ops.mesh.customdata_custom_splitnormals_clear(); q.data.set_sharp_from_angle(angle=math.radians(crease)); w = q.modifiers.new('w', 'WEIGHTED_NORMAL'); w.keep_sharp = True; w.mode = 'FACE_AREA'; bpy.ops.object.modifier_apply(modifier='w')
+        if ratio < 1 and light: # fewer points: the shade between them would look like creases
+            c = q.data.color_attributes['Color'].data; wide = {v for f in q.data.polygons if q.data.materials[f.material_index].name.split('|')[0] in light for v in f.vertices}
+            for v in wide: s = 1-(1-c[v].color[0])*.3; c[v].color = (s, s, s, 1)
         print('MODEL', q.name, 'triangles', len(q.data.polygons)); out.append(q)
     return out
 

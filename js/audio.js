@@ -63,6 +63,35 @@ function tone(type, from, to, length, vol, delay = 0, cutoff = 6000) {
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .012); g.gain.setValueAtTime(vol, t + length * .6); g.gain.linearRampToValueAtTime(0, t + length);
   o.connect(l); l.connect(g); g.connect(out); o.start(t); o.stop(t + length + .02);
 }
+// Every kind of vehicle has a horn of its own. notes: the tones that sound together; cut: how bright; air: a horn blown with air, which swells and starts a little low;
+// short, long: how one is pressed, as [after, for how long] in seconds; rough: how it rattles. Two of a kind differ a little.
+const HORNS = {
+  tuk: { notes: [587, 698], type: 'square', cut: 2300, short: [[0, .075], [.12, .1]], long: [[0, .08], [.12, .08], [.24, .5]] },
+  bike: { notes: [784], type: 'square', cut: 3000, short: [[0, .2]], long: [[0, .1], [.15, .1], [.3, .5]], loud: 1.15 },
+  car: { notes: [415, 523], type: 'square', cut: 2500, short: [[0, .28]], long: [[0, .14], [.2, .8]] },
+  van: { notes: [349, 440], type: 'square', cut: 2000, short: [[0, .15], [.22, .22]], long: [[0, .15], [.22, .8]] },
+  bus: { notes: [185, 233, 277], type: 'sawtooth', cut: 1500, air: true, short: [[0, .6]], long: [[0, .22], [.3, 1.1]], loud: 1.1 },
+  lorry: { notes: [147, 185, 220], type: 'sawtooth', cut: 1250, air: true, short: [[0, .75]], long: [[0, .3], [.4, 1.2]], loud: 1.2 },
+  tractor: { notes: [262, 277], type: 'sawtooth', cut: 1100, rough: 23, short: [[0, .42]], long: [[0, .25], [.34, .8]] },
+};
+// Private buses play a few notes: [half tones above the lowest, how long]. The tunes belong to this game.
+const TUNES = [[[0, .11], [7, .11], [4, .11], [7, .11], [12, .24], [7, .11], [12, .34]], [[12, .1], [9, .1], [5, .1], [9, .1], [0, .1], [5, .1], [9, .36]], [[0, .16], [4, .08], [7, .16], [4, .08], [9, .16], [7, .32]]];
+let tuned = 0;
+function blow(kind, near, angry, n, own = false) {
+  if (!ctx) return; const v = own ? .1 : .035 + .065 * near;
+  if (kind === 'cycle') { const f = 2350 * (1 + (n % 5 - 2) * .03); for (const d of angry ? [0, .1, .3, .4, .6, .7] : [0, .1, .32, .42]) for (const [k, a] of [[1, 1], [1.51, .45], [2.76, .3]]) chime(f * k, .5 / k, v * .8 * a, d); return; }
+  const H = HORNS[kind] ?? HORNS.car, by = 1 + (n % 5 - 2) * .017, cut = H.cut * (phone ? 1.4 : 1) * (own ? 1 : .4 + .6 * near), loud = v * (H.loud ?? 1);
+  if (kind === 'bus' && n % 3 && !angry) { if (ctx.currentTime < tuned) return; let d = 0; for (const [k, l] of TUNES[n % TUNES.length]) { const f = 311 * by * 2 ** (k / 12); for (const [m, a] of [[1, .8], [1.26, .4], [2, .25]]) blast('sawtooth', f * m, l * .94, loud * a, d, cut * 1.4, true, 0); d += l; } tuned = ctx.currentTime + d; return; }
+  for (const [d, l] of angry ? H.long : H.short) H.notes.forEach((f, i) => blast(H.type, f * by, l, loud * (i ? .7 : 1) * (H.notes.length > 2 ? .75 : 1), d, cut, H.air, H.rough));
+}
+function blast(type, f, length, vol, delay, cut, air, rough) {
+  const t = ctx.currentTime + delay, o = ctx.createOscillator(), g = ctx.createGain(), l = ctx.createBiquadFilter(), up = Math.min(air ? .05 : .008, length * .3), off = air ? .07 : .02;
+  o.type = type; l.type = 'lowpass'; l.Q.value = 1.6; l.frequency.setValueAtTime(cut * (air ? .5 : 1), t); l.frequency.linearRampToValueAtTime(cut, t + up * 1.5); o.frequency.setValueAtTime(f * (air ? .955 : 1), t); o.frequency.linearRampToValueAtTime(f, t + up); o.frequency.setValueAtTime(f, t + length); o.frequency.linearRampToValueAtTime(f * .97, t + length + off);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + up); g.gain.setValueAtTime(vol, t + length); g.gain.linearRampToValueAtTime(0, t + length + off);
+  if (rough) { const r = ctx.createOscillator(), k = ctx.createGain(); r.type = 'square'; r.frequency.value = rough; k.gain.value = f * .035; r.connect(k); k.connect(o.frequency); r.start(t); r.stop(t + length + off + .02); }
+  o.connect(l); l.connect(g); g.connect(out); o.start(t); o.stop(t + length + off + .02);
+}
+function chime(f, length, vol, delay) { const t = ctx.currentTime + delay, o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .003); g.gain.exponentialRampToValueAtTime(.0001, t + length); o.connect(g); g.connect(out); o.start(t); o.stop(t + length + .02); }
 function noise(length, vol, cutoff) {
   if (!ctx) return;
   const n = Math.floor(ctx.sampleRate * length), buf = ctx.createBuffer(1, n, ctx.sampleRate), d = buf.getChannelData(0);
@@ -106,9 +135,10 @@ export const speaking = () => talking.size;
 export const sfx = {
   // The telephone: DropMe rings, a hire taken, a hire let go, a message.
   ring() { [659, 784, 988, 784, 1175].forEach((f, i) => { tone('triangle', f, f, .15, .1, i * .13, 5200); tone('sine', f * 2, f * 2, .12, .035, i * .13, 7000); }); }, taken() { [784, 988, 1319].forEach((f, i) => tone('triangle', f, f, .16, .1, i * .09, 5200)); }, refused() { [587, 440].forEach((f, i) => tone('triangle', f, f, .15, .08, i * .12, 3600)); }, ping() { [1175, 1568].forEach((f, i) => tone('sine', f, f, .14, .08, i * .1, 7000)); },
-  horn() { for (const d of [0, .15]) { tone('square', 523, 519, .12, .09, d, 2600); tone('square', 659, 655, .12, .07, d, 2600); } },
+  // The horn of what the player drives. n tells one vehicle from another.
+  horn(kind = 'tuk', n = 0) { blow(kind, 1, false, n, true); },
   // near: 1 beside you, 0 far away. Angry drivers lean on it.
-  traffic(big, near = 1, angry = false) { const v = .035 + .065 * near, type = big ? 'sawtooth' : 'square', [a, b] = big ? [233, 294] : [392, 494], beats = angry ? [[0, .13], [.18, .13], [.36, .55]] : Math.random() < .5 ? [[0, .1], [.16, .16]] : [[0, .3]]; for (const [d, l] of beats) { tone(type, a, a * .99, l, v, d, 900 + near * 1500); tone(type, b, b * .99, l, v * .7, d, 900 + near * 1500); } },
+  traffic(kind, near = 1, angry = false, n = 0) { blow(kind, near, angry, n); },
   // A wordless shout: a buzzing voice through moving mouth shapes.
   shout(near = 1, high = false, parts = 3) {
     if (!ctx) return; const VOWEL = [[760, 1250], [480, 950], [420, 1950], [340, 2250], [560, 1750]], t0 = ctx.currentTime, base = (high ? 235 : 135) * (.92 + Math.random() * .2), o = ctx.createOscillator(), g = ctx.createGain(), f = [0, 1].map(() => ctx.createBiquadFilter()), vol = .1 + .34 * near, len = .17; let v = Math.random() * 5 | 0;

@@ -8,14 +8,15 @@ const got = new Map(), LATE = 9000;
 // Reads one file: { name of the shape: [{ role, kind, p, n, shade }] }, three corners to a triangle, in the axes of the game.
 async function read(name, small) {
   const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('three/addons/libs/meshopt_decoder.module.js')]);
-  const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(new URL(`../art/models/${name}.glb`, import.meta.url).href), all = {}, v = new THREE.Vector3(), nm = new THREE.Matrix3(); scene.updateMatrixWorld(true);
+  const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(new URL(`../art/models/${name}.glb`, import.meta.url).href), all = {}, named = new Set(scene.children.map(o => o.name)), v = new THREE.Vector3(), nm = new THREE.Matrix3(); scene.updateMatrixWorld(true);
   scene.traverse(o => {
-    if (!o.isMesh) return; let q = o; while (q.parent && q.parent !== scene) q = q.parent; const g = o.geometry, ix = g.index, N = ix ? ix.count : g.attributes.position.count, P = g.attributes.position, Q = g.attributes.normal, C = g.attributes.color, p = new Float32Array(N * 3), n = new Float32Array(N * 3), shade = new Float32Array(N), [role, kind] = o.material.name.split('|'); nm.getNormalMatrix(o.matrixWorld);
+    if (!o.isMesh) return; let q = o; while (q.parent && q.parent !== scene) q = q.parent; const g = o.geometry; if (small ? named.has(q.name + '_1') : q.name.endsWith('_1')) { g.dispose(); return; } // only the form that is drawn is unpacked
+    const ix = g.index, N = ix ? ix.count : g.attributes.position.count, P = g.attributes.position, Q = g.attributes.normal, C = g.attributes.color, p = new Float32Array(N * 3), n = new Float32Array(N * 3), shade = new Float32Array(N), [role, kind] = o.material.name.split('|'); nm.getNormalMatrix(o.matrixWorld);
     for (let i = 0; i < N; i++) { const k = ix ? ix.getX(i) : i; v.fromBufferAttribute(P, k).applyMatrix4(o.matrixWorld).toArray(p, i * 3); v.fromBufferAttribute(Q, k).applyNormalMatrix(nm).toArray(n, i * 3); shade[i] = C ? C.getX(k) : 1; }
-    (all[q.name] ??= []).push({ role, kind, p, n, shade }); g.dispose();
+    (all[q.name.replace(/_1$/, '')] ??= []).push({ role, kind, p, n, shade }); g.dispose();
   });
   // Each shape is there twice: whole, and with fewer triangles for phones ("_1").
-  const out = {}; for (const k in all) if (!k.endsWith('_1')) out[k] = small && all[k + '_1'] || all[k]; if (!Object.keys(out).length) throw new Error('empty'); return out;
+  if (!Object.keys(all).length) throw new Error('empty'); return all;
 }
 export function heroes(names, small) {
   return Promise.race([Promise.all(names.map(async n => { try { got.set(n, await read(n, small)); } catch (e) { console.info(`The model ${n} did not come; its older shape is drawn.`, e?.message ?? ''); } })), new Promise(r => setTimeout(r, LATE))]).then(() => { shut = true; });

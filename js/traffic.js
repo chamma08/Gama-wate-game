@@ -191,7 +191,7 @@ export class Traffic {
   update(dt, player, sound, bodies = [player]) {
     this.shine();
     this.hailed = (this.hailed ?? 6) - dt;
-    if (this.answer && (this.answer.wait -= dt) <= 0) { const { v } = this.answer; this.answer = null; sound.traffic(v.kind === 'bus', this.close(v, player)); this.shout(v, 'horn', sound); }
+    if (this.answer && (this.answer.wait -= dt) <= 0) { const { v } = this.answer; this.answer = null; sound.traffic(v.kind, this.close(v, player), false, v.id); this.shout(v, 'horn', sound); }
     this.time = (this.time || 1) + dt;
     for (const v of this.cars) {
       v.stun -= dt; v.rage -= dt; v.hush -= dt; v.chat -= dt; v.t = (v.t || 0) + dt; v.ignore -= dt; v.honk -= dt; v.near -= dt; v.asideFor -= dt; if (v.leaving > 0) v.leaving -= v.v * dt;
@@ -204,21 +204,21 @@ export class Traffic {
       const v0 = Math.max(.5, top), close = v.v - ahead, hold = 1.5 + v.v * 1.05 * v.calm + v.v * close / (2 * Math.sqrt(v.acc * v.brake)); let a = v.acc * (1 - (v.v / v0) ** 4 - (Math.max(1.5, hold) / Math.max(.15, room)) ** 2); const sudden_ = who === 'player' || who === 'folk' || who === 'cow'; a = clamp(a, sudden_ ? -12 : -7, v.acc); if (v.stun > 0 || v.dwell > 0) a = -6;
       v.a += (a - v.a) * ease(a < -4 ? 18 : 5, dt); if (v.v < .06 && a <= .02) { v.v = 0; v.a *= Math.exp(-8 * dt); } else v.v = Math.max(0, v.v + v.a * dt); if (gap < .25 && v.v > 0) v.v *= Math.exp(-14 * dt);
       v.goal = halt && halt + v.front - v.s < 12 || v.dwell > .6 ? v.kind === 'bus' ? .9 : v.r > .9 ? 1.4 : 1.75 : this.dodge(v, bodies, player); { const was = v.aside, step = v.v * dt * (v.v < 2 ? .9 : .42); v.aside += clamp((v.goal - v.aside) * ease(3, dt), -step, step); v.slide = v.v > .3 ? Math.atan2(v.aside - was, v.v * dt) : (v.slide || 0) * .95; }
-      if (v.goal < -1 && !v.past && v.honk <= 0 && Math.hypot(v.x - player.x, v.z - player.z) < 16) { v.honk = 4; sound.traffic(v.kind === 'bus', this.close(v, player) * .8); } v.past = v.goal < -1; // a toot before overtaking
+      if (v.goal < -1 && !v.past && v.honk <= 0 && Math.hypot(v.x - player.x, v.z - player.z) < 16) { v.honk = 4; sound.traffic(v.kind, this.close(v, player) * .8, false, v.id); } v.past = v.goal < -1; // a toot before overtaking
       v.signal = v.dwell > .6 || halt && halt + v.front - v.s < 14 ? 1 : v.turning ? v.side : v.goal < -1 ? -1 : left < 19 ? v.plan_.side : 0;
       v.wait = v.v < .3 ? v.wait + dt : 0;
       // Only when everything else has failed does a vehicle squeeze through.
       v.held = v.v < .3 && !(v.dwell > 0) ? (v.held || 0) + dt : 0; if (v.held > (who === 'traffic' ? 11 : who === 'player' ? 14 : 9) && gap < 4) { v.ignore = 3.5; v.held = 0; }
-      if (v.wait > (who === 'player' ? .6 : 1.6) && who && who !== 'traffic' && who !== 'folk' && gap < 8 && v.honk <= 0) { v.honk = 2.4 + this.rnd() * 2.2; if (Math.hypot(v.x - player.x, v.z - player.z) < 40) sound.traffic(v.kind === 'bus', this.close(v, player), v.honks > 0); if (who === 'cow') this.scare(v.x, v.z, 14); if (v.honks++ > 0 || this.rnd() < .7) this.shout(v, who === 'cow' ? 'cow' : player.phase != null && Math.hypot(v.x - player.x, v.z - player.z) < 9 ? 'walk' : 'block', sound); }
+      if (v.wait > (who === 'player' ? .6 : 1.6) && who && who !== 'traffic' && who !== 'folk' && gap < 8 && v.honk <= 0) { v.honk = 2.4 + this.rnd() * 2.2; if (Math.hypot(v.x - player.x, v.z - player.z) < 40) sound.traffic(v.kind, this.close(v, player), v.honks > 0, v.id); if (who === 'cow') this.scare(v.x, v.z, 14); if (v.honks++ > 0 || this.rnd() < .7) this.shout(v, who === 'cow' ? 'cow' : player.phase != null && Math.hypot(v.x - player.x, v.z - player.z) < 9 ? 'walk' : 'block', sound); }
       if (v.v > 1.5) v.honks = 0;
       // Somebody stepped out in front.
       const sudden = gap < 7 && (v.gapWas ?? 99) - gap > 3; v.gapWas = gap;
-      if (who === 'player' && v.v > 3 && (sudden || gap < 3.2) && v.hush <= 0) { sound.traffic(v.kind === 'bus', this.close(v, player), true); this.shout(v, 'brake', sound); v.honk = 3; }
+      if (who === 'player' && v.v > 3 && (sudden || gap < 3.2) && v.hush <= 0) { sound.traffic(v.kind, this.close(v, player), true, v.id); this.shout(v, 'brake', sound); v.honk = 3; }
       // Ordinary road noise: a toot in a queue, before a bend, or at somebody by the road.
-      if (v.honk <= 0 && this.rnd() < dt * (who === 'traffic' && v.v < 1 && !(v.dwell > 0) ? .16 : v.turning ? .16 : .045) && this.close(v, player) > .12) { v.honk = 4; sound.traffic(v.kind === 'bus', this.close(v, player) * .6); if (who === 'traffic' && v.v < 1 && this.rnd() < .5) this.shout(v, 'traffic', sound); }
+      if (v.honk <= 0 && this.rnd() < dt * (who === 'traffic' && v.v < 1 && !(v.dwell > 0) ? .16 : v.turning ? .16 : .045) && this.close(v, player) > .12) { v.honk = 4; sound.traffic(v.kind, this.close(v, player) * .6, false, v.id); if (who === 'traffic' && v.v < 1 && this.rnd() < .5) this.shout(v, 'traffic', sound); }
       v.s += v.v * dt; while (v.s >= v.path.len) { v.s -= v.path.len; if (v.turning) v.last = v.path; this.next(v); }
       // An empty three-wheeler going past someone on foot asks for a hire.
-      if (v.kind === 'tuk' && player.phase != null && this.hailed <= 0 && v.v > 2 && who !== 'player' && Math.hypot(v.x - player.x, v.z - player.z) < 11) { this.hailed = 16; sound.traffic(false, .5); this.shout(v, 'hail', sound); }
+      if (v.kind === 'tuk' && player.phase != null && this.hailed <= 0 && v.v > 2 && who !== 'player' && Math.hypot(v.x - player.x, v.z - player.z) < 11) { this.hailed = 16; sound.traffic(v.kind, .5, false, v.id); this.shout(v, 'hail', sound); }
       this.place(v, dt); const far = Math.hypot(v.x - player.x, v.z - player.z), show = far < (v.kind === 'tuk' ? 110 : 60); v.man.visible = show && !v.out; if (v.mate && !v.cabin) v.mate.visible = far < 75;
       if (show && (v.rage > 0 || v.shook || v.chat > 0)) { pose(v.man, v.sit, v.t); if (v.rage > 0) shake(v.man, v.t); else if (v.chat > 0) v.man.userData.torso.rotation.y = Math.atan2(Math.sin(Math.atan2(player.x - v.x, player.z - v.z) - v.mesh.rotation.y), Math.cos(Math.atan2(player.x - v.x, player.z - v.z) - v.mesh.rotation.y)) * .35; v.shook = v.rage > 0 || v.chat > 0; }
       else if (far < 26) v.man.userData.torso.rotation.y = v.steer * .55;
