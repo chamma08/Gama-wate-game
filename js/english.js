@@ -54,6 +54,8 @@ export const UI = {
   OMI: {
     names: ['You', 'Bandu', 'Uncle Siri', 'Chaminda'], suits: { S: 'Spades', H: 'Hearts', C: 'Clubs', D: 'Diamonds' }, us: 'Us', them: 'Them', trump: 'Trump', points: 'Points', tricks: 'Tricks', call: 'Look at your four cards and call trump', called: n => `${n} called trump`, turn: 'Your turn. Play a card.', follow: x => `You must play ${x} if you have one`, wait: n => `${n} is thinking…`, took: n => `${n} took the trick`, youTook: 'The trick is yours!', deals: n => `${n} is dealing…`, youDeal: 'You are dealing…', gain: n => `${n} point${s(n)}`,
     hand: p => `${p ? 'They' : 'We'} win the hand`, kapothi: 'Kapothi! ', tie: 'Four each. The next hand is worth one more.', next: 'Next hand', win: 'We win! They buy the tea.', lose: 'They win. Try again?',
+    half: 'Half court', full: 'Full court', fullYes: 'Yes, full court', halfText: n => `Take all four tricks with these four cards, alone. ${n} points if you do, ${n} for them if you don't.`, fullText: n => `All eight tricks: ${n} points. Lose one: ${n} for them.`,
+    courtBy: (n, k, t) => k === 'half' ? `${n === 'You' ? 'You play' : `${n} plays`} alone for all ${t} tricks` : `${n === 'You' ? 'You go' : `${n} goes`} for all ${t} tricks`, court: (k, ok) => `${k === 'half' ? 'Half court' : 'Full court'} ${ok ? 'made!' : 'broken!'}`,
   },
   REPLY: {
     rob: 'Give me your wallet!', out: 'Get out of the vehicle!',

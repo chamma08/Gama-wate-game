@@ -21,15 +21,14 @@ function marker(scene, color) {
 
 // Somebody who walks to the door by themselves: the standing figure outside, the sitting one inside.
 class Guest {
-  constructor(cast, x, z, h, y) { Object.assign(this, { cast, up: furl(cast.up, true), circles: [0], r: .3 }); Walker.prototype.reset.call(this, x, z, h); this.y = y; }
+  constructor(cast, x, z, h, y) { Object.assign(this, { cast, up: cast.up, circles: [0], r: .3 }); Walker.prototype.reset.call(this, x, z, h); this.y = y; }
   update(dt, dx, dz, run, jump, world) { return Walker.prototype.update.call(this, dt, dx, dz, run === true ? 3.1 : run || 2, jump, world); }
   crouch() {}
   // Stand and look at something.
   face(o, dt) { const a = Math.atan2(o.x - this.x, o.z - this.z) - this.h; this.h += Math.atan2(Math.sin(a), Math.cos(a)) * (1 - Math.exp(-6 * dt)); this.vx = this.vz = this.speed = 0; this.up.rotation.set(0, this.h, 0); this.idle += dt; }
   figure(sitting) { const { up, sat } = this.cast, now = sitting ? sat : up, old = sitting ? up : sat; if (now !== this.shown) { if (this.shown) { const a = old.userData.joints, b = now.userData.joints; if (a && b) b.forEach((j, i) => { if (a[i]) { j.q.copy(a[i].q); j.y = a[i].y; } }); } this.shown = now; old.removeFromParent(); this.scene.add(now); } return now; }
 }
-// An umbrella is only open while somebody stands and waits.
-const furl = (p, on) => { p.userData.fold?.scale.set(on ? .13 : 1, 1, on ? .13 : 1); return p; }, probe = { h: 0 };
+const probe = { h: 0 };
 
 export class Rides {
   // me.body is what the player controls now; me.taxi says whether it can take a passenger.
@@ -50,19 +49,19 @@ export class Rides {
     const type = pick(first ? types.filter(t => t.id !== 'goat' && t.id !== 'fish') : types); this.recent.push(type.id); if (this.recent.length > 2) this.recent.shift();
     const key = pick(type.to), to = PLACES.find(p => p.key === key), far = STOPS.filter(s => s !== to && s !== this.last && !busy.some(b => b.from === s) && walk(s, to) > 70 && walk(s, to) < 300 && walk(s, body) > 24);
     const close = far.filter(s => walk(s, body) < (first ? 60 : 95)), from = pick(!busy.some(b => walk(b.from, body) < 95) && close.length ? close : far); if (!from) { slot.wait = 2; return; }
-    const dist = walk(from, to), who = this.cast[type.id].up; furl(who, false); who.position.set(from.x, .15, from.z + (from.sea ? 5 : -3.7)); this.scene.add(who);
+    const dist = walk(from, to), who = this.cast[type.id].up; who.position.set(from.x, .15, from.z + (from.sea ? 5 : -3.7)); this.scene.add(who);
     slot.ride = { type, from, to, who, dist, fare: Math.round((90 + dist * 1.7) * type.fare / 10) * 10, par: 8 + dist / 9, mood: 100, time: 0, state: 'waiting', talk: 0, extra: 0, face: 0 }; slot.mark.position.set(from.x, 0, from.z);
   }
   // In the village nobody stands by the road for just anybody: a passenger waits only where a hire was taken in DropMe (dropme.js). The challenge has them everywhere: auto.
   auto = true;
   get booked() { return this.slots[0].ride; }
   book({ type, from, to, dist, fare }) {
-    const slot = this.slots[0], who = this.cast[type.id].up; for (const l of this.leaving) if (l.id === type.id) l.guest?.up.removeFromParent(); this.leaving = this.leaving.filter(l => l.id !== type.id); furl(who, false); who.position.set(from.x, .15, from.z + (from.sea ? 5 : -3.7)); who.rotation.set(0, 0, 0); who.visible = true; this.scene.add(who);
+    const slot = this.slots[0], who = this.cast[type.id].up; for (const l of this.leaving) if (l.id === type.id) l.guest?.up.removeFromParent(); this.leaving = this.leaving.filter(l => l.id !== type.id); who.position.set(from.x, .15, from.z + (from.sea ? 5 : -3.7)); who.rotation.set(0, 0, 0); who.visible = true; this.scene.add(who);
     slot.ride = { type, from, to, who, dist, fare, par: 8 + dist / 9, mood: 100, time: 0, state: 'waiting', talk: 0, extra: 0, face: 0 }; slot.mark.position.set(from.x, 0, from.z);
   }
   // The hire is off: whoever waited walks away.
   unbook() {
-    const s = this.slots[0], r = s.ride; if (!r) return; s.ride = null; s.mark.visible = false; furl(r.who, true); const p = r.who.position, guest = new Guest(this.cast[r.type.id], p.x, p.z, r.who.rotation.y, p.y); guest.scene = this.scene; this.leaving.push({ who: r.who, id: r.type.id, v: this.me.body, at: [p.x, p.z], t: 0, happy: false, go: null, guest, past: true, off: 2.7 });
+    const s = this.slots[0], r = s.ride; if (!r) return; s.ride = null; s.mark.visible = false; const p = r.who.position, guest = new Guest(this.cast[r.type.id], p.x, p.z, r.who.rotation.y, p.y); guest.scene = this.scene; this.leaving.push({ who: r.who, id: r.type.id, v: this.me.body, at: [p.x, p.z], t: 0, happy: false, go: null, guest, past: true, off: 2.7 });
   }
   // The vehicle waits while somebody is at the door.
   get hold() { return this.current?.state === 'boarding' || this.leaving.some(l => l.go); }
@@ -85,7 +84,7 @@ export class Rides {
     for (const s of this.slots) {
       if (!s.ride) { s.mark.visible = false; s.wait -= dt; if (open && this.auto && s.wait <= 0) this.spawn(s, !this.done.length && !this.lost); continue; }
       const q = s.ride, w = q.who; s.mark.visible = !r && taxi; w.visible = Math.hypot(w.position.x - p.x, w.position.z - p.z) < 130; if (!w.visible) continue;
-      { const call = taxi && !r; pose(w, call ? 'wave' : 'idle', t); furl(w, !call); } w.rotation.y = Math.atan2(p.x - w.position.x, p.z - w.position.z);
+      { const call = taxi && !r; pose(w, call ? 'wave' : 'idle', t); } w.rotation.y = Math.atan2(p.x - w.position.x, p.z - w.position.z);
     }
     this.leaving = this.leaving.filter(l => this.depart(l, dt, t));
     if (!r) {

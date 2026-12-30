@@ -102,8 +102,10 @@ export class CardTable {
     const m = this.card(c), [x, z, a] = SLOT[i], [p, q, u] = this.hand(i), n = this.trick.length; this.counts[i] = Math.max(0, this.counts[i] - 1); if (i) this.guests[i].throwing = 1; this.hold(); this.trick.push({ i, m });
     this.fly(m, new THREE.Vector3(x + (Math.random() - .5) * .014, .003 + n * .0022, z + (Math.random() - .5) * .014), quat(0, a + (Math.random() - .5) * .14, 0), .36, { from: p, fq: i ? u : q, fs: i ? FAN : 1.05, high: i ? .05 : .02, land: () => { m.shade.visible = true; m.shade.position.set(m.position.x + .004, m.position.y - .0014, m.position.z + .005); m.shade.rotation.y = m.rotation.y; m.shade.renderOrder = n; } });
   }
+  // Somebody lays the cards down and sits this hand out.
+  rest(i) { this.counts[i] = 0; this.hold(); }
   best(i) { const c = this.trick.find(t => t.i === i); if (!c) return; const { m } = c, q = this.flights.find(f => f.m === m)?.qb ?? m.quaternion.clone(), [x, z] = SLOT[i]; this.fly(m, new THREE.Vector3(x, .026, z), q, .2, { size: 1.08, high: 0 }); this.hoop.userData.of = m; }
-  take(i) { const pair = i % 2, n = this.won[pair]; this.hoop.visible = false; this.hoop.userData.of = null; const [x, z] = PILE[pair]; this.trick.forEach(({ m }, k) => this.fly(m, new THREE.Vector3(x + n * .012, .004 + n * .006, z), quat(0, 0, Math.PI).multiply(quat(0, n % 2 ? Math.PI / 2 : 0, 0)), .42, { size: .62, high: .07, delay: k * .04 + .001, land: () => { m.visible = false; if (k === 3) this.stack(); } })); for (const { m } of this.trick) m.visible = true; this.won[pair]++; this.trick = []; }
+  take(i) { const pair = i % 2, n = this.won[pair], last = this.trick.length - 1; this.hoop.visible = false; this.hoop.userData.of = null; const [x, z] = PILE[pair]; this.trick.forEach(({ m }, k) => this.fly(m, new THREE.Vector3(x + n * .012, .004 + n * .006, z), quat(0, 0, Math.PI).multiply(quat(0, n % 2 ? Math.PI / 2 : 0, 0)), .42, { size: .62, high: .07, delay: k * .04 + .001, land: () => { m.visible = false; if (k === last) this.stack(); } })); for (const { m } of this.trick) m.visible = true; this.won[pair]++; this.trick = []; }
   stack() { let c = 0; [0, 1].forEach(p => { for (let k = 0; k < this.won[p] && c < 8; k++) this.piles.setMatrixAt(c++, m4.compose(V.set(PILE[p][0] + k * .012, .0065 + k * .0062, PILE[p][1]), quat(0, 0, Math.PI).multiply(quat(0, k % 2 ? Math.PI / 2 : 0, 0)), new THREE.Vector3(.62, .8, .62))); }); this.piles.count = c; this.piles.instanceMatrix.needsUpdate = true; this.piles.boundingSphere = null; }
   hold() { let c = 0; for (const i of [1, 2, 3]) { const [p, q] = this.hand(i), n = this.counts[i], s = new THREE.Vector3(FAN, FAN, FAN); for (let k = 0; k < n; k++) { const a = ((n - 1) / 2 - k) * .135; V.set(-Math.sin(a) * .105, Math.cos(a) * .105 - .105, -k * .0014).applyQuaternion(q).add(p); this.fans.setMatrixAt(c++, m4.compose(V, q.clone().multiply(quat(0, 0, a)).multiply(UPRIGHT), s)); } } this.fans.count = c; this.fans.instanceMatrix.needsUpdate = true; }
   people(dt, now) {
@@ -121,7 +123,8 @@ export class CardTable {
   nameOf(i) { return new THREE.Vector3().copy(this.guests[i].userData.hips.localToWorld(V.set(0, .2, .3))); }
   headOf(i, out = new THREE.Vector3()) { return out.copy(this.guests[i].userData.hips.localToWorld(V.set(0, 1.0, 0))); }
   idle(near) { this.group.visible = near < 60; }
-  glow(night) { kit.card.emissiveIntensity = .1 + .12 * night; kit.cloth.emissiveIntensity = .08 + .1 * night; }
+  glow(night) { kit.card.emissiveIntensity = .1 - .08 * night; kit.card.color.setScalar(1 - .4 * night); // white paper under a lamp must not shine like one
+    kit.cloth.emissiveIntensity = .08 + .1 * night; }
 }
 
 // Your own chair at the table: look round, lean in, or stand up over the cards.

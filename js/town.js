@@ -411,7 +411,7 @@ export function buildTown(scene, { modest } = {}) {
   // Woodwork only; the playing surface and pieces are in board.js.
   function carromTable(b, x, z) { b.box(x, .85, z, .95, .05, .95, '#5a4030', { m: M.wood }); for (const s of [-1, 1]) b.round(x + s * .441, .85, z, .066, .093, .948, .012, '#5a2f1c', { m: M.wood }).round(x, .85, z + s * .441, .948, .093, .066, .012, '#5a2f1c', { m: M.wood }); for (const [i, j] of [[-.36, -.36], [.36, -.36], [-.36, .36], [.36, .36]]) b.rod([x + i * 1.08, .1, z + j * 1.08], [x + i * .9, .85, z + j * .9], .027, '#6a4a32'); for (const s of [-1, 1]) b.rod([x - .36, .32, z + s * .37], [x + .36, .32, z + s * .37], .016, '#6a4a32'); }
   // gx, gz: where the glass of tea stands.
-  function cardTable(b, x, z, gx, gz) { b.cyl(x, .72, z, .54, .045, '#7a4a28', { seg: 40, m: M.wood }).cyl(x, .69, z, .5, .03, '#5a3520', { seg: 30 }).cyl(x, .1, z, .06, .62, '#6a4a32').cyl(x, .1, z, .26, .05, '#6a4a32', { seg: 18 }); b.cyl(x + gx, .767, z + gz, .046, .006, '#efe9da', { m: 0, seg: 18 }).lathe(x + gx, .772, z + gz, [[.022, 0], [.03, .085]], '#c7d3d1', { m: 0 }).cyl(x + gx, .836, z + gz, .028, .002, '#b9824f', { m: 0, seg: 12 }); }
+  function cardTable(b, x, z, gx, gz) { b.cyl(x, .72, z, .54, .045, '#7a4a28', { seg: 40, m: M.wood }).cyl(x, .69, z, .5, .03, '#5a3520', { seg: 30 }).cyl(x, .1, z, .06, .62, '#6a4a32').cyl(x, .1, z, .26, .05, '#6a4a32', { seg: 18 }); b.cyl(x + gx, .767, z + gz, .046, .006, '#a39c8c', { m: 0, seg: 18 }).lathe(x + gx, .772, z + gz, [[.022, 0], [.03, .085]], '#98a3a1', { m: 0 }).cyl(x + gx, .836, z + gz, .028, .002, '#b9824f', { m: 0, seg: 12 }); }
 
   // Power lines and bunting
   { const b = new Builder(), wires = [], poles = (x, z, along) => { b.cyl(x, 0, z, .13, 7.4, '#7a5c43', { seg: 6 }).box(x, 6.8, z, along ? .12 : 1.6, .12, along ? 1.6 : .12, '#5a4030'); post(x, z, .28); b.rod([x, 5.9, z], [x, 6.15, z - 1.5], .035, '#3a3c3f', { m: 0 }).ball(x, 6.08, z - 1.55, .16, .07, .24, '#ffe2a0', { m: M.lamp }); lamps.push([x, 6, z - 1.5]); };
@@ -479,6 +479,7 @@ export function buildTown(scene, { modest } = {}) {
     // The same people never appear twice: whoever is acting in the story leaves their seat at the tables and behind the counter.
     double(who) { const { sea, seaCards, keeper, guests } = boards; keeper.visible = !who.has('mudalali'); if (!sea.busy) sea.guest.visible = !who.has('chaminda'); if (!seaCards.busy) seaCards.others.visible = guests.regulars && !who.has('siri') && !who.has('bandu'); if (guests.cards) guests.cards.visible = !seaCards.busy; },
     update(dt, t, body) {
+      if (boards.guests.cards) boards.guests.cards.visible = !boards.seaCards.busy; // whoever sat there gets up while you play
       boards.guests.tick(dt, Math.hypot(WADIYA.x - body.x, WADIYA.z - body.z));
       for (const b of [boards.sea, boards.shop]) b.idle(dt, Math.hypot(b.group.position.x - body.x, b.group.position.z - body.z));
       for (const b of [boards.seaCards, boards.shopCards]) b.idle(Math.hypot(b.group.position.x - body.x, b.group.position.z - body.z));
