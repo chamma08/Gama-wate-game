@@ -91,6 +91,8 @@ export function person(look) {
   const hips = G(g, 0, .9, 0), torso = G(hips, 0, 0, 0), legs = [-1, 1].map(s => { const a = G(hips, s * .085, -.02, 0); return { a, k: G(a, 0, -.41, 0) }; }), arms = [-1, 1].map(s => { const a = G(hips, s * .16 * (look.female ? .88 : 1), .402, 0); return { a, k: G(a, 0, -.26, 0) }; });
   made.body ??= dressUp(look, skin, wear); const body = new THREE.SkinnedMesh(made.body.whole, figure), bones = [hips, torso, ...legs.flatMap(l => [l.a, l.k]), ...arms.flatMap(l => [l.a, l.k])], key = !!look.female; body.castShadow = body.receiveShadow = true; body.posed = posed; thrift(body); if (made.body.lace) { const draw = body.onBeforeRender, m = made.body; body.onBeforeRender = (...a) => { if (m.lace) { const l = m.lace; m.lace = null; l(); } draw(...a); }; } body.customDepthMaterial = deep.skin; g.add(body); g.updateMatrixWorld(true); if (!inverse.has(key)) inverse.set(key, bones.map(b => b.matrixWorld.clone().invert())); body.bind(new THREE.Skeleton(bones, inverse.get(key)), still_); body.boundingSphere = made.body.whole.boundingSphere;
   if (prop === 'aunty' || prop === 'cricket') arms[0].k.add(g.prop_ = thing(b => { if (prop === 'aunty') { b.rod([0, -.28, 0], [0, -1.0, 0], .009, '#5a3a2a').add(new THREE.ConeGeometry(.55, .2, 10, 1, true).toNonIndexed().rotateX(Math.PI), '#6b2a7a', 0, -1, 0, 1, 1, 1, { shade: 0 }).add(new THREE.ConeGeometry(.54, .19, 10, 1, true).toNonIndexed().scale(1, 1, 1).rotateX(Math.PI), '#6b2a7a', 0, -.995, 0, -1, 1, 1, { shade: 0 }); } if (prop === 'cricket') b.rod([0, -.28, 0], [0, -.48, .02], .016, '#222').round(0, -1.02, .02, .11, .55, .045, .018, '#d9b77c'); }));
+  // The shoulders go with the back.
+  const base = arms.map(l => l.a.position.clone()); hips.updateMatrix = function () { arms.forEach((l, i) => l.a.position.copy(base[i]).applyQuaternion(q2.identity().slerp(torso.quaternion, .8))); proto.updateMatrix.call(this); };
   g.userData = { hips, torso, legs, arms, look, body, shapes: made.body, fold: prop === 'aunty' ? g.prop_ : null }; if (look.hold) handy(g, thing, skin); if (!look.plain) { const pick = body.onBeforeRender; body.onBeforeRender = (r, sc, c, geo) => { pick(r, sc, c, geo); if (g.userData.face === undefined) wanted(g, r, sc, c); }; }
   if (prop === 'goat') { const k = goat(); k.position.set(.55, 0, .15); g.add(k); g.userData.goat = k; }
   return g;
@@ -106,6 +108,15 @@ export function pose(p, kind, t = 0, amount = 1) {
   const s = go ? Math.sin(t) : 0; u.hips.position.y -= .012; u.torso.rotation.x += .17; for (const [i, l] of u.legs.entries()) { l.a.rotation.x -= .07; l.k.rotation.x += .13; if (go) l.a.rotation.x += (i ? -s : s) * .1; }
   if (u.stick && kind !== 'wave') { const h = Math.cos(t), at = new THREE.Vector3(.235, -.045 + (go ? Math.max(0, h) * .035 : 0), .2 + s * .13); reach(p, 1, at, .30); u.stick.visible = true; const lean = go ? s * .16 - .04 : -.05; p.updateMatrixWorld(true); tq.setFromEuler(E0.set(lean, 0, .03)).premultiply(p.getWorldQuaternion(q0)); u.stick.quaternion.copy(u.arms[1].k.getWorldQuaternion(q1).invert().multiply(tq)); }
 }
+const proto = THREE.Object3D.prototype, q2 = new THREE.Quaternion(), forth = new THREE.Vector3();
+// Feet and wrists of their own for a scanned body. They follow the leg and the arm by themselves, so every pose, seat and grip stays as it is.
+export function limber(p) {
+  const { hips, legs, arms, body, hands } = p.userData, S = body.skeleton; if (S.bones.length > 10) return S; const bones = [...S.bones], inv = [...S.boneInverses], put = (o, x, y, z, X, Y, Z, turn) => { const j = new THREE.Group(); j.position.set(x, y, z); j.updateMatrix = function () { turn(this.rotation); proto.updateMatrix.call(this); }; o.add(j); bones.push(j); inv.push(new THREE.Matrix4().makeTranslation(-X, -Y, -Z)); };
+  // The sole lies flat while the leg stands on it, the heel comes up first when it is left behind, and in the air the toes hang.
+  legs.forEach((l, i) => { const s = i ? 1 : -1; put(l.k, s * .005, -.3745, -.012, s * .09, .0955, -.012, r => { forth.set(0, 0, 1).applyQuaternion(q2.copy(hips.quaternion).multiply(l.a.quaternion).multiply(l.k.quaternion)); const t = Math.atan2(-forth.y, Math.hypot(forth.x, forth.z)); r.set(t < 0 ? Math.min(.38, -t * .5) : t < .32 ? -t : Math.min(.22, -.32 + (t - .32) * 1.1), 0, 0); }); });
+  arms.forEach((l, i) => { const s = i ? 1 : -1, ax = .16 * (p.userData.look.female ? .88 : 1); put(l.k, 0, -.25, 0, s * ax, .792, 0, r => { if (hands) return; const w = Math.max(-1, Math.min(1, l.a.rotation.x * 1.6)); r.set(-.07 - .11 * w, 0, -s * .05); }); });
+  const was = body.skeleton; body.skeleton = new THREE.Skeleton(bones, inv); was.dispose(); return body.skeleton;
+}
 const E0 = new THREE.Euler(), q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(); let cane = null;
 // Someone's stick, held in the left hand. The handle lies in the palm.
 export function giveStick(p) { cane ??= new Builder(M.wood ?? M.matte).rod([0, .02, 0], [0, -.80, 0], .0115, '#5a3a22').rod([0, .025, -.05], [0, .025, .06], .0125, '#4a2e1a').ball(0, -.80, 0, .015, .015, .015, '#1c1a18').geometry(); const m = new THREE.Mesh(cane, figure); m.castShadow = true; m.visible = false; m.position.set(0, -.315, .012); p.userData.arms[1].k.add(m); p.userData.stick = m; }
@@ -114,9 +125,9 @@ function pose_(p, kind, t, amount) {
   hips.position.y = .9; hips.rotation.set(0, 0, 0); torso.rotation.set(0, 0, 0);
   if (kind === 'walk') {
     // Hips and shoulders turn against each other, the weight moves from foot to foot, and the front knee gives as it lands.
-    const s = Math.sin(t), c = Math.cos(t), run = Math.max(0, amount), skirt = look.skirt ? .45 : 1, a = (.53 + .37 * amount) * skirt, w = (look.female ? 1.5 : 1) * (1 - run * .4);
-    hips.position.y = .885 - .035 * run + (1 - Math.abs(s)) * .03 * skirt + run * Math.abs(c) * .05; hips.rotation.set(.04 + .15 * run, s * .11, c * .035 * w); torso.rotation.set(.02, -s * (.2 + .16 * run), -c * .05 * w);
-    [s, -s].forEach((f, i) => { const swing = Math.max(0, i ? -c : c), land = Math.max(0, f) * Math.max(0, i ? c : -c); set(legs[i].a, -f * a - .06 - swing * .2 * run); set(legs[i].k, (swing * (.85 + .95 * run) + land * .45 + .07 + .25 * run) * (.5 + .5 * skirt)); });
+    const s = Math.sin(t), c = Math.cos(t), run = Math.max(0, amount), skirt = look.skirt ? .45 : 1, a = (.53 + (amount > 0 ? .20 : .37) * amount) * skirt, w = (look.female ? 1.5 : 1) * (1 - run * .4);
+    hips.position.y = .885 - .03 * run + (1 - Math.abs(s)) * .03 * skirt * (1 - run) + run * Math.abs(s) * .055; hips.rotation.set(.04 + .15 * run, s * .11, c * .035 * w); torso.rotation.set(.02, -s * (.2 + .16 * run), -c * .05 * w);
+    [s, -s].forEach((f, i) => { const swing = Math.max(0, i ? -c : c), land = Math.max(0, f) * Math.max(0, i ? c : -c); set(legs[i].a, -f * a - .06 - (.20 + swing * .30) * run * skirt, (i ? -1 : 1) * .02 * run); set(legs[i].k, (swing * (.85 + 1.05 * run) + land * (.45 + .1 * run) + .07 + (.20 + .22 * Math.max(0, f)) * run) * (.5 + .5 * skirt)); });
     [s, -s].forEach((f, i) => { const back = -f, k = i ? 1 : -1; set(arms[i].a, f * (.42 + .4 * run) + .05 - .2 * run, k * (.1 + .1 * run)); set(arms[i].k, -.22 - 1.25 * run - Math.max(0, back) * .3); }); if (look.prop === 'bride') clasp(p); return;
   }
   const breath = Math.sin(t * 1.7) * .014; torso.scale.set(1, 1 + breath * .4, 1 + breath);

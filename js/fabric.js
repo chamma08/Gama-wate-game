@@ -19,7 +19,7 @@ function detail() {
 
 // Puts the surfaces into a shader that gloss has already prepared. A line that has changed there is left as it is.
 export function woven(s) {
-  s.uniforms.uDetail = detail(); const f = (a, b) => { s.fragmentShader = s.fragmentShader.replace(a, () => b); };
+  s.uniforms.uDetail = detail(); const f = (a, b) => { if (!s.fragmentShader.includes(a)) console.warn('A line of the figures\' shader was not found:', a); s.fragmentShader = s.fragmentShader.replace(a, () => b); };
   f('uniform vec3 uSky, uSun, uSunDir, uGround;', 'uniform vec3 uSky, uSun, uSunDir, uGround; uniform highp sampler2DArray uDetail;');
   f('float bumpy = 0.;', `float weft=-1., weftAmt=0.; if(k==25) weft=0.; if(k==${TWILL}){ weft=1.; k=25; } if(k==${LOOM}){ weft=3.; k=25; } if(k==26) weft=2.;
         vec4 dt=vec4(.5,.5,.8,.5); vec2 duv=vec2(0.), dux=vec2(0.), duy=vec2(0.);

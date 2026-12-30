@@ -423,6 +423,9 @@ function dress(mat, world) {
             float tdh=dot(normalize(bHair + wnrm*(.18 + (s-1.)*.12)), hHair);
             float kajiya=pow(max(0., sqrt(max(0., 1.-tdh*tdh))), 26.) * max(0., dot(wnrm, uSunDir)*.65+.35);
             glowing += (diffuseColor.rgb*1.6 + vec3(.14,.11,.09)) * uSun * kajiya * .42 * (1.-uNight*.82);
+            // Black hair is not a hole: the sky and the lamps slide along its strands.
+            float rimH=pow(max(0.,1.-abs(dot(ev,wnrm))),2.5), lie=.35+.65*clamp(wnrm.y*.8+.35,0.,1.);
+            glowing += (uSky*.008*(1.-uNight*.8)+lamplit*.016)*(lie+rimH)*(.35+.65*s);
           } }`}
         // UE5 Lumen-style indirect GI multi-bounce: warm sunlit ground bounce into eaves & shadow sides, cool sky fill on top
         if(k!=5&&k!=11&&k!=23&&k!=14){
