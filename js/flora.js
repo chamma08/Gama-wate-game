@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { air } from './light.js';
 import { random, shared } from './builder.js';
+import { apart } from './lod.js';
 
 const V = (...a) => new THREE.Vector3(...a);
 async function picture(name, srgb) {
@@ -68,7 +69,7 @@ export async function grow(scene, camera, renderer, old, { target = null, lite =
     // The shaders are made on the side, with one small stand-in each.
     const trial = new THREE.Group(); for (const [g, m] of Object.values(fresh)) { const t = new THREE.InstancedMesh(g, m, 1); t.setColorAt(0, new THREE.Color(1, 1, 1)); t.receiveShadow = true; trial.add(t); }
     const was = renderer.getRenderTarget(); renderer.setRenderTarget(target); const ready = renderer.compileAsync(trial, camera, scene); renderer.setRenderTarget(was); await ready;
-    for (const kind in fresh) { const list = []; scene.traverse(o => { if (o.isInstancedMesh && o.geometry === old[kind]) list.push(o); }); for (const o of list) { o.geometry = fresh[kind][0]; o.material = fresh[kind][1]; o.computeBoundingSphere(); } await pause(); }
+    for (const kind in fresh) { const list = []; scene.traverse(o => { if (o.isInstancedMesh && o.geometry.userData === old[kind].userData) list.push(o); }); for (const o of list) { o.geometry = fresh[kind][0]; o.material = fresh[kind][1]; o.computeBoundingSphere(); } apart(scene, fresh[kind][0]); await pause(); }
     return true;
   } catch { return false; }
 }

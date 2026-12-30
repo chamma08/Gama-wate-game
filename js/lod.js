@@ -19,7 +19,7 @@ const fits = j => { const { g, p, v } = j; return !g.index && g.attributes.posit
 function land(j, r) {
   const { g } = j; g.userData.waits = false; if (!r || r.error || !fits(j)) return;
   if (r.attributes) { g.dispose(); for (const k in r.attributes) { const a = g.attributes[k], n = new THREE.BufferAttribute(r.attributes[k], a.itemSize, a.normalized); if (g.userData.shed) n.onUpload(gone); g.setAttribute(k, n); } }
-  g.setIndex(new THREE.BufferAttribute(r.index, 1)); if (PHONE && g.userData.shed) g.index.onUpload(gone); g.userData.levels = r.levels.map(l => { const s = l[0][0], e = l.at(-1); return [s, e[0] + e[1] - s]; }); show(g, 0); j.done?.(r.levels);
+  g.setIndex(new THREE.BufferAttribute(r.index, 1)); if (PHONE && g.userData.shed) g.index.onUpload(gone); for (const c of g.userData.copies ?? []) { if (r.attributes) { c.dispose(); for (const k in g.attributes) c.setAttribute(k, g.attributes[k]); } c.setIndex(g.index); c.setDrawRange(0, Infinity); } g.userData.levels = r.levels.map(l => { const s = l[0][0], e = l.at(-1); return [s, e[0] + e[1] - s]; }); show(g, 0); j.done?.(r.levels);
 }
 function next() {
   hands ??= spare(); while (queue.length) {
@@ -61,6 +61,16 @@ export function attend(root, swap) {
   root.traverse(o => { if (!o.isMesh || Array.isArray(o.material)) return; const how = o.isSkinnedMesh ? 'skin' : o.isInstancedMesh ? o.instanceColor ? 'tinted' : 'many' : null; if (!how) return; o.material = swap(o.material, how); if (o.castShadow && !o.material.alphaTest && !o.morphTargetInfluences) o.customDepthMaterial ??= deep[how]; });
 
   const plain = THREE.Object3D.prototype.onBeforeRender, done = new Set(); root.traverse(o => { const g = o.geometry; if (!o.isMesh || o.isSkinnedMesh || o.userData.tile || !g?.attributes.m || g.attributes.position.count < 600 || o.onBeforeRender !== plain) return; if (!done.has(g)) { done.add(g); weave(g); } if (g.userData.levels || g.userData.waits) thrift(o); });
+}
+// Things that stand many times are kept in groups, and the groups share one shape. The graphics card then has to be told anew where everything is at every change
+// from one group to the next, hundreds of times for each picture. With a shape of its own for each group, made of the same points, it remembers.
+export function apart(root, only = null) {
+  const seen = new Set(); root.traverse(o => { if (!o.isInstancedMesh) return; const g = o.geometry; if (only && g !== only) return; if (!seen.has(g)) { seen.add(g); return; }
+    const c = new THREE.BufferGeometry(); for (const k in g.attributes) c.setAttribute(k, g.attributes[k]); c.setIndex(g.index); for (const p of g.groups) c.addGroup(p.start, p.count, p.materialIndex); c.setDrawRange(g.drawRange.start, g.drawRange.count); c.boundingSphere = g.boundingSphere; c.boundingBox = g.boundingBox; c.userData = g.userData; (g.userData.copies ??= []).push(c); o.geometry = c; });
+}
+// Whoever is hidden need not be placed in the world. three.js does it all the same, for every bone; most people of the village are out of sight.
+export function resting(scene) {
+  scene.updateMatrixWorld = function (force) { if (this.matrixAutoUpdate) this.updateMatrix(); if (this.matrixWorldNeedsUpdate || force) { this.matrixWorld.copy(this.matrix); this.matrixWorldNeedsUpdate = false; force = true; } for (const c of this.children) if (c.visible || force) c.updateMatrixWorld(force); };
 }
 // Scenery that never moves: cut into tiles, each with its own lists. The first mesh stays what others know, and holds the rest.
 export function tiled(o) {
