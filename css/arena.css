@@ -96,3 +96,14 @@ body:has(.arCard) #stick { opacity: 0; }
 /* A low, wide screen: the message sits to the right of the score and the balls. */
 @media (max-height: 520px) and (orientation: landscape) { #arena:has(.arBar) .arToast { top: calc(56px + var(--t)); left: auto; right: calc(12px + var(--r)); translate: none; max-width: min(46%, 380px); } }
 @media (max-height: 340px) and (max-width: 600px) { #arena :is(.arTabs, .arGoods, .arChoices, .arStep) button, #arena .arSeg > b { font-size: 11.5px !important; letter-spacing: -.02em; padding-inline: 2px !important; } }
+/* Phones: a tip stands under the score, in the sky, so that the batter and the ball stay in sight. What it is about glows instead. The race keeps its own places. */
+@media (pointer: coarse) {
+  #sport #arena:not(:has(.arGauge)) .arCoach:is(.pad, .shots) { left: calc(14px + var(--l)); right: auto; translate: none; bottom: auto; top: calc(max(var(--bar, 110px), 52px + var(--t)) + 7px); width: max-content; max-width: min(350px, calc(100% - 28px)); padding: 6px 12px 7px; border-radius: 11px; }
+  #sport #arena:not(:has(.arGauge)) .arCoach:is(.pad, .shots)::after { display: none; } #sport #arena:not(:has(.arGauge)) .arCoach p { font-size: 14.5px; line-height: 1.35; }
+  #arena:has(.arTag, .arCard, .arSplash) .arCoach, #arena:not(:has(.arGauge)):has(.arToast) .arCoach { visibility: hidden; }
+  #arena:not(:has(.arGauge)):has(.arCoach.shots) .arShots button, body:has(#arena .arCoach.pad):not(:has(.arGauge)) #stick { animation: arGlow 1.1s ease-in-out infinite alternate; }
+}
+@media (pointer: coarse) and (max-height: 520px) { #sport #arena:not(:has(.arGauge)) .arCoach:is(.pad, .shots) { max-width: 36vw; } }
+@media (pointer: coarse) and (orientation: portrait) { #arena:not(:has(.arGauge)):has(.arBar) .arToast { top: calc(max(var(--bar, 110px), 52px + var(--t)) + 7px); } }
+@media (pointer: fine) and (min-width: 1100px) { #sport #arena:not(:has(.arGauge)) .arCoach.shots { left: calc(24px + var(--l)); translate: none; bottom: calc(24px + var(--b)); } #sport #arena:not(:has(.arGauge)) .arCoach.shots::after { display: none; } #arena:not(:has(.arGauge)):has(.arCoach.shots) .arShots button { animation: arGlow 1.1s ease-in-out infinite alternate; } }
+@keyframes arGlow { to { border-color: #ffd23f; box-shadow: 0 0 0 4px rgb(255 210 63 / .55), 0 0 22px rgb(255 210 63 / .5); } }

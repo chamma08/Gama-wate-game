@@ -19,6 +19,6 @@ The recordings in `voice/` are shared under the same CC BY-SA 4.0 licence. The c
 
 **Leaves of palms and trees** (`art/flora/`): baked for this game from the leaf scans [LeafSet022](https://ambientcg.com/a/LeafSet022), [Foliage001](https://ambientcg.com/a/Foliage001) and [Foliage006](https://ambientcg.com/a/Foliage006) by [ambientCG](https://ambientcg.com), [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 
-**The three-wheeler** (`art/models/`): modelled for this game in [Blender](https://www.blender.org) by the scripts in `tools/models/`, and packed with [glTF Transform](https://gltf-transform.dev) and [meshoptimizer](https://github.com/zeux/meshoptimizer), both MIT licence. No downloaded model was used.
+**The three-wheeler and the motorbike** (`art/models/`): modelled for this game in [Blender](https://www.blender.org) by the scripts in `tools/models/`, and packed with [glTF Transform](https://gltf-transform.dev) and [meshoptimizer](https://github.com/zeux/meshoptimizer), both MIT licence. No downloaded model was used.
 
 **Everything else** (all other models, other textures, music and sound effects) is drawn or played by the code in this repository.
