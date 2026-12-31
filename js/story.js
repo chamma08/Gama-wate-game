@@ -10,13 +10,14 @@ import { save, store } from './save.js';
 import { count } from './stats.js';
 import { shown, onLang } from './lang.js';
 import { Runner, along } from './runner.js';
-import { PITCH, COURT, WADIYA } from './town.js';
+import { PITCH, COURT, WADIYA, COUNTER } from './town.js';
 import { park, setDown } from './parking.js';
 import { LAW, rupees } from './text.js';
 import { Patrol, OFFICER } from './patrol.js';
 import { AT } from './station.js';
 import { Cabin, conductor } from './crew.js';
 import { V } from './village-text.js';
+import { GANG, GANGSTERS, GANG_SIZE, GANG_PARTS } from './gang.js';
 import { LINES, SAY, TITLES, NAMES, voiceOf, FUND, GAIN, CREDITS, ABOUT, JOBS } from './script.js';
 
 // A sheet of old paper with somebody's words on it.
@@ -26,8 +27,9 @@ function letter(text, from) {
   for (const w of text.replace(/["“”]/g, '').split(' ')) { if (line && g.measureText(line + w).width > 590) put(); line += w + ' '; } put(); g.textAlign = 'right'; g.font = g.font.replace('44px', '50px'); g.fillText(from, 640, 446); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return new THREE.Mesh(new THREE.PlaneGeometry(.36, .26, 1, 1), new THREE.MeshStandardMaterial({ map: t, roughness: .95, side: THREE.DoubleSide, emissive: '#fff', emissiveMap: t, emissiveIntensity: .25 }));
 }
 
-const $ = id => document.getElementById(id), STOP = Symbol('stopped'), v3 = (...a) => new THREE.Vector3(...a), WOMEN = ['cook', 'achchi', 'dilini', 'nurse', 'emma', 'teacher', 'nethmi', 'tharushi'];
+const $ = id => document.getElementById(id), STOP = Symbol('stopped'), v3 = (...a) => new THREE.Vector3(...a), WOMEN = ['cook', 'achchi', 'dilini', 'nurse', 'emma', 'teacher', 'nethmi', 'tharushi', 'ishara', 'chamma'];
 export const LOOKS = {
+  ...GANGSTERS,
   police: { ...OFFICER(0), fine: true },
   siri: { skin: 2, top: '#e9e2d0', bottom: '#4a5a3c', hair: '#a9a49a', moustache: true, skirt: true, fine: true }, mudalali: { skin: 0, top: '#efe7d4', bottom: '#6b2a2a', hair: '#5a5650', moustache: true, skirt: true, fine: true },
   wickrama: { skin: 1, top: '#dfe6ee', bottom: '#1f232b', hair: '#17130f', prop: 'office', fine: true }, bandu: { skin: 0, top: '#a8432c', bottom: '#2b3542', hair: '#151210', moustache: true, fine: true },
@@ -39,14 +41,17 @@ export const LOOKS = {
   gardener: { skin: 2, top: '#8a7a4a', bottom: '#3f5a3a', hair: '#7a756c', skirt: true, moustache: true, fine: true }, kasun: { skin: 0, top: '#f1eee4', bottom: '#2b3542', hair: '#151210', cap: '#1f4585', fine: true }, baas: { skin: 2, top: '#d9d2bf', bottom: '#4a5563', hair: '#4f4a44', cap: '#d9a422', moustache: true, fine: true },
   seeya: { skin: 2, top: '#efe9da', bottom: '#e6dfcc', hair: '#e9e6df', moustache: true, skirt: true, fine: true }, amma: { skin: 1, top: '#b5533a', bottom: '#8a3a52', skirt: true, hair: '#151210', female: true, sash: '#8a3a52', fine: true }, little: { skin: 1, top: '#6b9bc9', bottom: '#2b3550', hair: '#151210', cap: '#c8372b' },
   kid0: { skin: 1, top: '#f3f1ea', bottom: '#1f3f7a', hair: '#151210' }, kid1: { skin: 0, top: '#f3f1ea', bottom: '#f3f1ea', skirt: true, hair: '#151210', female: true }, kid2: { skin: 2, top: '#f3f1ea', bottom: '#1f3f7a', hair: '#1a1512' },
-}, SIZE = { sandun: .84, achchi: .94, little: .6, kid0: .68, kid1: .64, kid2: .72 };
+}, SIZE = { ...GANG_SIZE, sandun: .84, achchi: .94, little: .6, kid0: .68, kid1: .64, kid2: .72 };
 // Where each person waits when they have something to say: x, z and which way they look.
-const POST = { siri: [-6, -114.2, 1.2], bandu: [-81.5, 103.6, .2], sandun: [PITCH.x - 6, PITCH.z + PITCH.rz + 1.9, .5], achchi: [-39.6, 58.4, .3], mahout: [180.6, -9.4, 5.6], chaminda: [COURT.x + 11, COURT.z - 5.4, 5.4], mudalali: [WADIYA.x - .2, WADIYA.z - 6.6, Math.PI] };
+const POST = { siri: [-6, -114.2, 1.2], bandu: [-81.5, 103.6, .2], sandun: [PITCH.x - 6, PITCH.z + PITCH.rz + 1.9, .5], achchi: [-39.6, 58.4, .3], mahout: [180.6, -9.4, 5.6], chaminda: [COURT.x + 11, COURT.z - 5.4, 5.4], mudalali: [...COUNTER, 2] };
+// Whoever stands behind a counter is spoken to from this side of it.
+const front = ([x, z, h, far = 0]) => [x + Math.sin(h) * far, z + Math.cos(h) * far];
 // Everything somebody may ask for. after: how many parts of the story come first. The main ones follow each other, the rest wait until the player likes.
 const main = (n, who, hour, pay, post = POST[who]) => ({ id: `m${n}`, n: n - 1, who, hour, pay, post, main: true, after: n - 1, run: `part${n}`, respect: 3 }), side = (id, who, post, after, pay, o = {}) => ({ id, who, post, after, pay, run: id, respect: 1, ...o });
 export const MISSIONS = [
   main(1, 'siri', 7.2, 500), main(2, 'bandu', 8.6, 700), main(3, 'sandun', 15.2, 600), main(4, 'sandun', 15.8, 900), main(5, 'mahout', 9.4, 800), main(6, 'chaminda', 16.4, 1000), main(7, 'mudalali', 16.9, 1500),
   main(8, 'mudalali', 8.2, 1000), main(9, 'siri', 17.9, 1200, [4.4, 15.7, .1]), main(10, 'chaminda', 9.5, 1800), main(11, 'achchi', 10, 1500), main(12, 'bandu', 16.6, 2500), main(13, 'silva', 15, 5000, [1.4, 104.5, .1]), main(14, 'mahout', 19.2, 8000, [-78.4, 104.5, .1]), main(15, 'siri', 17.2, 5000, [4.4, 15.7, .1]),
+  ...GANG,
   side('tuk', 'siri', [-35.4, 115.2, 2.9], 1, 600), side('pills', 'achchi', POST.achchi, 1, 500), side('flowers', 'dilini', [39.4, 59.8, .1], 1, 800), side('school', 'teacher', [31.6, -27.7, .1], 1, 700), side('nuts', 'gardener', [-168, 28.5, Math.PI], 1, 800), side('duel', 'chaminda', [-49.6, 59.6, .1], 2, 2000), side('photos', 'emma', [-4, 104.5, .1], 2, 1200), side('teas', 'mudalali', POST.mudalali, 2, 600, { again: true }), side('recipe', 'cook', [-75, -71.9, .1], 3, 1000), side('thief', 'emma', [-70.2, -71.9, .1], 4, 700), side('nightrace', 'kasun', [-5.4, 15.7, .1], 3, 900, { again: true, night: true }),
 ];
 const CANE = [[146, 10], [131, 34], [203, 14], [212, 46]], FOLKS = [[-44, 63.4, 'achchi'], [-88, -24.6, 'sandun'], [0, 19.4, 'mahout']];
@@ -54,9 +59,9 @@ const CANE = [[146, 10], [131, 34], [203, 14], [212, 46]], FOLKS = [[-44, 63.4, 
 export class Story {
   // o: scene, camera, me, walker, town, pets, fleet, crowd and a few actions of the game itself.
   constructor(o) {
-    Object.assign(this, o); this.on = false; this.busy = false; this.goal = null; this.task = ''; this.timer = null; this.waits = []; this.cast = {}; this.t = 0; this.cam = null; this.offer = null; this.hintSay = ''; this.portrait = false; this.quick = false; this.riders = []; this.chat = []; this.lent = new Set(); this.waiting = new Map(); this.wet = 0; this.rain = 0; this.props = [];
+    Object.assign(this, o); this.on = false; this.busy = false; this.goal = null; this.task = ''; this.timer = null; this.waits = []; this.cast = {}; this.t = 0; this.cam = null; this.offer = null; this.hintSay = ''; this.portrait = false; this.quick = false; this.riders = []; this.chat = []; this.lent = new Set(); this.waiting = new Map(); this.wet = 0; this.rain = 0; this.props = []; this.fx = [];
     this.ring = mark(this.scene, '#ffb52e', 1.5, .16); this.pole = new THREE.Mesh(new THREE.CylinderGeometry(.09, .09, 26, 8, 1, true), new THREE.MeshBasicMaterial({ color: '#ffb52e', transparent: true, opacity: .34, depthWrite: false, fog: false, toneMapped: false })); this.pole.position.y = 14; this.ring.add(this.pole);
-    this.signs = chevrons(this.scene); this.sparks = new Sparks(this.scene); this.lights = null; this.bangs = { main: bang('#ffc22e'), side: bang('#59b7ff') }; this.reset(); $('filmSkip').onclick = e => { e.stopPropagation(); this.skip(); }; $('film').onclick = () => this.next(); onLang(() => { $('filmSkip').textContent = SAY.skip; this.panel(); });
+    this.signs = chevrons(this.scene); this.sparks = new Sparks(this.scene); this.lights = null; this.bangs = { main: bang('#ffc22e'), side: bang('#59b7ff'), gang: bang('#ff5a4a') }; this.reset(); $('filmSkip').onclick = e => { e.stopPropagation(); this.skip(); }; $('film').onclick = () => this.next(); onLang(() => { $('filmSkip').textContent = SAY.skip; this.panel(); });
     this.steps = []; this.blind = false; $('goalsHead').onclick = e => { e.currentTarget.blur(); this.fold(); }; $('pin').onclick = e => { e.currentTarget.blur(); this.unpin(); }; const hud = $('hud'), box = $('goals'); new ResizeObserver(() => hud.style.setProperty('--g', `${box.offsetHeight}px`)).observe(box); addEventListener('keydown', e => { if (this.state() === 'film' && !e.repeat && ['Space', 'Enter', 'KeyE'].includes(e.code) && e.target.tagName !== 'BUTTON') { e.preventDefault(); this.next(); } });
   }
   get chapter() { return Math.min(save.story, TITLES.length); }
@@ -64,9 +69,10 @@ export class Story {
 
   // ---- what can be done now
   // The next part of the story and every village job that is open. One person asks for one thing at a time.
-  open_() { const list = [], asked = new Set(); for (const m of MISSIONS) { if (m.main ? save.story !== m.n : save.story < m.after || !m.again && save.jobs.includes(m.id)) continue; if (asked.has(m.who)) continue; asked.add(m.who); list.push(m); } return list; }
+  open_() { const list = [], asked = new Set(); for (const m of MISSIONS) { if (m.main ? save.story !== m.n : save.story < m.after || m.needs && !save.jobs.includes(m.needs) || !m.again && save.jobs.includes(m.id)) continue; if (asked.has(m.who)) continue; asked.add(m.who); list.push(m); } return list; }
   about(m) { return shown(ABOUT[m.id]); }
   title_(m) { return m.main ? TITLES[m.n] : JOBS[m.id]; }
+  tag_(m) { return m.main ? `${SAY.story}, ${SAY.chapter(m.n + 1)}` : m.gang ? `${SAY.gang}, ${m.id.slice(1)}/${GANG.length}` : SAY.side; }
   dark() { const h = this.hour(); return h > 18.4 || h < 5; }
   now_(m) { return !m.night || this.dark(); }
   track(id) { save.track = save.track === id ? '' : id; store(); this.follow(); this.panel(); }
@@ -78,19 +84,19 @@ export class Story {
   // The next job in the list, and after the last one nothing.
   nextGoal() { if (!this.on) return; if (this.busy) return this.unpin(); const l = this.open_(), i = l.findIndex(m => m.id === save.track), n = l[i + 1]; save.track = n ? n.id : ''; store(); this.follow(); this.panel(); }
   // The way to somebody is only shown when the player asked for it.
-  follow() { if (this.busy) return; const m = save.track && this.open_().find(m => m.id === save.track); if (!m) { if (save.track) { save.track = ''; store(); } this.aim('', null); return; } this.aim(SAY.talk(NAMES[m.who]), { x: m.post[0], z: m.post[1], r: 2.6 }); }
-  marks() { return !this.on || this.busy ? [] : this.open_().filter(m => this.now_(m)).map(m => ({ x: m.post[0], z: m.post[1], main: m.main, m })); }
+  follow() { if (this.busy) return; const m = save.track && this.open_().find(m => m.id === save.track); if (!m) { if (save.track) { save.track = ''; store(); } this.aim('', null); return; } this.aim(SAY.talk(NAMES[m.who]), { x: front(m.post)[0], z: front(m.post)[1], r: 2.6 }); }
+  marks() { return !this.on || this.busy ? [] : this.open_().filter(m => this.now_(m)).map(m => ({ x: front(m.post)[0], z: front(m.post)[1], main: m.gang ? 'gang' : m.main, m })); }
   // People who want something stand at their places while the player is near enough to see them.
   gather() {
     const b = this.me.body, open = this.busy ? [] : this.open_(); for (const [k, m] of this.waiting) if (!open.includes(m) || !this.now_(m) || Math.hypot(m.post[0] - b.x, m.post[1] - b.z) > 112) { this.waiting.delete(k); if (!this.busy) this.dismiss(k); this.bangs[k]?.removeFromParent(); }
     this.offer = this.busy ? this.offer : null; let best = 2.7; for (const m of open) {
-      const [x, z, h] = m.post, d = Math.hypot(x - b.x, z - b.z); if (d > 96 || !this.now_(m)) continue; let a = this.cast[m.who]; if (this.waiting.get(m.who) !== m) { a = this.place(m.who, x, z, h); a.greets = true; this.waiting.set(m.who, m); const s = (m.main ? this.bangs.main : this.bangs.side).clone(); s.position.set(0, 2.32, 0); a.p.add(s); a.bang = s; }
-      if (d < best) { best = d; this.offer = { x, z, r: 2.7, text: SAY.talk(NAMES[m.who]), run: () => this.ask(m) }; }
+      const [x, z, h] = m.post, d = Math.hypot(x - b.x, z - b.z); if (d > 96 || !this.now_(m)) continue; let a = this.cast[m.who]; if (this.waiting.get(m.who) !== m) { a = this.place(m.who, x, z, h); a.greets = true; this.waiting.set(m.who, m); const s = this.bangs[m.main ? 'main' : m.gang ? 'gang' : 'side'].clone(); s.position.set(0, 2.32, 0); a.p.add(s); a.bang = s; }
+      const [fx, fz] = front(m.post), D = m.post[3] ? Math.hypot(fx - b.x, fz - b.z) + 1.5 : d; if (D < best) { best = D; this.offer = { x: fx, z: fz, r: m.post[3] ? 1.2 : 2.7, text: SAY.talk(NAMES[m.who]), run: () => this.ask(m) }; }
     }
     for (const k of this.waiting.keys()) { const s = this.cast[k]?.bang; if (s) { s.position.y = 2.32 + Math.sin(this.t * 2.6) * .07; const d = Math.hypot(this.cast[k].x - b.x, this.cast[k].z - b.z); s.scale.setScalar(clamp(d * .045, .55, 2.6)); s.position.y += clamp(d * .02, 0, 1.1); } }
   }
   // Say yes or no.
-  ask(m) { this.deal({ title: this.title_(m), tag: m.main ? `${SAY.story}, ${SAY.chapter(m.n + 1)}` : SAY.side, text: this.about(m), note: m.n === 14 ? '' : SAY.prize(rupees(m.pay)), buttons: [[SAY.accept, () => this.start(m)], [SAY.notNow, null]] }); }
+  ask(m) { this.deal({ title: this.title_(m), tag: this.tag_(m), text: this.about(m), note: m.n === 14 ? '' : SAY.prize(rupees(m.pay)), buttons: [[SAY.accept, () => this.start(m)], [SAY.notNow, null]] }); }
 
   // ---- running a mission: plain async steps, stopped all at once by throwing STOP into whatever they wait for
   wait(test) { const p = new Promise((ok, no) => this.waits.push({ test, ok, no })); p.catch(() => {}); return p; }
@@ -100,11 +106,12 @@ export class Story {
     this.on = this.busy = false; this.steps = []; this.blind = false; this.mission = this.run = null; for (const w of this.waits.splice(0)) w.no(STOP); this.tidy(); this.panel();
   }
   tidy() { // take away whatever a mission brought along
+    this.fx = []; this.glow = this.ember = null; this.wreck = null; this.squadOff(); if (this.streets) { this.streets.brawl = false; for (const b of this.rough ?? []) if (!b.gone) this.streets.drop(b); this.rough = null; } if (this.life) this.life.mercy = null;
     this.dressed = this.fixed = false; this.cop?.gone(); this.cop = null;
     this.goal = this.offer = this.timer = this.cam = this.speaker = this.railTo = null; this.task = this.hintSay = ''; this.quick = false; this.chat = []; for (const k in this.cast) this.dismiss(k); this.waiting.clear(); this.alone = false; this.unload(); this.empty(); this.hold_ = null; for (const p of this.props.splice(0)) p.removeFromParent(); this.canes?.removeFromParent(); this.canes = null; for (const r of [...(this.runners ?? [])]) this.gone(r); this.runners = []; this.march = null; this.torch?.removeFromParent(); this.torch = null; this.tallyOff(); if (this.lights) this.lights.visible = false; this.town.rail(null); this.sparks.stop(); this.rain = 0; this.quietRoads(false); for (const d of [this.dog, this.tusker]) if (d) { d.loyal = false; d.lead = null; if (d.mode === 'stay' || d.mode === 'follow') d.mode = 'back'; } this.dog = this.tusker = null; this.lent.clear(); document.body.classList.remove('filming', 'past'); $('filmWin').hidden = $('credits').hidden = true; $('filmFade').className = $('filmCard').className = ''; $('filmSay').hidden = true; $('filmTitle').className = '';
   }
   async start(m) {
-    const run = this.run = {}; this.timed = false; for (const k of this.waiting.keys()) if (k !== m.who) this.dismiss(k); else { this.cast[k].bang?.removeFromParent(); this.cast[k].greets = false; } this.waiting.clear(); this.busy = true; this.mission = m; this.offer = null; this.aim('', null); let done = false, tries = 1; const at = performance.now(), told = (what, more) => count(`mission ${what}`, { mission: m.id, main_story: !!m.main, tries, seconds: Math.round((performance.now() - at) / 1000), ...more }); count('mission started', { mission: m.id, main_story: !!m.main });
+    const run = this.run = {}; this.timed = false; this.stage6 = this.first6 = null; for (const k of this.waiting.keys()) if (k !== m.who) this.dismiss(k); else { this.cast[k].bang?.removeFromParent(); this.cast[k].greets = false; } this.waiting.clear(); this.busy = true; this.mission = m; this.offer = null; this.aim('', null); let done = false, tries = 1; const at = performance.now(), told = (what, more) => count(`mission ${what}`, { mission: m.id, main_story: !!m.main, tries, seconds: Math.round((performance.now() - at) / 1000), ...more }); count('mission started', { mission: m.id, main_story: !!m.main });
     try {
       for (let again = false; ;) { this.why = SAY.failed; const r = m.main ? await this[m.run](again) : await this[m.run](again); if (r !== 'failed') break; this.timer = null; told('failed'); const go = await this.choice(this.why); if (!go) { told('left', { after_failing: true }); this.end(run); return; } this.tidy(); again = true; tries++; }
       done = true; told('finished', m.id === 'm15' ? { ending: this.side ?? 'good' } : {}); const bad = m.id === 'm15' && this.side === 'bad'; if (m.id === 'm15') save.law.end = this.side; if (bad) { save.story = Math.max(save.story, m.n + 1); save.runs++; if (save.track === m.id) save.track = ''; store(); } else { await this.passed(m); await this.fade(true); this.after(); } if (m.id === 'm15') await this.credits(this.side); else { this.dismissAll(); this.toPlay(...this.lastAt); await this.fade(false); }
@@ -177,7 +184,7 @@ export class Story {
   clearSay() { $('filmSay').hidden = true; }
   // Over the shoulder and close, or both people from the side.
   frame(a, o, kind, time) {
-    const dx = o.x - a.x, dz = o.z - a.z, d = Math.hypot(dx, dz) || 1, fx = dx / d, fz = dz / d, H = (a.p.scale.y || 1) * 1.56 + a.y, both = (H + (o.p.scale.y || 1) * 1.56 + o.y) / 2, P = this.portrait;
+    const dx = o.x - a.x, dz = o.z - a.z, d = Math.hypot(dx, dz) || 1, fx = dx / d, fz = dz / d, tall = q => q.low ?? (q.p.scale.y || 1) * 1.56 + q.y, H = tall(a), both = (H + tall(o)) / 2, P = this.portrait;
     if (this.sideKey !== `${a.name}${o.name}`) { this.sideKey = `${a.name}${o.name}`; } const free = s => { let n = 0; for (const q of [.5, 1, 1.6, 2.4, 3.2]) { const x = (a.x + o.x) / 2 - fz * s * q, z = (a.z + o.z) / 2 + fx * s * q; if (this.town.near(x, z).boxes.some(b => b.h > .9 && x > b.x0 - .3 && x < b.x1 + .3 && z > b.z0 - .3 && z < b.z1 + .3)) n++; if (this.avoid && Math.hypot(x - this.avoid.x, z - this.avoid.z) < 2.3) n += 3; } for (const c of Object.values(this.cast)) if (c !== a && c !== o && ((c.x - a.x) * -fz + (c.z - a.z) * fx) * s > .1) n += .5; return n; };
     // Stay on one side of the line between them, so left stays left.
     const s = this.axis && this.axisOf === [a.name, o.name].sort().join() ? this.axis * (this.axisFirst === a.name ? 1 : -1) : free(1) <= free(-1) ? 1 : -1; this.axisOf = [a.name, o.name].sort().join(); this.axis = s; this.axisFirst = a.name;
@@ -197,7 +204,7 @@ export class Story {
     const tin = m.main && n < 7, before = GAIN.slice(0, n ?? 0).reduce((a, b) => a + b, 0), now = before + (GAIN[n] ?? 0), w = $('filmWin'); w.children[0].textContent = SAY.passed; w.children[1].textContent = tin ? SAY.sum(rupees(GAIN[n])) : SAY.sum(rupees(m.pay)); w.children[2].textContent = tin ? SAY.fund(rupees(now), rupees(FUND)) : this.title_(m); const bar = w.children[3].firstElementChild; w.children[3].hidden = !tin; bar.style.transition = 'none'; bar.style.transform = `scaleX(${before / FUND})`; w.children[4].textContent = (tin ? SAY.yours(rupees(m.pay)) + '. ' : '') + SAY.respect(m.respect); w.hidden = false; void bar.offsetWidth; bar.style.transition = ''; if (tin) setTimeout(() => { bar.style.transform = `scaleX(${now / FUND})`; }, 600);
     this.winDone = false; this.alone = true; sfx.cheer(.7); sfx.pay(); await this.fade(false); const end = this.t + 4.6; await this.wait(() => this.t > end || this.winDone && this.t > end - 3.4); w.hidden = true; hero.act = null; this.after = () => { this.alone = false; }; this.lastAt = [x, z, hero.h];
   }
-  async choice(text) { this.toFilm(); const h = this.person('hero'); h.play('sad', { hold: true }); const s = Math.sin(h.h), c = Math.cos(h.h); this.cam = { a: v3(h.x + s * 3.2, h.y + 1.5, h.z + c * 3.2), b: v3(h.x + s * 2.5, h.y + 1.45, h.z + c * 2.5), p: v3(h.x, h.y + 1.25, h.z), q: v3(h.x, h.y + 1.25, h.z), f: 44, g: 40, t: 0, time: 5, soft: true }; sfx.sad(); let pick = null; const w = $('filmLost'); w.hidden = false; w.children[0].textContent = text; const [a, b] = w.querySelectorAll('button'); a.textContent = SAY.retry; b.textContent = SAY.later; a.onclick = e => { e.stopPropagation(); pick = 'yes'; }; b.onclick = e => { e.stopPropagation(); pick = 'no'; }; a.focus({ preventScroll: true }); try { await this.wait(() => pick); } finally { w.hidden = true; } h.act = null; this.toPlay(); return pick === 'yes'; }
+  async choice(text, { yes = SAY.retry, no = SAY.later, stay = false } = {}) { this.toFilm(); const h = this.person('hero'); if (!stay) h.play('sad', { hold: true }); const s = Math.sin(h.h), c = Math.cos(h.h); const o = +stay * 2; this.cam = { a: v3(h.x + s * 3.2 + c * o, h.y + 1.5, h.z + c * 3.2 - s * o), b: v3(h.x + s * 2.5 + c * o, h.y + 1.45, h.z + c * 2.5 - s * o), p: v3(h.x, h.y + 1.25, h.z), q: v3(h.x, h.y + 1.25, h.z), f: 44, g: 40, t: 0, time: 5, soft: true }; if (!stay) sfx.sad(); let pick = null; const w = $('filmLost'); w.hidden = false; w.children[0].textContent = text; const [a, b] = w.querySelectorAll('button'); a.textContent = yes; b.textContent = no; a.onclick = e => { e.stopPropagation(); pick = 'yes'; }; b.onclick = e => { e.stopPropagation(); pick = 'no'; }; a.focus({ preventScroll: true }); try { await this.wait(() => pick); } finally { w.hidden = true; } h.act = null; if (!stay) this.toPlay(); return pick === 'yes'; }
 
   // ---- the chapters
   // How it all began: a letter from Siri, read over pictures of the village then and now.
@@ -347,7 +354,7 @@ export class Story {
 
   // ---- village jobs
   // Two people talking where one of them waits.
-  async chat_(key, k, [x, z, h], { go = true, sit = [] } = {}) { await this.open(key, x, z); this.unride(); const s = Math.sin(h), c = Math.cos(h); this.place(k, x, z, h); this.place('hero', x + s * 1.55 + c * .35, z + c * 1.55 - s * .35, h + Math.PI); this.fade(false); for (const f of sit) f(); await this.talk(key); if (go) await this.close(x + s * 2.1 + c * 1.2, z + c * 2.1 - s * 1.2, h); else this.clearSay(); }
+  async chat_(key, k, [x, z, h, far = 1.55], { go = true, sit = [] } = {}) { await this.open(key, x, z); this.unride(); const s = Math.sin(h), c = Math.cos(h); this.place(k, x, z, h); this.place('hero', x + s * far + c * .35, z + c * far - s * .35, h + Math.PI); this.fade(false); for (const f of sit) f(); await this.talk(key); if (go) await this.close(x + s * (far + .55) + c * 1.2, z + c * (far + .55) - s * 1.2, far > 1.8 ? h + Math.PI / 2 : h); else this.clearSay(); }
   post(id) { return MISSIONS.find(m => m.id === id).post; }
   async flowers() {
     const at = this.post('flowers'); await this.chat_('flowers', 'dilini', at); const spots = [[163.4, -17.2], [-96.6, -71.9], [-15, 104.6]]; for (const [i, p] of spots.entries()) await this.pick([p], () => SAY.flower(SAY.flowers[i]), () => thingOf.flower(i)); this.place('dilini', ...at).greets = true; await this.reach(SAY.toBride, at[0], at[1], { r: 3.2, foot: true }); await this.chat_('flowersEnd', 'dilini', at, { go: false });
@@ -383,7 +390,7 @@ export class Story {
   async teas(again) {
     const at = POST.mudalali; if (!again) await this.chat_('teas', 'mudalali', at); const c = this.lend(2, null, [WADIYA.x + 3, 113.2, Math.PI / 2]), P = [[-62.4, 104.5], [-28.4, 104.5], [26.6, 104.5], [27.6, 82], [-16, 72.4]]; await this.mount(SAY.cycle, c); this.timer = 125;
     const who = P.map(([x, z], i) => { const n = `a${i}`; LOOKS[n] ??= { ...this.looks[i % this.looks.length], fine: false }; const a = this.place(n, x, z, Math.abs(x) > 27 && z < 100 ? -Math.PI / 2 : 0); a.greets = true; return a; }); const r = await this.before((async () => { const left = [...who]; while (left.length) { let best = null; await this.wait(() => { const b = this.me.body; best = left.reduce((p, a) => Math.hypot(a.x - b.x, a.z - b.z) < Math.hypot(p.x - b.x, p.z - b.z) ? a : p); this.aim(SAY.tea(P.length - left.length, P.length), { x: best.x, z: best.z, r: 3 }); return Math.hypot(best.x - b.x, best.z - b.z) < 4.6 && Math.abs(b.speed) < 3; }); left.splice(left.indexOf(best), 1); best.greets = false; best.play('joy'); sfx.pay(); } })()); if (r === 'late') return this.fail();
-    const m = this.place('mudalali', ...at); m.greets = true; await this.reach(SAY.wadiya, WADIYA.x, 113, { r: 5 }); await this.chat_('teasEnd', 'mudalali', at, { go: false });
+    const m = this.place('mudalali', ...at.slice(0, 3)); m.greets = true; await this.reach(SAY.wadiya, WADIYA.x, 113, { r: 5 }); await this.chat_('teasEnd', 'mudalali', at, { go: false });
   }
   async nightrace(again) {
     const at = this.post('nightrace'); if (!again) await this.chat_('nightrace', 'kasun', at, { go: false }); await this.fade(true); this.dismiss('kasun'); const r = await this.contest(['bike', ['#c8372b'], 'kasun', 16.4], this.fleet[1], [[-6, 22], [66, 22], [66, 66], [22, 66], [22, 110], [-22, 110], [-22, 66], [-66, 66], [-66, 22], [-6, 22]]); if (r !== 'ok') { this.why = SAY.lostRace; return this.fail(); } await this.chat_('nightraceEnd', 'kasun', at, { go: false });
@@ -446,7 +453,7 @@ export class Story {
   // Light of the torch and the lanterns. A new lamp in the world would make the graphics card prepare every surface again, which stops the game for up
   // to a minute, so lamps that are there anyway and not needed at this place are borrowed: from the hospital and the shops on a computer, from the hut on a phone.
   shine(lamps) {
-    const want = []; if (this.torch?.parent) { this.torch.updateWorldMatrix(true, false); want.push([this.torch.localToWorld(v3(0, -.3, 1.2)), '#ff9a40', 9, 15, 1.5]); } if (this.lights?.visible) want.push([v3(WADIYA.x, 3.2, WADIYA.z - 9), '#ffb070', 7, 19, 1.4]);
+    const want = []; if (this.glow) want.push([v3(...this.glow), '#ff8a35', this.glow[3], 17, 1.5]); if (this.torch?.parent) { this.torch.updateWorldMatrix(true, false); want.push([this.torch.localToWorld(v3(0, -.3, 1.2)), '#ff9a40', 9, 15, 1.5]); } if (this.lights?.visible) want.push([v3(WADIYA.x, 3.2, WADIYA.z - 9), '#ffb070', 7, 19, 1.4]);
     lamps.forEach((l, i) => { const w = want[i], own = l.userData.own; if (w) { l.userData.own ??= [l.color.getHex(), l.distance, l.decay]; l.position.copy(w[0]); l.color.set(w[1]); l.intensity = w[2]; l.distance = w[3]; l.decay = w[4]; } else if (own) { l.color.setHex(own[0]); l.distance = own[1]; l.decay = own[2]; l.intensity = 0; l.userData.own = null; } });
   }
   // The people of a stop walk to the doors of the bus, climb in and sit down, and stay to be seen in their seats. The bus waits for them.
@@ -461,9 +468,9 @@ export class Story {
 
   // ---- every step of the game
   tick(dt) {
-    this.lookalikes(); if (!this.on) return; this.t += dt; this.wet += (this.rain - this.wet) * ease(.6, dt); if (!this.busy && this.state() === 'play') this.gather(); this.race_(dt); if (this.cabin && this.state() !== 'film') this.cabin.tick(dt); this.portrait = this.camera.aspect < 1; const film = this.state() === 'film', b = this.me.body; if (this.timer != null && !film) this.timer -= dt;
+    this.lookalikes(); if (!this.on) return; this.t += dt; this.wet += (this.rain - this.wet) * ease(.6, dt); if (!this.busy && this.state() === 'play') this.gather(); this.race_(dt); for (const f of [...this.fx]) f(dt); if (this.cabin && this.state() !== 'film') this.cabin.tick(dt); this.portrait = this.camera.aspect < 1; const film = this.state() === 'film', b = this.me.body; if (this.timer != null && !film) this.timer -= dt;
     if (this.railTo) { const R = this.railTo, k = Math.min(1, (R.t += dt) / R.time); this.town.rail(R.from + (R.to - R.from) * (1 - (1 - k) ** 2.2)); }
-    for (const k in this.cast) { const a = this.cast[k], d = Math.hypot(a.x - b.x, a.z - b.z); if (!film && d > 110) { a.p.visible = false; continue; } if (!a.boards || film) a.p.visible = !this.alone; if (a.greets && !film) { if (d < 14) a.face = Math.atan2(b.x - a.x, b.z - a.z); if (d < 14 && d > 3 && !a.act && this.t > (a.waved ?? 0)) { a.waved = this.t + 5; a.rest = 'wave'; a.waveEnd = this.t + 2; } if (a.rest === 'wave' && this.t > a.waveEnd) a.rest = 'idle'; } this.live_(a, dt); a.update(dt); }
+    for (const k in this.cast) { const a = this.cast[k], d = Math.hypot(a.x - b.x, a.z - b.z); if (!film && d > 110) { a.p.visible = false; continue; } if (!a.boards || film) a.p.visible = !this.alone; if (a.greets && !film) { if (d < 14) a.face = Math.atan2(b.x - a.x, b.z - a.z); if (d < 14 && d > 3 && !a.act && this.t > (a.waved ?? 0)) { a.waved = this.t + 5; a.rest = 'wave'; a.waveEnd = this.t + 2; } if (a.rest === 'wave' && this.t > a.waveEnd) a.rest = 'idle'; } if (a.sits) a.rest = 'sit'; this.live_(a, dt); a.update(dt); }
     if (film && this.hero) { this.live_(this.hero, dt); this.hero.update(dt); } else this.hero?.face_.set(0, false);
     if (this.chat.length && !film && this.t > this.chatAt) { const { k, t } = this.chat.shift(); this.caption(NAMES[k], t); say(t, voiceOf(k), 1); this.chatAt = this.t + Math.max(lasts(t) + .7, 1.5 + t.length * .05); }
     if (this.cam) this.cam.t += dt; this.cop?.tick(dt, this.cop.v, { halt: true }); this.sparks.update(dt); if (this.lights?.visible) this.lights.userData.sway(this.t);
@@ -485,7 +492,7 @@ export class Story {
   panel() {
     const box = $('goals'), list = $('goalList'), t = $('task'), head = $('goalsHead'), open = this.on ? this.open_() : [], rest = this.busy ? [] : open.filter(m => m.id !== save.track); box.hidden = !this.on || !this.task && !open.length; t.hidden = !this.on || !this.task; if (box.hidden) return;
     this.saga($('saga')); head.hidden = this.busy; head.children[0].textContent = SAY.goals; head.children[1].textContent = open.length; head.setAttribute('aria-expanded', this.wide); box.classList.toggle('shut', !this.wide); list.hidden = !this.wide || !rest.length;
-    list.replaceChildren(...rest.slice(0, 5).map(m => { const li = document.createElement('li'), b = document.createElement('b'), s = document.createElement('span'), k = document.createElement('button'); li.className = m.main ? 'main' : ''; b.textContent = m.main ? `${SAY.chapter(m.n + 1)}: ${TITLES[m.n]}` : this.title_(m); s.dataset.x = m.post[0]; s.dataset.z = m.post[1]; s.dataset.note = `${NAMES[m.who]}${this.now_(m) ? '' : `, ${SAY.night}`}`; s.textContent = s.dataset.note; k.type = 'button'; k.textContent = SAY.pin; k.setAttribute('aria-label', `${SAY.track}: ${b.textContent}`); k.onclick = () => { k.blur(); this.track(m.id); }; const d = document.createElement('div'); d.append(b, s); li.append(d, k); return li; })); this.nearAt = 0;
+    list.replaceChildren(...rest.slice(0, 5).map(m => { const li = document.createElement('li'), b = document.createElement('b'), s = document.createElement('span'), k = document.createElement('button'); li.className = m.main ? 'main' : m.gang ? 'gang' : ''; b.textContent = m.main ? `${SAY.chapter(m.n + 1)}: ${TITLES[m.n]}` : this.title_(m); s.dataset.x = m.post[0]; s.dataset.z = m.post[1]; s.dataset.note = `${NAMES[m.who]}${this.now_(m) ? '' : `, ${SAY.night}`}`; s.textContent = s.dataset.note; k.type = 'button'; k.textContent = SAY.pin; k.setAttribute('aria-label', `${SAY.track}: ${b.textContent}`); k.onclick = () => { k.blur(); this.track(m.id); }; const d = document.createElement('div'); d.append(b, s); li.append(d, k); return li; })); this.nearAt = 0;
     if (t.hidden) return; if (this.busy && this.task) this.step(); const old = this.busy ? this.steps.slice(0, -1).slice(-2) : []; $('steps').replaceChildren(...old.map(s => { const li = document.createElement('li'); li.textContent = s.text; return li; })); $('pin').textContent = !this.busy || !this.blind ? SAY.unpin : SAY.pin; $('pin').hidden = !this.goal && !this.blind; t.classList.toggle('blind', this.busy && this.blind);
     const m = this.mission ?? this.open_().find(m => m.id === save.track); t.children[0].textContent = !m ? '' : m.main ? SAY.chapter(m.n + 1) + ': ' + TITLES[m.n] : this.title_(m); const p = t.querySelector('p'); if (p.textContent !== this.task) { p.textContent = this.task; p.classList.remove('new'); void p.offsetWidth; p.classList.add('new'); }
   }
@@ -498,6 +505,8 @@ export class Story {
     if (this.t > (this.nearAt ?? 0) && !$('goals').hidden) { this.nearAt = this.t + .5; const me = this.me.body; for (const s of $('goalList').querySelectorAll('span')) s.textContent = `${Math.round(Math.hypot(s.dataset.x - me.x, s.dataset.z - me.z))} m · ${s.dataset.note}`; }
     if ($('task').hidden) return; const a = this.goal && !this.blind ? `${Math.round(dist)} m` : '', s = this.timer != null ? Math.max(0, Math.ceil(this.timer)) : null, b = s == null ? '' : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, t = $('task').querySelector('div'); if (t.dataset.v !== a + b) { t.dataset.v = a + b; t.children[0].textContent = a; t.children[1].textContent = b; t.children[1].className = s != null && s < 15 ? 'low' : ''; } }
 }
+
+Object.assign(Story.prototype, GANG_PARTS);
 
 // The mark over somebody who needs help.
 function bang(color) {

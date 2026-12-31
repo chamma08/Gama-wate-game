@@ -4,6 +4,7 @@ import { Builder, M, gloss } from './builder.js';
 import { save, store } from './save.js';
 import { FARM, SAID, rupees } from './text.js';
 import { sfx } from './audio.js';
+import { made, scarecrow, tank } from './props.js';
 
 export const FIELD = { x: 41.2, z: 9.8 }, JETTY = { x: 34, w: 1.25, z0: 126.2, z1: 146.4, y: .52 };
 // hours to grow with water, price of the seeds, how many come out of a bed and what one is worth
@@ -19,8 +20,8 @@ export function grounds(b, post, solid) {
   const rail = (x0, z0, x1, z1) => { const n = Math.round(Math.hypot(x1 - x0, z1 - z0) / 2); for (let i = 0; i <= n; i++) b.cyl(x0 + (x1 - x0) * i / n, Y - .1, z0 + (z1 - z0) * i / n, .045, 1, '#7a5a3a', wood); for (const y of [.5, .9]) b.rod([x0, Y + y - .1, z0], [x1, Y + y - .1, z1], .028, '#9a7248', wood); solid((x0 + x1) / 2, (z0 + z1) / 2, Math.abs(x1 - x0) + .1, Math.abs(z1 - z0) + .1, .9); };
   rail(29.6, 5.6, 65, 5.6); rail(29.6, 5.6, 29.6, 14.2); rail(65, 5.6, 65, 14.2); rail(29.6, 14.2, 38, 14.2); rail(43, 14.2, 55.6, 14.2);
   // Tool shed, water tank and scarecrow
-  b.box(63, Y, 8, 2.6, 2.1, 2.6, '#9b7a44', { m: M.thatch }).at(63, 2.27, 8, 0, () => b.gable(0, 0, 0, 3.2, .8, 3.2, '#7a5c43')).box(62.4, Y, 9.32, .8, 1.7, .05, '#5a3a24', wood); solid(63, 8, 2.8, 2.8, 2.4); b.cyl(60.4, Y, 7.2, .62, 1.35, '#2f6aa0', { seg: 16 }).cyl(60.4, Y + 1.35, 7.2, .5, .1, '#25527c', { seg: 16 }); post(60.4, 7.2, .7);
-  b.rod([53.6, Y, 9.8], [53.6, 1.95, 9.8], .04, '#7a5a3a', wood).rod([52.8, 1.4, 9.8], [54.4, 1.4, 9.8], .035, '#7a5a3a', wood).round(53.6, .85, 9.8, .42, .62, .2, .06, '#b3271f').ball(53.6, 1.78, 9.8, .15, .17, .15, '#d9b46a').cyl(53.6, 1.88, 9.8, .3, .03, '#c9a55c', { seg: 12 }).cyl(53.6, 1.9, 9.8, .16, .16, '#c9a55c', { seg: 12, top: .8 }); post(53.6, 9.8, .3);
+  b.box(63, Y, 8, 2.6, 2.1, 2.6, '#9b7a44', { m: M.thatch }).at(63, 2.27, 8, 0, () => b.gable(0, 0, 0, 3.2, .8, 3.2, '#7a5c43')).box(62.4, Y, 9.32, .8, 1.7, .05, '#5a3a24', wood); solid(63, 8, 2.8, 2.8, 2.4); made(b, b => tank(b, 60.4, Y, 7.2), b => b.cyl(60.4, Y, 7.2, .62, 1.35, '#2f6aa0', { seg: 16 }).cyl(60.4, Y + 1.35, 7.2, .5, .1, '#25527c', { seg: 16 })); post(60.4, 7.2, .7);
+  made(b, b => scarecrow(b, 53.6, Y, 9.8, 1.24, '#8f4a3c'), b => b.rod([53.6, Y, 9.8], [53.6, 1.95, 9.8], .04, '#7a5a3a', wood).rod([52.8, 1.4, 9.8], [54.4, 1.4, 9.8], .035, '#7a5a3a', wood).round(53.6, .85, 9.8, .42, .62, .2, .06, '#b3271f').ball(53.6, 1.78, 9.8, .15, .17, .15, '#d9b46a').cyl(53.6, 1.88, 9.8, .3, .03, '#c9a55c', { seg: 12 }).cyl(53.6, 1.9, 9.8, .16, .16, '#c9a55c', { seg: 12, top: .8 })); post(53.6, 9.8, .3);
   // The plant stall: a table under a cloth roof
   for (const [i, j] of [[-1.7, -.9], [1.7, -.9], [-1.7, 1.1], [1.7, 1.1]]) b.rod([58.2 + i, Y, 11.4 + j], [58.2 + i, j < 0 ? 2.5 : 2.2, 11.4 + j], .04, '#7a5a3a', wood); for (let k = 0; k < 8; k++) b.box(56.6 + k * .457, 2.36, 11.5, .457, .03, 2.5, k % 2 ? '#f3ead6' : '#3f8a4f', { rx: .15, shade: 0 });
   b.box(58.2, .75, 11.9, 3.2, .06, .9, '#9a6238', wood); for (const [i, j] of [[-1.5, -.35], [1.5, -.35], [-1.5, .35], [1.5, .35]]) b.rod([58.2 + i, Y, 11.9 + j], [58.2 + i, .75, 11.9 + j], .035, '#7a5a3a', wood); solid(58.2, 11.9, 3.2, .9, .9);

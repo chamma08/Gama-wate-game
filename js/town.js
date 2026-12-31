@@ -25,6 +25,7 @@ import { Guests } from './guests.js';
 import { grounds, deck, JETTY } from './farm.js';
 import { room } from './shopfront.js';
 import { house as homestead, roof } from './houses.js';
+import * as prop from './props.js';
 
 export const LINES = [-110, -66, -22, 22, 66, 110];
 export const ROAD = 5, WALK = 1.7;
@@ -37,6 +38,8 @@ export const hasEdge = (a, b, c, d) => {
 const mid = i => -88 + 44 * i;
 const stop = (key, name, i, j, dx = 0) => ({ key, name, x: mid(i) + dx, z: mid(j) + 22 - 2.6 });
 export const WADIYA = { x: -44, z: 125.5 };
+// Where the shopkeeper stands: behind the counter of the hut, between the short eats and the glasses.
+export const COUNTER = [WADIYA.x - 4.85, WADIYA.z + .14, Math.PI / 2];
 // The middle of the cricket pitch, and of the volleyball court. The pitch runs along x, and so does the court.
 // The cricket ground lies in the open country behind the houses on the lake road. rx, rz: from the middle to the boundary rope. door: where one walks in, on the south side.
 export const PITCH = { x: 176, z: -76, y: .01, end: 8.2, rx: 40, rz: 28, x0: 126, x1: 226, z0: -111, z1: -39.5, get door() { return { x: this.x + 4, z: this.z + this.rz + 2.6 }; } }, COURT = { x: -68, z: 123.6, y: -.04, long: 8, wide: 4.2, net: 2.25 };
@@ -241,7 +244,7 @@ export function buildTown(scene, { modest } = {}) {
   function shops(i, j) {
     const cx = mid(i), cz = mid(j), b = new Builder();
     plate(b, cx, cz, 34, 34, '#c9ab7c'); shopRow(b, cx, cz + 9, 0); shopRow(b, cx, cz - 9, Math.PI);
-    palm(cx - 6, cz); tree(cx + 6, cz); for (let k = 0; k < 6; k++) b.box(cx + R(-13, 13), .16, cz + R(-3, 3), 1, R(.6, 1), 1, pick(['#b9854a', '#17798a', '#d8281c'], rnd), { m: M.wood });
+    palm(cx - 6, cz); tree(cx + 6, cz); for (let k = 0; k < 6; k++) { const x = cx + R(-13, 13), z = cz + R(-3, 3), h = R(.6, 1), c = pick(['#b9854a', '#17798a', '#d8281c'], rnd); prop.made(b, b => prop.load(b, x, .16, z, h, c, i * 7 + j * 11 + k), b => b.box(x, .16, z, 1, h, 1, c, { m: M.wood })); }
     add(b);
   }
 
@@ -251,7 +254,7 @@ export function buildTown(scene, { modest } = {}) {
 
   // Temple
   { const x = mid(0), z = mid(0), b = new Builder(); plate(b, x, z, 34, 34, '#eadfc4');
-    for (const [wx, wz, w, d] of [[-10, 14, 11, .5], [10, 14, 11, .5], [0, -14, 30, .5], [-15, 0, .5, 28], [15, 0, .5, 28]]) { b.box(x + wx, .16, z + wz, w, 1.1, d, '#fffaf0').box(x + wx, 1.26, z + wz, w + .2, .14, d + .2, '#e8c987'); solid(x + wx, z + wz, w, d, 1.4); }
+    for (const [wx, wz, w, d] of [[-10, 14, 11, .5], [10, 14, 11, .5], [0, -14, 30, .5], [-15, 0, .5, 28], [15, 0, .5, 28]]) { prop.made(b, b => prop.shrineWall(b, x + wx, z + wz, w, d), b => b.box(x + wx, .16, z + wz, w, 1.1, d, '#fffaf0').box(x + wx, 1.26, z + wz, w + .2, .14, d + .2, '#e8c987')); solid(x + wx, z + wz, w, d, 1.4); }
     b.box(x - 4, .16, z - 3, 15, .6, 15, '#f4ead0').cyl(x - 4, .76, z - 3, 6.9, .5, '#fffaf0', { seg: 24 }).cyl(x - 4, 1.26, z - 3, 6.4, .5, '#fffaf0', { seg: 24 }).dome(x - 4, 1.76, z - 3, 5.8, 5.6, '#fffdf7', { shade: .1 });
     b.box(x - 4, 7.1, z - 3, 2.3, 1.2, 2.3, '#fffaf0').cyl(x - 4, 8.3, z - 3, .85, 4.2, '#fff3d6', { top: .12, seg: 12 }).blob(x - 4, 12.6, z - 3, .24, .36, .24, '#ffc31f'); solid(x - 4, z - 3, 15, 15, 9);
     b.box(x + 9.5, .16, z - 6, 8, 3.4, 9, '#f6d9a0').box(x + 9.5, .16, z - 1.45, 1.6, 2.4, .1, '#6a3a22'); b.at(x + 9.5, 0, z - 6, Math.PI / 2, () => roof(b, { x0: -5.5, x1: 5.5, z0: -5, z1: 5, y: 3.56, rise: 2.8, hip: true, color: '#b4502f' })); solid(x + 9.5, z - 6, 8, 9);
@@ -274,23 +277,23 @@ export function buildTown(scene, { modest } = {}) {
   { const x = mid(3), z = mid(1), b = new Builder(); plate(b, x, z, 34, 34, '#d9bd86');
     for (const [bx, bz, w, d] of [[0, -9, 28, 7], [-11, 2, 6.5, 14]]) { b.box(x + bx, .16, z + bz, w, 6, d, '#fffaf0').box(x + bx, .16, z + bz, w + .1, 1.1, d + .1, '#4f8fc9').box(x + bx, 3.1, z + bz, w + 1, .2, d + 1.2, '#4f8fc9'); { const l = Math.max(w, d), s = Math.min(w, d); b.at(x + bx, 0, z + bz, w > d ? 0 : Math.PI / 2, () => roof(b, { x0: -l / 2 - .7, x1: l / 2 + .7, z0: -s / 2 - 1, z1: s / 2 + 1, y: 6.1, rise: 2.1, color: '#a3442b', under: 'rafters', wall: '#fffaf0', walls: { x: l / 2, y: 6.1, z0: -s / 2, z1: s / 2 } })); } solid(x + bx, z + bz, w, d); }
     for (let f = 0; f < 2; f++) for (let k = -6; k <= 12; k += 3) window3(b, x + k, 1.5 + f * 2.8, z - 5.5, 1.5, 1.1);
-    b.cyl(x + 5, .16, z + 6, .07, 8, '#f4f0df', { seg: 6 }).box(x + 5.9, 7.2, z + 6, 1.7, .9, .05, '#ffc31f'); post(x + 5, z + 6, .25);
+    prop.made(b, b => prop.flag(b, x + 5, z + 6), b => b.cyl(x + 5, .16, z + 6, .07, 8, '#f4f0df', { seg: 6 }).box(x + 5.9, 7.2, z + 6, 1.7, .9, .05, '#ffc31f')); post(x + 5, z + 6, .25);
     b.box(x - 3, .16, z + 14, .3, 3, .3, '#4f8fc9').box(x + 3, .16, z + 14, .3, 3, .3, '#4f8fc9'); sign(2, x, 3.4, z + 14, 6.4); post(x - 3, z + 14, .3); post(x + 3, z + 14, .3);
     tree(x + 13, z + 11); tree(x + 13, z); palm(x - 13, z + 13); add(b); }
 
   // Bus stand and clock tower
   { const x = mid(2), z = mid(2), b = new Builder(); plate(b, x, z, 34, 34, '#a49a8e');
-    for (const k of [-6, -13]) { shades.push({ x, z: z + k, w: 13.4, d: 2.6, lo: 3.1, hi: 4.2 }); b.box(x, 3.4, z + k, 26, .3, 4.4, '#d8281c').box(x, 3.7, z + k, 26.4, .12, 4.8, '#ffc31f'); for (let p = -12; p <= 12; p += 6) { b.cyl(x + p, .16, z + k, .14, 3.3, '#fff6e0', { seg: 6 }); post(x + p, z + k, .3); b.box(x + p + 3, .16, z + k, 3, .5, .6, '#9a6238'); } }
+    for (const k of [-6, -13]) { shades.push({ x, z: z + k, w: 13.4, d: 2.6, lo: 3.1, hi: 4.2 }); prop.made(b, b => prop.shelter(b, x, z + k), b => { b.box(x, 3.4, z + k, 26, .3, 4.4, '#d8281c').box(x, 3.7, z + k, 26.4, .12, 4.8, '#ffc31f'); for (let p = -12; p <= 12; p += 6) b.cyl(x + p, .16, z + k, .14, 3.3, '#fff6e0', { seg: 6 }).box(x + p + 3, .16, z + k, 3, .5, .6, '#9a6238'); }); for (let p = -12; p <= 12; p += 6) post(x + p, z + k, .3); }
     [[-8, 1.5, '#a3241c', '#e2ab22', -1], [7, 1.5, '#e9e7e1', '#12407a', 2]].forEach(([px, pz, c, s, art]) => { const m = bus(c, s, art).group; m.position.set(x + px, .14, z + pz); m.rotation.y = Math.PI / 2; still2.push(m); solid(x + px, z + pz, 8.4, 2.6, 3.2); });
-    b.box(x, .16, z + 9, 4.4, .7, 4.4, '#d9c7a0').box(x, .86, z + 9, 2.8, 8.4, 2.8, '#fbf0d6').box(x, 9.2, z + 9, 3.5, .35, 3.5, '#c0623a', { m: M.plaster }).box(x, 9.5, z + 9, 2.9, 2.7, 2.9, '#fffaf0').box(x, 12.2, z + 9, 3.7, .3, 3.7, '#c0623a', { m: M.plaster }).hip(x, 12.5, z + 9, 3.6, 2.6, 3.6, '#b4502f');
-    for (const s of [-1, 1]) { b.cyl(x, 10.85, z + 9 + s * 1.47 - .03, 1, .06, '#1c1512', { rx: Math.PI / 2, seg: 18, shade: 0 }).cyl(x, 10.85, z + 9 + s * 1.5 - .03, .9, .06, '#fff6e0', { rx: Math.PI / 2, seg: 18, shade: 0 }).box(x, 10.85, z + 9 + s * 1.55, .1, .66, .05, '#1c1512').box(x + .2, 10.8, z + 9 + s * 1.55, .45, .1, .05, '#1c1512'); }
+    prop.made(b, b => prop.clock(b, x, z + 9), b => { b.box(x, .16, z + 9, 4.4, .7, 4.4, '#d9c7a0').box(x, .86, z + 9, 2.8, 8.4, 2.8, '#fbf0d6').box(x, 9.2, z + 9, 3.5, .35, 3.5, '#c0623a', { m: M.plaster }).box(x, 9.5, z + 9, 2.9, 2.7, 2.9, '#fffaf0').box(x, 12.2, z + 9, 3.7, .3, 3.7, '#c0623a', { m: M.plaster }).hip(x, 12.5, z + 9, 3.6, 2.6, 3.6, '#b4502f');
+    for (const s of [-1, 1]) { b.cyl(x, 10.85, z + 9 + s * 1.47 - .03, 1, .06, '#1c1512', { rx: Math.PI / 2, seg: 18, shade: 0 }).cyl(x, 10.85, z + 9 + s * 1.5 - .03, .9, .06, '#fff6e0', { rx: Math.PI / 2, seg: 18, shade: 0 }).box(x, 10.85, z + 9 + s * 1.55, .1, .66, .05, '#1c1512').box(x + .2, 10.8, z + 9 + s * 1.55, .45, .1, .05, '#1c1512'); } });
     solid(x, z + 9, 4.4, 4.4, 12); sign(3, x, 4.4, z - 3.72, 6); palm(x - 13, z + 11); palm(x + 13, z + 11); add(b); }
 
   // Paddy field (two blocks)
   { const x = 66, z = 0, b = new Builder(); plate(b, x, z, 78, 34, '#7f9a45');
     for (let i = 0; i < 6; i++) for (let j = 0; j < 3; j++) { const px = x - 31 + i * 12.4, pz = z - 9.6 + j * 9.8, wet = rnd() < .3, ours = i < 3 && j === 2, sown = rice.length; (ours ? new Builder() : b).box(px, .1, pz, 11.4, .14, 8.8, wet ? '#7fb2b0' : pick(['#a9cc4e', '#93c04a', '#c2d25a'], rnd), flatOpt); for (let r = -3.6; r <= 3.6; r += 1.2) for (let c = -5; c <= 5; c += wet ? 2 : 1.25) { rice.push({ x: px + c, z: pz + r, r: c * 7 + r, s: R(.3, .55) * 2.1 }); pick(['#8fc046', '#b4d357', '#7fb03e'], rnd); if (!wet) rice.push({ x: px + c + .6, z: pz + r + .55, r: c * 3 - r, s: .8 }); } if (ours) rice.length = sown; }
     grounds(b, post, solid);
-    b.cyl(x + 6, .2, z + .2, .07, 2, '#6a4a32', { seg: 5 }).box(x + 6, 1.4, z + .2, 1.7, .5, .2, '#d8281c').blob(x + 6, 2.2, z + .2, .25, .25, .25, '#d9b46a'); post(x + 6, z + .2, .3);
+    prop.made(b, b => prop.scarecrow(b, x + 6, .2, z + .2, 1.5), b => b.cyl(x + 6, .2, z + .2, .07, 2, '#6a4a32', { seg: 5 }).box(x + 6, 1.4, z + .2, 1.7, .5, .2, '#d8281c').blob(x + 6, 2.2, z + .2, .25, .25, .25, '#d9b46a')); post(x + 6, z + .2, .3);
     for (let k = 0; k < 7; k++) { const px = x + R(-34, 34), pz = z + R(-13, 13); b.box(px, .2, pz, .05, .5, .05, '#33272a').blob(px, .85, pz, .2, .2, .34, '#fffdf7', { detail: 0 }).box(px, .95, pz + .28, .07, .4, .07, '#fffdf7').box(px, 1.3, pz + .4, .06, .06, .28, '#f59a2c'); }
     palm(x - 37, z - 13); palm(x + 37, z + 13); palm(x + 37, z - 13); add(b); }
 
@@ -313,14 +316,14 @@ export function buildTown(scene, { modest } = {}) {
   { const x = mid(0), z = mid(4), b = new Builder(); plate(b, x, z, 34, 34, '#c4b8a4');
     b.at(x, 4.6, z + 2, Math.PI / 2, () => b.gable(0, 0, 0, 18, 2.8, 28, '#17798a')).box(x, 4.4, z + 2, 27, .25, 17, '#0f5a68');
     for (const px of [-12.5, -4.2, 4.2, 12.5]) for (const pz of [-5, 9.6]) { b.cyl(x + px, .16, z + pz, .24, 4.3, '#fff6e0', { seg: 8 }); post(x + px, z + pz, .35); }
-    for (const px of [-8.4, 0, 8.4]) for (const pz of [-1, 5]) { b.box(x + px, .16, z + pz, 5.4, 1, 1.8, '#e8e4d8'); for (let k = -2.2; k <= 2.2; k += .55) b.box(x + px + k, 1.16, z + pz, .26, .16, 1.2, pick(['#9fc4d1', '#c8d6d9', '#f08a72'], rnd), { ry: R(-.3, .3) }); solid(x + px, z + pz, 5.4, 1.8, 1.4); }
-    shades.push({ x, z: z + 2, w: 14.4, d: 9.6, lo: 4.1, hi: 7.6 }); sign(6, x, 5.0, z + 11.1, 7); for (let k = 0; k < 8; k++) b.box(x + R(-13, 13), .16, z - 11 + R(-2, 2), 1.1, .8, .8, pick(['#2b6cb0', '#d8281c', '#ffc31f'], rnd)); palm(x - 14, z - 13); palm(x + 14, z - 13); add(b); }
+    for (const px of [-8.4, 0, 8.4]) for (const pz of [-1, 5]) { const lie = []; for (let k = -2.2; k <= 2.2; k += .55) lie.push([k, pick(['#9fc4d1', '#c8d6d9', '#f08a72'], rnd), R(-.3, .3)]); prop.made(b, b => prop.stall(b, x + px, z + pz, Math.round((px + 8.4) / 8.4) * 2 + (pz > 0 ? 1 : 0)), b => { b.box(x + px, .16, z + pz, 5.4, 1, 1.8, '#e8e4d8'); for (const [k, c, ry] of lie) b.box(x + px + k, 1.16, z + pz, .26, .16, 1.2, c, { ry }); }); solid(x + px, z + pz, 5.4, 1.8, 1.4); }
+    shades.push({ x, z: z + 2, w: 14.4, d: 9.6, lo: 4.1, hi: 7.6 }); sign(6, x, 5.0, z + 11.1, 7); for (let k = 0; k < 8; k++) { const px = x + R(-13, 13), pz = z - 11 + R(-2, 2), c = pick(['#2b6cb0', '#d8281c', '#ffc31f'], rnd); prop.made(b, b => prop.chest(b, px, .16, pz, c, k), b => b.box(px, .16, pz, 1.1, .8, .8, c)); } palm(x - 14, z - 13); palm(x + 14, z - 13); add(b); }
 
   // Beach hotel
   { const x = mid(2), z = mid(4), b = new Builder(); plate(b, x, z, 34, 34, '#8fbf5a');
     b.box(x, .16, z - 7, 26, 10.4, 9, '#fff1dc').box(x, 10.5, z - 7, 27, .4, 10, '#e98d72'); for (let f = 0; f < 3; f++) { b.box(x, 3.3 + f * 3.4, z - 2, 26, .2, 1.8, '#e98d72').box(x, 3.5 + f * 3.4, z - 1.2, 26, .7, .1, '#fffaf0'); for (let k = -11; k <= 11; k += 3.6) b.box(x + k, .5 + f * 3.4, z - 2.5, 2.2, 2.2, .1, '#2d5a66'); }
     b.at(x, .16, z - 7, 0, () => dressHotel(b)); sign(7, x, 8.72, z - 11.72, 7.6, Math.PI); sign(7, x, 11.9, z - 2.6, 9.5); solid(x, z - 6.5, 26, 11, 10); b.box(x + 4, .16, z + 5.4, 14, .12, 7, '#fff6e0').box(x + 4, .2, z + 5.4, 12.6, .12, 5.6, '#3cc1cf', flatOpt); solid(x + 4, z + 5.4, 14, 7, 1);
-    for (const k of [-10, -6.5]) { b.cyl(x + k, .16, z + 6, .06, 2.4, '#fff6e0', { seg: 5 }).cyl(x + k, 2.3, z + 6, 1.7, .7, k < -8 ? '#ffc31f' : '#d8281c', { top: .05, seg: 8 }).box(x + k, .16, z + 7.6, .8, .4, 1.9, '#fffaf0'); post(x + k, z + 6, .4); }
+    for (const k of [-10, -6.5]) { prop.made(b, b => { prop.shade(b, x + k, .16, z + 6, { r: 1.7, y: 2.3, rise: .7, c: k < -8 ? '#d9a22a' : '#b8372a' }); prop.lounger(b, x + k, .16, z + 7.6, k < -8 ? '#d9b04a' : '#c4584a'); }, b => b.cyl(x + k, .16, z + 6, .06, 2.4, '#fff6e0', { seg: 5 }).cyl(x + k, 2.3, z + 6, 1.7, .7, k < -8 ? '#ffc31f' : '#d8281c', { top: .05, seg: 8 }).box(x + k, .16, z + 7.6, .8, .4, 1.9, '#fffaf0')); post(x + k, z + 6, .4); }
     palm(x - 13.5, z + 12); palm(x + 13.5, z + 12); palm(x - 13.5, z + 1); add(b); }
 
   // Lighthouse
@@ -334,12 +337,12 @@ export function buildTown(scene, { modest } = {}) {
   { const b = new Builder(), z = -120.4; b.box(0, -.1, z, 34, .4, 8, '#cdbfa5').box(0, .3, z, 26, 4.2, 5, '#fbf0d6').at(0, 4.3, z, Math.PI / 2, () => b.gable(0, 0, 0, 7.4, 2.6, 29, '#7c1f24')).box(0, .3, z + 2.5, 3, 2.7, .1, '#33272a');
     for (const k of [-10, -7, -4, 4, 7, 10]) window3(b, k, 1.5, z + 2.5, 1.2, 1.5); sign(0, 0, 3.72, z + 3.82, 7.4); solid(0, z, 26, 6);
     railway(b, -129); platform(b, scene, -129);
-    for (let x = -134; x <= 134; x += 3) if (Math.abs(x) > 16) b.box(x, 0, -119, .14, 1.1, .14, '#fff6e0'); b.box(-75, .7, -119, 118, .1, .06, '#fff6e0').box(75, .7, -119, 118, .1, .06, '#fff6e0'); add(b); }
+    for (let x = -134; x <= 134; x += 3) if (Math.abs(x) > 16) prop.picket(b, x, -119); for (const y of [.36, .74]) for (const s of [-1, 1]) for (let k = 0; k < 39; k++) b.box(s * (17.5 + k * 3), y, -118.915 + k % 2 * .004, 3, .1, .035, '#ece5d2', { m: M.wood }); add(b); }
 
   // Edges of town: beach, boats, trees and hills
   { const b = new Builder();
-    for (let k = 0; k < 9; k++) { const x = -110 + k * 27 + R(-6, 6), z = R(125, 131); if (Math.abs(x - WADIYA.x) < 15 || Math.abs(x - COURT.x) < 11) continue; if (onPlot(x, 2)) { rnd(); rnd(); continue; } b.at(x, 0, z, R(-.4, .4), () => { b.box(0, .1, 0, .9, .7, 6.4, pick(['#2b6cb0', '#d8281c', '#2f7d55', '#ffc31f'], rnd)).box(0, .5, 3.6, .7, .7, 1.4, '#fff6e0', { rx: -.5 }).box(0, .5, -3.6, .7, .7, 1.4, '#fff6e0', { rx: .5 }).box(2.6, .1, 0, .28, .28, 4.4, '#b9854a').box(1.3, .85, 1.2, 2.8, .1, .1, '#b9854a').box(1.3, .85, -1.2, 2.8, .1, .1, '#b9854a').cyl(0, .5, .4, .07, 4.4, '#8a6238', { seg: 5 }); }); posts.push({ x, z, r: 1.6 }); }
-    for (let k = 0; k < 10; k++) { const x = -100 + k * 23 + R(-4, 4), c = pick(['#a3241c', '#d9a422', '#17697a', '#9c2f58'], rnd); if (Math.abs(x - WADIYA.x) < 14 || Math.abs(x - COURT.x) < 18 || onPlot(x, 2)) continue; b.cyl(x, 0, 120.6, .06, 2.4, '#fff6e0', { seg: 5 }).cyl(x, 2.2, 120.6, 1.7, .75, c, { top: .05, seg: 8 }); post(x, 120.6, .3); }
+    for (let k = 0; k < 9; k++) { const x = -110 + k * 27 + R(-6, 6), z = R(125, 131); if (Math.abs(x - WADIYA.x) < 15 || Math.abs(x - COURT.x) < 11) continue; if (onPlot(x, 2)) { rnd(); rnd(); continue; } const turn = R(-.4, .4), c = pick(['#2b6cb0', '#d8281c', '#2f7d55', '#ffc31f'], rnd); b.at(x, 0, z, turn, () => prop.made(b, b => prop.oruwa(b, { '#2b6cb0': '#2f659c', '#d8281c': '#b8372a', '#2f7d55': '#2f7d5a', '#ffc31f': '#d9a22a' }[c], k), b => { b.box(0, .1, 0, .9, .7, 6.4, c).box(0, .5, 3.6, .7, .7, 1.4, '#fff6e0', { rx: -.5 }).box(0, .5, -3.6, .7, .7, 1.4, '#fff6e0', { rx: .5 }).box(2.6, .1, 0, .28, .28, 4.4, '#b9854a').box(1.3, .85, 1.2, 2.8, .1, .1, '#b9854a').box(1.3, .85, -1.2, 2.8, .1, .1, '#b9854a').cyl(0, .5, .4, .07, 4.4, '#8a6238', { seg: 5 }); })); posts.push({ x, z, r: 1.6 }); }
+    for (let k = 0; k < 10; k++) { const x = -100 + k * 23 + R(-4, 4), c = pick(['#a3241c', '#d9a422', '#17697a', '#9c2f58'], rnd); if (Math.abs(x - WADIYA.x) < 14 || Math.abs(x - COURT.x) < 18 || onPlot(x, 2)) continue; prop.made(b, b => prop.shade(b, x, -.04, 120.6, { r: 1.7, y: 2.2, rise: .75, c, k: k * .3 }), b => b.cyl(x, 0, 120.6, .06, 2.4, '#fff6e0', { seg: 5 }).cyl(x, 2.2, 120.6, 1.7, .75, c, { top: .05, seg: 8 })); post(x, 120.6, .3); }
     courtside(b);
     for (let k = 0; k < 24 * 5; k++) rnd(); // keeps everything after this where it was
     add(b); hills(scene); }
@@ -370,11 +373,11 @@ export function buildTown(scene, { modest } = {}) {
     // Fish drying racks and nets, which gave the village its name
     for (const q of [0, 1]) { const rx = x + 9.5 + q * 3.2; b.box(rx, .8, z + 1, 1.9, .05, 4, '#9a6238'); for (const [i, j] of [[-.8, -1.8], [.8, -1.8], [-.8, 1.8], [.8, 1.8]]) b.rod([rx + i, 0, z + 1 + j], [rx + i, .8, z + 1 + j], .045, '#6a4a32'); for (let k = 0; k < 26; k++) b.ball(rx - .7 + (k % 5) * .35, .88, z - .7 + Math.floor(k / 5) * .66, .05, .025, .2, pick(['#b8a88c', '#a3927a', '#c4b698'], rnd), { m: 0, ry: R(-.4, .4) }); solid(rx, z + 1, 1.9, 4, 1); }
     sign(16, x, 3.55, z - 4.95, 3.8, Math.PI); add(b);
-    [[SIRI, 'cards', 3.62, 1.9, -Math.PI / 2], [BANDU, 'cards', 2.7, 2.82, Math.PI], [{ ...CROWD[4], top: '#efe6cf', apron: 1 }, 'idle', -4.85, .4, Math.PI / 2]].forEach(([l, kind, px, pz, t], k) => { const p = statue(kind === 'idle' ? l : { ...l, hold: kind === 'cards' ? 'cards' : true }, kind, k); p.position.set(x + px, kind === 'idle' ? fl : pz < -5 ? .54 : .7, z + pz); p.rotation.y = t; if (l.apron) { boards.keeper = still(bake(new THREE.Group().add(p))); scene.add(boards.keeper); } else (kind === 'cards' ? players : still2).push(p); });
+    [[SIRI, 'cards', 3.62, 1.9, -Math.PI / 2], [BANDU, 'cards', 2.7, 2.82, Math.PI], [{ ...CROWD[4], top: '#efe6cf', apron: 1 }, 'idle', COUNTER[0] - x, COUNTER[1] - z, Math.PI / 2]].forEach(([l, kind, px, pz, t], k) => { const p = statue(kind === 'idle' ? l : { ...l, hold: kind === 'cards' ? 'cards' : true }, kind, k); p.position.set(x + px, kind === 'idle' ? fl : pz < -5 ? .54 : .7, z + pz); p.rotation.y = t; if (l.apron) { boards.keeper = still(bake(new THREE.Group().add(p))); scene.add(boards.keeper); } else (kind === 'cards' ? players : still2).push(p); });
     { const g = new THREE.Group(); g.add(...players); const idle = still(bake(g)); scene.add(idle); boards.seaCards = new CardTable(scene, x + 2.7, z + 1.9, -Math.PI / 2, [BANDU, SIRI, CHAMINDA], idle); }
     boards.guests = new Guests(scene, x, z);
     boards.sea = new Board(scene, x + 3.4, 0, z - 1.5, Math.PI, CHAMINDA, true);
-    spots.push({ kind: 'tea', x: x - 2.9, z: z + .3, r: 1.6, sea: true }, { kind: 'carrom', x: x + 2.3, z: z - 1.9, r: 1.3, sea: true }, { kind: 'omi', x: x + 1.5, z: z + 1.9, r: 1.2, sea: true }); }
+    spots.push({ kind: 'tea', x: x - 2.9, z: z + 1.6, r: 1.25, sea: true }, { kind: 'carrom', x: x + 2.3, z: z - 1.9, r: 1.3, sea: true }, { kind: 'omi', x: x + 1.5, z: z + 1.9, r: 1.2, sea: true }); }
   // Everything inside and in front of the wadiya.
   function furnish(b, x, z, fl) {
     const at = (dx, dz, turn, draw) => b.at(x + dx, 0, z + dz, turn, () => draw()), P = { m: 0 }, lamp = (dx, y, dz) => b.lathe(x + dx, y, z + dz, [[.2, 0], [.18, .05], [.05, .14], [.02, .18]], '#2f5a48', P).lathe(x + dx, y, z + dz, [[.02, .17], [.05, .13], [.175, .045], [.196, 0]], '#efe6cf', { m: 0, shade: 0 }).ball(x + dx, y + .03, z + dz, .045, .055, .045, '#ffe2a0', { m: M.lamp }).rod([x + dx, y + .18, z + dz], [x + dx, 5 - Math.abs(dz) * .5, z + dz], .006, '#222', P);
@@ -422,14 +425,14 @@ export function buildTown(scene, { modest } = {}) {
   function cardTable(b, x, z, gx, gz) { b.cyl(x, .72, z, .54, .045, '#7a4a28', { seg: 40, m: M.wood }).cyl(x, .69, z, .5, .03, '#5a3520', { seg: 30 }).cyl(x, .1, z, .06, .62, '#6a4a32').cyl(x, .1, z, .26, .05, '#6a4a32', { seg: 18 }); b.cyl(x + gx, .767, z + gz, .046, .006, '#a39c8c', { m: 0, seg: 18 }).lathe(x + gx, .772, z + gz, [[.022, 0], [.03, .085]], '#98a3a1', { m: 0 }).cyl(x + gx, .836, z + gz, .028, .002, '#b9824f', { m: 0, seg: 12 }); }
 
   // Power lines and bunting
-  { const b = new Builder(), wires = [], poles = (x, z, along) => { b.cyl(x, 0, z, .13, 7.4, '#7a5c43', { seg: 6 }).box(x, 6.8, z, along ? .12 : 1.6, .12, along ? 1.6 : .12, '#5a4030'); post(x, z, .28); b.rod([x, 5.9, z], [x, 6.15, z - 1.5], .035, '#3a3c3f', { m: 0 }).ball(x, 6.08, z - 1.55, .16, .07, .24, '#ffe2a0', { m: M.lamp }); lamps.push([x, 6, z - 1.5]); };
+  { const b = new Builder(), wires = [], poles = (x, z, along) => { prop.made(b, b => prop.pole(b, x, z, lamps.length), b => b.cyl(x, 0, z, .13, 7.4, '#7a5c43', { seg: 6 }).box(x, 6.8, z, along ? .12 : 1.6, .12, along ? 1.6 : .12, '#5a4030').rod([x, 5.9, z], [x, 6.15, z - 1.5], .035, '#3a3c3f', { m: 0 }).ball(x, 6.08, z - 1.55, .16, .07, .24, '#ffe2a0', { m: M.lamp })); post(x, z, .28); lamps.push([x, 6, z - 1.5]); };
     // Concrete lamp posts along the other roads. The light they give is in LAMPS, in builder.js.
-    const tall = (x, z, dx, dz) => { b.cyl(x, 0, z, .11, 6.3, '#b7b2a6', { seg: 8, top: .6 }).cyl(x, 0, z, .17, .5, '#a09b8f', { seg: 8 }).rod([x, 6.2, z], [x + dx, 6.3, z + dz], .035, '#8d9498', { m: 0 }).box(x + dx, 6.2, z + dz, dx ? .5 : .2, .08, dz ? .5 : .2, '#8d9498', { m: 0 }).ball(x + dx, 6.19, z + dz, dx ? .2 : .08, .05, dz ? .2 : .08, '#ffe2a0', { m: M.lamp }); post(x, z, .18); lamps.push([x + dx, 6.1, z + dz]); };
+    const tall = (x, z, dx, dz) => { prop.made(b, b => prop.lamp(b, x, z, dx, dz, lamps.length), b => b.cyl(x, 0, z, .11, 6.3, '#b7b2a6', { seg: 8, top: .6 }).cyl(x, 0, z, .17, .5, '#a09b8f', { seg: 8 }).rod([x, 6.2, z], [x + dx, 6.3, z + dz], .035, '#8d9498', { m: 0 }).box(x + dx, 6.2, z + dz, dx ? .5 : .2, .08, dz ? .5 : .2, '#8d9498', { m: 0 }).ball(x + dx, 6.19, z + dz, dx ? .2 : .08, .05, dz ? .2 : .08, '#ffe2a0', { m: M.lamp })); post(x, z, .18); lamps.push([x + dx, 6.1, z + dz]); };
     LINES.forEach((x, a) => { for (let s = 0; s < 5; s++) if (!closed.has(`${a},${s}`)) tall(x + 5.8, mid(s), -1.5, 0); }); for (let k = 0; k < 5; k++) tall(-80 + 44 * k, 115.9, 0, -1.5);
     const hang = (a, c) => { for (let k = 0; k < 6; k++) { const s = t => [a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t - Math.sin(Math.PI * t) * .9, a[2] + (c[2] - a[2]) * t]; wires.push(...s(k / 6), ...s((k + 1) / 6)); } };
     for (const lz of [-66, -22, 22, 66]) for (let k = 0; k < 10; k++) { const x = -99 + k * 22, z = lz + 5.8; poles(x, z, true); if (k) for (const o of [-.7, .7]) hang([x - 22, 6.95, z + o], [x, 6.95, z + o]); }
     const l = new THREE.BufferGeometry(); l.setAttribute('position', new THREE.Float32BufferAttribute(wires, 3)); scene.add(new THREE.LineSegments(l, new THREE.LineBasicMaterial({ color: '#33292a' })));
-    const bunting = (x, z) => { for (let k = 0; k < 18; k++) { const t = (k + .5) / 18, px = x - 7 + t * 14, y = 6.2 - Math.sin(Math.PI * t) * 1.1; flags.tri([px - .28, y, z], [px + .28, y, z], [px, y - .62, z], ['#d8281c', '#ffc31f', '#fff6e0', '#17798a', '#f59a2c'][k % 5]); } b.cyl(x - 7, 0, z, .08, 6.3, '#8a6238', { seg: 5 }).cyl(x + 7, 0, z, .08, 6.3, '#8a6238', { seg: 5 }); };
+    const bunting = (x, z) => { for (let k = 0; k < 18; k++) { const t = (k + .5) / 18, px = x - 7 + t * 14, y = 6.2 - Math.sin(Math.PI * t) * 1.1; flags.tri([px - .28, y, z], [px + .28, y, z], [px, y - .62, z], ['#d8281c', '#ffc31f', '#fff6e0', '#17798a', '#f59a2c'][k % 5]); } prop.made(b, b => prop.festoon(b, x, z), b => b.cyl(x - 7, 0, z, .08, 6.3, '#8a6238', { seg: 5 }).cyl(x + 7, 0, z, .08, 6.3, '#8a6238', { seg: 5 })); };
     for (const x of [-22, 22]) for (const z of [-54, -34, -8, 8, 34, 46, 58, 82]) bunting(x, z);
     add(b); scene.add(still(flags.mesh({ cast: false, material: paintTwoSided }))); }
 

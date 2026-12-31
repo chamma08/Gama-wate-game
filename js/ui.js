@@ -161,7 +161,7 @@ export function navigator(body, yaw, rides, fleet, path, goal, taxi, spots, mark
   g.fillStyle = '#fff'; g.font = '800 14px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('N', 0, 1);
 }
 // Somebody who wants something
-function call(g, x, z, s, main, turn) { g.save(); g.translate(x, z); g.rotate(turn); g.beginPath(); g.arc(0, 0, s * .62, 0, 7); g.fillStyle = main ? '#ffc22e' : '#59b7ff'; g.fill(); g.lineWidth = s * .13; g.strokeStyle = '#14161a'; g.stroke(); g.fillStyle = '#14161a'; g.font = `800 ${s}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('!', 0, s * .06); g.restore(); }
+function call(g, x, z, s, main, turn) { g.save(); g.translate(x, z); g.rotate(turn); g.beginPath(); g.arc(0, 0, s * .62, 0, 7); g.fillStyle = main === 'gang' ? '#ff5a4a' : main ? '#ffc22e' : '#59b7ff'; g.fill(); g.lineWidth = s * .13; g.strokeStyle = '#14161a'; g.stroke(); g.fillStyle = '#14161a'; g.font = `800 ${s}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('!', 0, s * .06); g.restore(); }
 import { garage_, onMini, onBig, hitBig, badge, list as myList } from './mymap.js';
 import { sign, signPicture } from './icons.js';
 const placeZ = p => mz(spot(p).z) - (spot(p) === p && !['station', 'lake', 'estate'].includes(p.key) ? 48 : 0);

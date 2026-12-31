@@ -49,7 +49,7 @@ export class Law {
   drop(kind) { const d = save.law.did; if (d[kind] > 1) d[kind]--; else delete d[kind]; }
   get charges() { return CHARGES.filter(k => save.law.did[k]); }
   report(kind, at, who, wait, sure) {
-    this.note(kind); const stars = CRIMES[kind][1], x = at.x, z = at.z; if (kind === 'cop' || this.men.some(b => hyp(b.a.x - x, b.a.z - z) < 30 && !['fall', 'floored'].includes(b.state))) return this.raise(stars, at);
+    this.note(kind); const stars = CRIMES[kind][1], x = at.x, z = at.z; if (kind === 'cop' || [...this.men, ...(this.rounds?.() ?? [])].some(b => hyp(b.a.x - x, b.a.z - z) < 30 && !['fall', 'floored'].includes(b.state))) return this.raise(stars, at);
     const eyes = this.street.near(x, z, 22, c => this.street.sees(c.x, c.z, x, z)); let by = eyes.find(c => c.p.scale.x > .9) ?? null; const able = who && !who.beaten && who.state !== 'floored'; if (!by && !able && !sure) { if (!SUB[kind]) this.popup(L.unseen); return; }
     let caller = null; if (by) { caller = this.street.take(by, 'phone'); caller.for = 5; } this.calls.push({ stars, x, z, why: who, caller, at: this.t + (wait ?? rnd(3.4, 5.6)), kind }); if (caller) setTimeout(() => { if (!caller.gone && caller.state === 'phone') this.street.say(caller, HURT.police); }, 700);
   }
@@ -107,7 +107,7 @@ export class Law {
     this.look = this.eyes(b, 30) ? (this.look ?? 0) + dt : Math.max(0, (this.look ?? 0) - dt); if (this.look < 2) return; this.look = 0; for (const p of this.vans) { p.leaving = false; p.home = null; p.round = 0; } this.raise(1, b); this.popup(this.papers?.words().known ?? L.wanted[0]);
   }
   // Is anybody from the police near enough to see this place, whatever they are doing?
-  eyes(b, r) { return [...this.men.filter(m => !m.gone && !['fall', 'floored'].includes(m.state)).map(m => m.a), ...this.vans.map(p => p.v), ...(this.desk ? [this.desk] : [])].some(o => hyp(o.x - b.x, o.z - b.z) < r && this.street.sees(o.x, o.z, b.x, b.z)); }
+  eyes(b, r) { return [...[...this.men, ...(this.rounds?.() ?? [])].filter(m => !m.gone && !['fall', 'floored'].includes(m.state)).map(m => m.a), ...this.vans.map(p => p.v), ...(this.desk ? [this.desk] : [])].some(o => hyp(o.x - b.x, o.z - b.z) < r && this.street.sees(o.x, o.z, b.x, b.z)); }
   // Nobody looks for this vehicle or for the player any more.
   forget(v) { this.hot.delete(v); this.calls = []; this.stealing = null; this.look = 0; if (this.stars) { this.stars = 1; this.cool(this.papers?.words().free); } }
   clear() { for (const m of this.men) if (!m.gone) this.street.drop(m); this.men = []; for (const p of this.vans) p.gone(); this.vans = []; }

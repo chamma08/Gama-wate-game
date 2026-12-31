@@ -11,7 +11,7 @@ import { tell } from './talk.js';
 import { say, lasts, ready } from './voice.js';
 import { save, store } from './save.js';
 import { worth, empty, JETTY } from './farm.js';
-import { WADIYA } from './town.js';
+import { WADIYA, COUNTER } from './town.js';
 import { DOOR } from './estate.js';
 import { sfx } from './audio.js';
 import { eat } from './meals.js';
@@ -20,7 +20,7 @@ const E = Math.PI / 2, WOMEN = new Set(['nethmi', 'tharushi', 'achchi']), $ = id
 // Where they stand, which way they look and what they like best. dear: a grown-up who may fall in love.
 export const FRIENDS = {
   nethmi: { at: [59.8, 13.2, .1], likes: ['flowers'], dear: true }, tharushi: { at: [62, 103.7, .15], likes: ['bracelet'], dear: true }, ruwan: { at: [31.3, 124.6, -.7], likes: ['okra', 'chilli', 'tomato', 'brinjal', 'pumpkin'], dear: true }, kavindu: { at: [-25, 120.4, Math.PI - .3], likes: ['book'], dear: true },
-  siri: { at: [4.4, 15.7, .1], likes: ['sweets', 'cloth'], gives: 1000 }, bandu: { at: [-77.6, 101.9, .2], likes: ['pumpkin', 'tomato'], gives: 1200 }, achchi: { at: [-43.6, 57.9, .2], likes: ['flowers', 'cloth', 'parawa', 'thora'], gives: 0 }, chaminda: { at: [26.4, 118.2, Math.PI], likes: ['balaya', 'sweets'], gives: 1500 }, mudalali: { at: [WADIYA.x - .2, WADIYA.z - 6.6, Math.PI], likes: ['okra', 'brinjal', 'salaya'], gives: 1000 },
+  siri: { at: [4.4, 15.7, .1], likes: ['sweets', 'cloth'], gives: 1000 }, bandu: { at: [-77.6, 101.9, .2], likes: ['pumpkin', 'tomato'], gives: 1200 }, achchi: { at: [-43.6, 57.9, .2], likes: ['flowers', 'cloth', 'parawa', 'thora'], gives: 0 }, chaminda: { at: [26.4, 118.2, Math.PI], likes: ['balaya', 'sweets'], gives: 1500 }, mudalali: { at: COUNTER, likes: ['okra', 'brinjal', 'salaya'], gives: 1000 },
 };
 export const GIFTS = { flowers: 120, sweets: 150, book: 250, bracelet: 700 }, NEED = { out: 40, love: 65, wed: 100 }, RING = 5000;
 export const bond = k => save.bonds[k] ??= { p: 0, talk: 0, gift: 0, out: 0, n: 0, met: false, thanked: false };

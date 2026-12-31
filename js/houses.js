@@ -10,7 +10,7 @@ const TRIM = '#e9dfc9', WOODS = ['#6a3a22', '#5a4030', '#3f5a4a', '#3d5670', '#7
 const tone = (c, k, to = '#8f8674', q = 0) => `#${new THREE.Color(c).lerp(new THREE.Color(to), q).multiplyScalar(k).getHexString()}`;
 
 // Flat pieces with free corners, gathered by colour and handed over in one go. pts: the corners, against the clock seen from outside.
-class Sheets {
+export class Sheets {
   constructor(b) { this.b = b; this.m = new Map(); }
   // n: which way it faces, if not the way it lies: the picture on a roof is laid along that
   put(pts, color, m, o = '', n = null) { const k = `${color}|${m}|${o}|${n ? n.toArray() : ''}`; let l = this.m.get(k); if (!l) this.m.set(k, l = []); for (let i = 1; i < pts.length - 1; i++) l.push(...pts[0], ...pts[i], ...pts[i + 1]); return this; }

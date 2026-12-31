@@ -1,5 +1,6 @@
 // The game in English. UI is laid out like the Sinhala objects it replaces, and TALK like the spoken lines it explains.
 // In a spoken line {n} is the player's name.
+import { GANG_NAMES, GANG_JOBS, GANG_ABOUT, GANG_SAY } from './gangtext.js';
 import { NY } from './calendar.js';
 const s = n => n === 1 ? '' : 's';
 export const UI = {
@@ -270,3 +271,4 @@ export const PAGE = {
   'නැවැත්තුවා': 'Paused', 'මදක් නැවැත්තුවා': 'Paused', 'දිගටම යමු': 'Continue', 'මුල් පිටුවට': 'Main menu', 'රන්වැල්ල': 'Ranwella', 'වහන්න': 'Close', 'යන්න ඕන තැන තෝරන්න. පාර සිතියමේ පෙන්නනවා.': 'Pick a place. The map shows you the way.', 'තේ කඩේ': 'Tea shop', 'එපා, පස්සේ': 'No, later', 'ප්‍රතිඵලය': 'Result', 'ආයෙත් යමු': 'Go again', 'හරි': 'Done',
   'කැරම් ලෑල්ල. වම් දකුණු ඊතල වලින් එල්ල කරන්න, උඩ පහළ ඊතල වලින් වේගය, Enter වලින් ගහන්න. W A S D වලින් වටපිට බලන්න.': 'Carrom board. Left and right arrows aim, up and down set the force, Enter shoots. Look around with W A S D.', 'චමින්ද': 'Chaminda', 'ලෑල්ල බලන්න': 'Look at the board', 'උඩින් බලන්න': 'From above', 'ලෑල්ලෙන් පිට ඇදලා': 'Drag off the board', 'වටපිට බලන්න': 'to look around', 'ඉත්තා තියන තැන': 'Striker position', 'ආයෙත් ගහමු': 'Play again', 'ලකුණු': 'Points', 'පට්ටි': 'Tricks', 'අපි': 'Us', 'එයාලා': 'Them', 'මේසය බලන්න': 'Look at the table', 'බන්දු': 'Bandu', 'සිරි මාමා': 'Uncle Siri', 'ක්‍රීඩා': 'Sport', 'කතාව': 'Story', 'රන්වැල්ල ගම': 'Ranwella village', 'ගම වටේ': 'ගම වටේ',
 };
+for (const [k, v] of Object.entries({ NAMES: GANG_NAMES, JOBS: GANG_JOBS, ABOUT: GANG_ABOUT, SAY: GANG_SAY })) Object.assign(UI[k], v[1]);

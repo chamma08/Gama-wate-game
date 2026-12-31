@@ -3,6 +3,7 @@
 export const FUND = 25000;
 import { NY } from './calendar.js';
 import { save } from './save.js';
+import { GANG_LINES, GANG_NAMES, GANG_VOICE, GANG_JOBS, GANG_ABOUT, GANG_SAY } from './gangtext.js';
 export const NAMES = { wheelman: 'රියදුරා', friend: 'රියදුරාගේ යාළුවා', friend2: 'රියදුරාගේ යාළුවා', kin1: 'ගමේ කෙනෙක්', kin2: 'ගමේ කෙනෙක්', kin3: 'ගමේ කෙනෙක්', santa: NY ? 'මල්වෙඩි මාමා' : 'නත්තල් සීයා', hero: 'ඔයා', siri: 'සිරි මාමා', mudalali: 'මුදලාලි', wickrama: 'වික්‍රම මහත්තයා', bandu: 'බන්දු', cook: 'කුස්සි අම්මා', sandun: 'සඳුන්', achchi: 'ආච්චි', mahout: 'ඇත්ගොව්වා', chaminda: 'චමින්ද', ranga: 'රංගා', silva: 'සිල්වා', dilini: 'දිලිනි', nurse: 'නර්ස් නංගී', doctor: 'දොස්තර මහත්තයා', emma: 'එමා', teacher: 'ටීචර්', gardener: 'වත්තේ මාමා', kasun: 'කසුන්', baas: 'බාස් උන්නැහේ', seeya: 'සීයා', nethmi: 'නෙත්මි', tharushi: 'තරුෂි', ruwan: 'රුවන්', kavindu: 'කවිඳු', police: 'පොලිස් මහත්තයා' };
 // Whose recorded voice each one speaks with.
 // The player's own lines were recorded twice.
@@ -155,3 +156,5 @@ for (const k of ['nethmi', 'tharushi', 'ruwan', 'kavindu']) {
 }
 export const WARD = BONDS.ward, TELLER = BONDS.teller, BANKER = BONDS.banker, GUARD = BONDS.guard, CLIENT = BONDS.client;
 LINES.wedding = [['siri', 'දෙන්නටම සුබ පැතුම්! සීයත් උඩ ඉඳන් බලාගෙන ඇති.', 'Congratulations to you both! Grandpa must be watching from above.'], ['mudalali', 'අද තේ, කැවිලි ඔක්කොම නොමිලේ!', 'Today the tea and the sweets are free for everyone!']];
+// The second story lies in a file of its own.
+Object.assign(LINES, GANG_LINES); Object.assign(NAMES, GANG_NAMES[0]); Object.assign(VOICE, GANG_VOICE); Object.assign(JOBS, GANG_JOBS[0]); Object.assign(ABOUT, GANG_ABOUT[0]); Object.assign(SAY, GANG_SAY[0]);

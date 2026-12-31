@@ -4,8 +4,8 @@ import { statue } from './models.js';
 import { bake } from './builder.js';
 import { anybody } from './looks.js';
 
-// Chairs, from the middle of the hut: x, z, which way they face.
-const SEATS = [[4.36, -1.5, -Math.PI / 2], [3.4, -.6, Math.PI], [3.4, -2.48, .06], [.42, 3.0, -.5], [-2.35, 2.92, .1], [-3.05, 2.97, -.12], [4.92, .35, -1.9], [-4.1, -6.9, Math.PI / 2], [-2.3, -6.9, -Math.PI / 2], [-3.2, -7.82, .1], [1.48, -6.95, Math.PI / 2 - .1], [3.32, -6.9, -Math.PI / 2], [2.45, -7.82, -.2], [2.4, -5.98, Math.PI + .15]];
+// Chairs, from the middle of the hut: x, z, which way they face. The two at the carrom board belong to the players.
+const SEATS = [[4.36, -1.5, -Math.PI / 2], [.42, 3.0, -.5], [-2.35, 2.92, .1], [-3.05, 2.97, -.12], [4.92, .35, -1.9], [-4.1, -6.9, Math.PI / 2], [-2.3, -6.9, -Math.PI / 2], [-3.2, -7.82, .1], [1.48, -6.95, Math.PI / 2 - .1], [3.32, -6.9, -Math.PI / 2], [2.45, -7.82, -.2], [2.4, -5.98, Math.PI + .15]];
 const CARDS = [[3.62, 1.9, -Math.PI / 2], [2.7, 2.82, Math.PI], [2.7, .98, 0]];
 const shuffled = l => { for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; };
 
