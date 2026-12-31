@@ -10,9 +10,11 @@ const CAROLS = [
   { beat: .33, steps: 6, bells: 0, bars: [[C, [79, 3], [81, 1], [79, 2]], [C, [76, 6]], [C, [79, 3], [81, 1], [79, 2]], [C, [76, 6]], [G, [86, 4], [86, 2]], [G, [83, 6]], [C, [84, 4], [84, 2]], [C, [79, 6]], [F, [81, 4], [81, 2]], [F, [84, 3], [83, 1], [81, 2]], [C, [79, 3], [81, 1], [79, 2]], [C, [76, 6]], [F, [81, 4], [81, 2]], [F, [84, 3], [83, 1], [81, 2]], [C, [79, 3], [81, 1], [79, 2]], [C, [76, 6]], [G, [86, 4], [86, 2]], [G, [89, 3], [86, 1], [83, 2]], [C, [84, 6]], [C, [88, 6]], [C, [84, 2], [79, 2], [76, 2]], [G, [79, 3], [77, 1], [74, 2]], [C, [72, 6]], [C, [0, 6]]] },
   { beat: .19, steps: 6, bells: .6, bars: [[C, [72, 2], [72, 1], [74, 1], [72, 1], [71, 1]], [F, [69, 2], [69, 2], [69, 2]], [D7, [74, 2], [74, 1], [76, 1], [74, 1], [72, 1]], [G, [71, 2], [67, 2], [67, 2]], [C, [76, 2], [76, 1], [77, 1], [76, 1], [74, 1]], [Am, [72, 2], [69, 2], [67, 1], [67, 1]], [F, [69, 2], [74, 2], [71, 2]], [C, [72, 4], [67, 2]], [C, [72, 2], [72, 2], [72, 2]], [G, [71, 4], [71, 2]], [D7, [72, 2], [71, 2], [69, 2]], [G, [67, 4], [74, 2]], [C, [76, 2], [74, 2], [72, 2]], [G, [79, 2], [67, 2], [67, 1], [67, 1]], [F, [69, 2], [74, 2], [71, 2]], [C, [72, 6]]] },
 ];
+// Auld Lang Syne, for the turn of the year.
+const YEARS = [{ beat: .27, steps: 8, bells: .35, bars: [[C, [72, 3], [72, 1], [72, 2], [76, 2]], [G, [74, 3], [72, 1], [74, 2], [76, 2]], [C, [72, 3], [72, 1], [76, 2], [79, 2]], [F, [81, 6], [81, 2]], [C, [79, 3], [76, 1], [76, 2], [72, 2]], [G, [74, 3], [72, 1], [74, 2], [76, 2]], [F, [72, 3], [69, 1], [69, 2], [67, 2]], [C, [72, 6], [81, 2]], [C, [79, 3], [76, 1], [76, 2], [72, 2]], [G, [74, 3], [72, 1], [74, 2], [81, 2]], [C, [79, 3], [76, 1], [76, 2], [79, 2]], [F, [81, 6], [84, 2]], [C, [79, 3], [76, 1], [76, 2], [72, 2]], [G, [74, 3], [72, 1], [74, 2], [76, 2]], [F, [72, 3], [69, 1], [69, 2], [67, 2]], [C, [72, 6], [67, 2]]] }];
 let carol = 0, verse = 0;
 const MOODS = {
-  xmas: { carols: true },
+  xmas: { carols: CAROLS }, newyear: { carols: YEARS },
   title: { beat: .33, steps: 12, chords: [[45, [57, 60, 64, 67]], [41, [57, 60, 65, 69]], [48, [55, 60, 64, 67]], [43, [55, 59, 62, 67]]], scale: [69, 72, 74, 76, 79, 81, 84], parts: { pad: .8, pluck: .75, flute: .8, bass: .7 }, sparse: .5 },
   walk: { beat: .3, steps: 8, chords: [[48, [55, 60, 64, 67]], [45, [57, 60, 64, 67]], [41, [57, 60, 65, 69]], [43, [55, 59, 62, 67]]], scale: [67, 69, 72, 74, 76, 79, 81], parts: { pad: .45, pluck: .9, flute: .5, bass: .6, shaker: .25 }, sparse: .55 },
   drive: { beat: .165, steps: 12, chords: [[43, [55, 59, 62, 67]], [48, [55, 60, 64, 67]], [50, [57, 62, 66, 69]], [43, [55, 59, 62, 67]]], scale: [67, 69, 71, 74, 76, 79, 81], parts: { pad: .3, pluck: .85, flute: .45, bass: .9, shaker: .6, drum: .7 }, sparse: .5, lilt: true },
@@ -48,13 +50,13 @@ const play = {
   shaker(t, v) { const { ctx } = A, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = out(.35); s.buffer = A.hiss; f.type = 'highpass'; f.frequency.value = 6500; env(g, t, .012, .005, .05, v * .055); s.connect(f); f.connect(g); s.start(t, Math.random() * .8, .12); },
   drum(t, v, high) { const { ctx } = A, o = ctx.createOscillator(), g = out(-.12), f = high ? 205 : 98; o.type = 'sine'; o.frequency.setValueAtTime(f * 1.5, t); o.frequency.exponentialRampToValueAtTime(f, t + .06); env(g, t, .003, .01, high ? .14 : .26, v * (high ? .17 : .3)); o.connect(g); o.start(t); o.stop(t + .5); },
 };
-function sing(t0) { // one bar of a carol, and how long it takes
-  const s = CAROLS[carol], [[root, notes], ...tune] = s.bars[bar], long = s.steps * s.beat; play.pad(t0, notes, .55, long); play.bass(t0, root, .55, long * .5); if (s.steps === 8) play.bass(t0 + long / 2, root + 7, .35, long * .4);
+function sing(t0, songs) { // one bar of a carol, and how long it takes
+  const s = songs[carol % songs.length], [[root, notes], ...tune] = s.bars[bar], long = s.steps * s.beat; play.pad(t0, notes, .55, long); play.bass(t0, root, .55, long * .5); if (s.steps === 8) play.bass(t0 + long / 2, root + 7, .35, long * .4);
   for (let i = s.steps === 8 ? 2 : 0; i < s.steps; i += s.steps === 8 ? 4 : 2) for (const n of i ? notes : [notes[0]]) play.pluck(t0 + i * s.beat + Math.random() * .014, n, .42); if (s.bells) for (let i = 0; i < s.steps; i += s.steps === 8 ? 1 : 2) play.shaker(t0 + i * s.beat, s.bells * (i % 2 ? .5 : 1));
-  let at = 0; for (const [n, l] of tune) { if (n) { play.bell(t0 + at * s.beat, n, .8); if (verse % 2) play.flute(t0 + at * s.beat, n - 12, .4, l * s.beat * .92); } at += l; } if (++bar >= s.bars.length) { bar = 0; if (++verse % 2 === 0) carol = (carol + 1) % CAROLS.length; } return long;
+  let at = 0; for (const [n, l] of tune) { if (n) { play.bell(t0 + at * s.beat, n, .8); if (verse % 2) play.flute(t0 + at * s.beat, n - 12, .4, l * s.beat * .92); } at += l; } if (++bar >= s.bars.length) { bar = 0; if (++verse % 2 === 0) carol = (carol + 1) % songs.length; } return long;
 }
 function write(m, t0) { // one bar
-  if (m.carols) return sing(t0);
+  if (m.carols) return sing(t0, m.carols);
   const { beat: b, steps, chords, scale, parts, sparse, lilt } = m, [root, notes] = chords[bar % chords.length], long = steps * b, rnd = Math.random, hum = () => rnd() * .012; play.pad(t0, notes, parts.pad, long);
   const picks = PICKS[(bar >> 2) % PICKS.length]; for (let i = 0; i < steps; i++) if (lilt ? i % 3 !== 1 || rnd() < .4 : i % 2 === 0 || rnd() < .55) play.pluck(t0 + i * b + hum(), notes[picks[i % 12]], parts.pluck * (i % (lilt ? 3 : 4) ? .5 : .72) * (.85 + rnd() * .3));
   if (lilt) for (const [i, up] of [[0, 0], [3, 7], [6, 0], [9, 12], [11, 7]]) play.bass(t0 + i * b, root + up - (up > 7 ? 0 : 0), parts.bass * (i ? .6 : .9), b * 2.4); else { play.bass(t0, root, parts.bass, long * .55); if (rnd() < .7) play.bass(t0 + long * .5, root + 7, parts.bass * .6, long * .4); }

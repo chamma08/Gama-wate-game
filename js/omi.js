@@ -1,5 +1,5 @@
 // The Omi table: dealing, calling trumps, playing and scoring. Rules are in omi-rules.js, the table itself in cards.js.
-import { deck, legal, winner, score, callTrump, choose, dares, next, over, courtScore, COURT, SUITS, TARGET } from './omi-rules.js';
+import { deck, legal, winner, score, callTrump, choose, dares, next, first, over, courtScore, COURT, SUITS, TARGET } from './omi-rules.js';
 import { CardSeat, cardPicture, suitIcon } from './cards.js';
 import { OMI as T, OMI_TALK } from './text.js';
 import { sfx } from './audio.js';
@@ -7,42 +7,50 @@ const $ = id => document.getElementById(id), FACE = { 11: 'J', 12: 'Q', 13: 'K',
 const name = c => `${T.suits[c.s]} ${FACE[c.r] ?? c.r}`;
 
 // table: which card table. say(seat, text): one of the others speaks. result(won): the game is over.
+// Before a card is played there is time to call a court: half court with the first four cards, full court with all eight. Seconds for each.
+const THINK = { half: 9, full: 10 };
 export function openOmi({ table, say: speak, result }) {
   let alive = true, answer = null, grab = null, spread = 0, lines = {}; const view = $('omiView'), hand = $('hand'), seat = new CardSeat(table), touches = new Map(), made = new Map(), wait = ms => new Promise(r => setTimeout(r, ms));
   const say = (t, mine) => { $('omiSay').textContent = t; $('omiSay').classList.toggle('mine', !!mine); }, note = (t, kind = '') => { const n = $('omiNote'); n.className = kind; n.innerHTML = t; n.hidden = !t; };
   const talk = (i, why) => { const l = OMI_TALK[why]?.[i]; if (!l) return; lines[why + i] = ((lines[why + i] ?? Math.floor(Math.random() * l.length)) + 1) % l.length; speak(i, l[lines[why + i]]); };
   const ask = () => new Promise(r => { answer = v => { answer = null; r(v); }; });
-  const S = { points: [0, 0], carry: 0, dealer: Math.floor(Math.random() * 4), hands: [[], [], [], []], trick: [], trump: null, won: [0, 0], turn: -1, can: [], caller: -1, court: null, fresh: false }; let half = false, sure = false;
+  const S = { points: [0, 0], carry: 0, dealer: Math.floor(Math.random() * 4), hands: [[], [], [], []], trick: [], trump: null, won: [0, 0], turn: -1, can: [], caller: -1, court: null };
   const beads = n => Array.from({ length: TARGET }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('');
   function draw() {
     $('omiUs').textContent = S.points[0]; $('omiThem').textContent = S.points[1]; $('usBeads').innerHTML = beads(S.points[0]); $('themBeads').innerHTML = beads(S.points[1]); $('usTricks').textContent = S.won[0]; $('themTricks').textContent = S.won[1];
-    $('omiTrump').hidden = !S.trump; if (S.trump) $('omiTrump').innerHTML = `${suitIcon(S.trump)}<span>${T.trump}<b>${T.suits[S.trump]}</b>${S.court ? `<em>${T[S.court.kind]}, ${T.names[S.court.seat]}</em>` : ''}</span>`; $('fullCourt').hidden = !(S.fresh && !S.court && S.turn === 0); if ($('fullCourt').hidden) sure = false; $('fullCourt').textContent = sure ? T.fullYes : T.full; table.turn = S.turn;
+    $('omiTrump').hidden = !S.trump; if (S.trump) $('omiTrump').innerHTML = `${suitIcon(S.trump)}<span>${T.trump}<b>${T.suits[S.trump]}</b>${S.court ? `<em>${T[S.court.kind]}, ${T.names[S.court.seat]}</em>` : ''}</span>`; table.turn = S.turn;
     for (const p of [1, 2, 3]) { $(`seat${p}`).classList.toggle('on', S.turn === p); const c = S.caller === p && S.trump ? suitIcon(S.trump) : ''; if ($(`seat${p}`).lastElementChild.innerHTML !== c) $(`seat${p}`).lastElementChild.innerHTML = c; }
     // Cards keep their element, so they slide to their new places instead of jumping.
     const mine = S.turn === 0, h = S.hands[0], keep = new Set(h); hand.classList.toggle('on', mine); for (const [c, b] of made) if (!keep.has(c)) { made.delete(c); b.remove(); }
     h.forEach((c, i) => { let b = made.get(c); if (!b) { b = document.createElement('button'); b.className = 'playing fresh'; b.setAttribute('aria-label', name(c)); b.append(cardPicture(c)); b.onclick = () => { if (answer && S.turn === 0 && S.can.includes(c)) answer(c); }; made.set(c, b); hand.append(b); setTimeout(() => b.classList.remove('fresh'), 40 + i * 45); } b.style.setProperty('--k', i - (h.length - 1) / 2); b.style.setProperty('--d', Math.abs(i - (h.length - 1) / 2)); b.style.zIndex = i + 1; b.disabled = !(mine && S.can.includes(c)); });
   }
   const sort = h => h.sort((a, b) => ORDER[a.s] - ORDER[b.s] || b.r - a.r);
-  $('call').innerHTML = `<p>${T.call}</p>` + SUITS.map(s => `<button data-s="${s}">${suitIcon(s)}<b>${T.suits[s]}</b></button>`).join('') + `<button id="halfCourt" aria-pressed="false"><b>${T.half}</b><span>${T.halfText(COURT.half.points)}</span></button>`;
-  $('call').onclick = e => { const b = e.target.closest('button'), s = b?.dataset.s; if (s && answer) answer(s); else if (b) { half = !half; b.setAttribute('aria-pressed', half); } };
-  // Full court: the first press says what it means, the second one means it. Playing a card instead lets it go.
-  $('fullCourt').onclick = () => { if (S.turn !== 0 || !S.fresh || S.court) return; if (!sure) { sure = true; draw(); return say(T.fullText(COURT.full.points), true); } S.court = { seat: 0, kind: 'full' }; draw(); say(S.can.length < S.hands[0].length ? T.follow(T.suits[S.trick[0].card.s]) : T.turn, true); called(); setTimeout(() => { if (alive && $('omiNote').className === 'court') note(''); }, 1500); };
+  $('call').innerHTML = `<p>${T.call}</p>` + SUITS.map(s => `<button data-s="${s}">${suitIcon(s)}<b>${T.suits[s]}</b></button>`).join('');
+  $('call').onclick = e => { const b = e.target.closest('button'), s = b?.dataset.s; if (s && answer) answer(s); };
+  // Everybody may call this court until the time is up. Gives the seat that called it, or -1. The clock stands still while the page is out of sight.
+  const courtTime = kind => new Promise(done => {
+    const box = $('court'), all = THINK[kind] * 1000; let left = all, was = performance.now(), other = -1; for (let k = 0; k < 4 && other < 0; k++) { const i = (S.caller + k) % 4; if (i && dares({ kind, hand: S.hands[i], seat: i, trump: S.trump, caller: S.caller })) other = i; } const at = all * (.62 - Math.random() * .2);
+    box.innerHTML = `<div class="clock"><b></b></div><p><b>${kind === 'half' ? T.askHalf : T.askFull}</b><span>${T[`${kind}Text`](COURT[kind].points)}</span></p><button class="main" data-c="1">${T[kind]}</button><button class="plain" data-c="0">${T.noCourt}</button>`; const ring = box.firstElementChild, num = ring.firstElementChild;
+    const show = () => { ring.style.setProperty('--p', left / all); const n = String(Math.max(1, Math.ceil(left / 1000))); if (num.textContent !== n) { num.textContent = n; ring.classList.toggle('last', left < 3100); if (left < 3100) sfx.card(); } }, end = v => { clearInterval(tick); box.hidden = true; box.onclick = null; done(v); };
+    const tick = setInterval(() => { const now = performance.now(), dt = now - was; was = now; if (!alive) return end(-1); if (document.hidden) return; left -= Math.min(dt, 400); if (other > 0 && left < at) return end(other); if (left <= 0) return end(-1); show(); }, 60);
+    box.onclick = e => { const c = e.target.closest('button')?.dataset.c; if (c) end(c === '1' ? 0 : other > 0 ? other : -1); }; show(); say(T.courtTime); box.hidden = false;
+  });
   const called = () => { const c = S.court; note(`<b>${T[c.kind]}</b><span>${T.courtBy(T.names[c.seat], c.kind, COURT[c.kind].tricks)}</span>`, 'court'); sfx.card(); };
 
   async function deal(d, from) { for (let k = 1; k <= 4 && alive; k++) { const i = (S.dealer + k) % 4; table.deal(S.dealer, i, 4); sfx.card(); await wait(170); } if (!alive) return; await wait(330); S.hands.forEach((h, i) => h.push(...d.slice(from + i * 4, from + 4 + i * 4))); sort(S.hands[0]); draw(); }
   (async () => {
     table.open(); draw(); await wait(500); if (alive) talk(3, 'start');
     while (alive && Math.max(...S.points) < TARGET) {
-      S.dealer = (S.dealer + 1) % 4; const caller = S.caller = (S.dealer + 1) % 4, d = deck(), played = []; S.trump = null; S.court = null; S.fresh = false; half = false; S.won = [0, 0]; S.trick = []; S.turn = -1; S.hands = [[], [], [], []]; table.clear(); draw(); say(S.dealer ? T.deals(T.names[S.dealer]) : T.youDeal); await deal(d, 0); if (!alive) return; await wait(300); if (!alive) return;
-      if (caller === 0) { say(''); $('halfCourt').setAttribute('aria-pressed', false); $('call').hidden = false; $('call').querySelector('button').focus({ preventScroll: true }); S.trump = await ask(); $('call').hidden = true; if (half) S.court = { seat: 0, kind: 'half' }; } else { S.turn = caller; draw(); say(T.wait(T.names[caller])); await wait(1200); S.trump = callTrump(S.hands[caller]); S.turn = -1; if (dares({ kind: 'half', hand: S.hands[caller], seat: caller, trump: S.trump, caller })) S.court = { seat: caller, kind: 'half' }; }
+      S.dealer = (S.dealer + 1) % 4; const caller = S.caller = (S.dealer + 1) % 4, d = deck(), played = []; S.trump = null; S.court = null; S.won = [0, 0]; S.trick = []; S.turn = -1; S.hands = [[], [], [], []]; table.clear(); draw(); say(S.dealer ? T.deals(T.names[S.dealer]) : T.youDeal); await deal(d, 0); if (!alive) return; await wait(300); if (!alive) return;
+      if (caller === 0) { say(''); $('call').hidden = false; $('call').querySelector('button').focus({ preventScroll: true }); S.trump = await ask(); $('call').hidden = true; } else { S.turn = caller; draw(); say(T.wait(T.names[caller])); await wait(1200); S.trump = callTrump(S.hands[caller]); S.turn = -1; }
       if (!alive) return; draw(); note(`${suitIcon(S.trump)}<b>${T.suits[S.trump]}</b><span>${T.called(T.names[caller])}</span>`, 'call'); say(''); await wait(1300); if (!alive) return; note('');
-      if (S.court) { const out = (caller + 2) % 4; S.hands[out] = []; if (out) table.rest(out); draw(); called(); await wait(2100); if (!alive) return; note(''); }
-      else { await deal(d, 16); if (!alive) return; await wait(350); S.fresh = true; for (let k = 0; k < 4 && !S.court; k++) { const i = (caller + k) % 4; if (i && dares({ kind: 'full', hand: S.hands[i], seat: i, trump: S.trump, caller })) { S.court = { seat: i, kind: 'full' }; draw(); called(); await wait(2100); if (!alive) return; note(''); } } } let lead = caller;
+      const court = async kind => { const seat = await courtTime(kind); if (!alive || seat < 0) return; S.court = { seat, kind }; if (kind === 'half') { const out = (seat + 2) % 4; S.hands[out] = []; if (out) table.rest(out); } say(''); draw(); called(); await wait(2100); note(''); };
+      await court('half'); if (!alive) return; if (!S.court) { await deal(d, 16); if (!alive) return; await wait(350); if (alive) await court('full'); if (!alive) return; } let lead = first(caller, S.court);
       for (let t = 0; t < (S.court?.kind === 'half' ? 4 : 8) && alive && !(S.court && over(S.won, S.court)); t++) {
         S.trick = [];
         for (let k = 0, i = lead; k < (S.court?.kind === 'half' ? 3 : 4); k++, i = next(i, S.court)) {
           const h = S.hands[i]; S.turn = i; S.can = legal(h, S.trick); let c;
-          if (i === 0) { say(S.can.length < h.length ? T.follow(T.suits[S.trick[0].card.s]) : T.turn, true); draw(); c = await ask(); S.fresh = false; } else { say(T.wait(T.names[i])); draw(); await wait(620 + Math.random() * 380); c = choose({ hand: h, trick: S.trick, trump: S.trump, seat: i, played, caller, court: S.court }); }
+          if (i === 0) { say(S.can.length < h.length ? T.follow(T.suits[S.trick[0].card.s]) : T.turn, true); draw(); c = await ask(); } else { say(T.wait(T.names[i])); draw(); await wait(620 + Math.random() * 380); c = choose({ hand: h, trick: S.trick, trump: S.trump, seat: i, played, caller, court: S.court }); }
           if (!alive) return; h.splice(h.indexOf(c), 1); S.trick.push({ seat: i, card: c }); table.play(i, c); sfx.card(); S.turn = -1; draw(); if (c.s === S.trump && S.trick[0].card.s !== S.trump && winner(S.trick, S.trump).seat === i && Math.random() < .5) talk(i, 'cut');
         }
         await wait(380); if (!alive) return; const w = winner(S.trick, S.trump); S.won[w.seat % 2]++; lead = w.seat; played.push(...S.trick.map(p => p.card)); table.best(w.seat); draw(); say(w.seat ? T.took(T.names[w.seat]) : T.youTook); if (w.seat === 0 && Math.random() < .35) talk(2, 'praise'); await wait(1050); if (!alive) return; table.take(w.seat); sfx.card(); await wait(330);
@@ -59,11 +67,11 @@ export function openOmi({ table, say: speak, result }) {
   view.onpointerup = view.onpointercancel = e => { touches.delete(e.pointerId); grab = null; if (!touches.size) view.dataset.grab = ''; }; view.onwheel = e => { e.preventDefault(); seat.lean(Math.exp(e.deltaY * .0009)); };
   const keys = e => {
     if (document.body.dataset.screen !== 'omi' || e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.toLowerCase(), look = { a: [-60, 0], d: [60, 0], w: [0, -45], s: [0, 45] }[k]; if (look) { seat.turn(...look); return e.preventDefault(); }
-    const list = $('call').hidden ? S.hands[0].map(c => made.get(c)) : [...$('call').querySelectorAll('button')]; if (k >= '1' && k <= '8') { const b = list[k - 1]; if (b && !b.disabled) b.click(); return; }
+    const list = !$('court').hidden ? [...$('court').querySelectorAll('button')] : $('call').hidden ? S.hands[0].map(c => made.get(c)) : [...$('call').querySelectorAll('button')]; if (k >= '1' && k <= '8') { const b = list[k - 1]; if (b && !b.disabled) b.click(); return; }
     const move = { arrowleft: -1, arrowright: 1 }[k]; if (!move) return; const open = list.filter(b => b && !b.disabled); if (!open.length) return; const at = open.indexOf(document.activeElement); open[at < 0 ? (move > 0 ? 0 : open.length - 1) : (at + move + open.length) % open.length].focus({ preventScroll: true }); e.preventDefault();
   }; addEventListener('keydown', keys);
   $('omiFace').onclick = () => seat.back(); $('omiTop').onclick = () => { seat.toAbove = seat.toAbove ? 0 : 1; if (seat.toAbove) seat.back(); $('omiTop').setAttribute('aria-pressed', !!seat.toAbove); };
-  hand.innerHTML = ''; note(''); $('omiAgain').hidden = $('fullCourt').hidden = $('call').hidden = $('omiFace').hidden = true; $('omiTop').setAttribute('aria-pressed', false);
+  hand.innerHTML = ''; note(''); $('omiAgain').hidden = $('court').hidden = $('call').hidden = $('omiFace').hidden = true; $('omiTop').setAttribute('aria-pressed', false);
   return {
     seat, S, table, choose: v => answer?.(v), get waiting() { return !!answer; },
     // Once a frame. spot(point): where that is on the screen.

@@ -1,4 +1,5 @@
 // Signs for the maps: every place has its own colour and picture. The pictures are 24 wide and white.
+import { NY } from './calendar.js';
 const DISC = (x, y, r) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0z`;
 // colour, white shape, lines (drawn 2 wide), and holes in the colour of the sign
 const SIGN = {
@@ -27,7 +28,7 @@ const SIGN = {
   atm: ['#3f7fd6', 'M2 5.500h20v13H2z', '', DISC(12, 12, 3.200) + 'M4.200 8h2.300v2H4.200zM17.500 14h2.300v2h-2.300z'],
   cake: ['#e58aa0', 'M4 12.500a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2V21H4zM11 5.500h2v5h-2zM12 1.500c1.500 1.700 1.500 3.200 0 3.500-1.500-.3-1.500-1.800 0-3.500z', '', ''],
   cracker: ['#e0a21f', 'M12 1.500l2 6 6-2.500-3 5.700 5.500 2.800-6.200 1.300 1.500 6.200L12 17l-5.800 4 1.500-6.200L1.500 13.500 7 10.700 4 5l6 2.500z', '', ''],
-  santa: ['#d8342a', 'M5 16c0-7 3-12 9-12 3 0 5 2 5.500 5L16 8.500c1.500 2 2.500 4.500 2.700 7.500zM3.500 16.500h16.500v4H3.500z' + DISC(20, 10.500, 2), '', ''],
+  santa: NY ? ['#2f56b8', 'M11 3.500L18.500 19.500H3.500z' + DISC(11, 3.500, 2), '', 'M6.500 13.500h9l1 2.200H5.500z'] : ['#d8342a', 'M5 16c0-7 3-12 9-12 3 0 5 2 5.500 5L16 8.500c1.500 2 2.500 4.500 2.700 7.500zM3.500 16.500h16.500v4H3.500z' + DISC(20, 10.500, 2), '', ''],
   dot: ['#c98a4a', DISC(12, 12, 5), '', ''],
 };
 SIGN.clinic = SIGN.hospital; SIGN.halt = SIGN.bus; SIGN.keeper = SIGN.work;

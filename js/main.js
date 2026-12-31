@@ -52,7 +52,7 @@ import { Season } from './season.js';
 import { Shops } from './shops.js';
 import { Hospital } from './hospital.js';
 import { indoors } from './clinic.js';
-import { SEASON } from './calendar.js';
+import { SEASON, NY } from './calendar.js';
 import { CROWD } from './models.js';
 import { Mirror, MIRROR } from './mirror.js';
 import { choices, tip } from './looks.js';
@@ -514,7 +514,7 @@ function frame(ms) {
   cabs?.roof(rain.m.material.uniforms.roof.value); rain.update(state === 'paused' ? 0 : dt, story.wet, camera.position, () => sfx.thunder()); draw(dt);
 }
 // The music that suits what is going on.
-const tune = () => season?.on && (state === 'title' || state === 'shop' && shopFrom === 'title' || season.music() && ['play', 'talk'].includes(state) && left == null && !story.busy) ? 'xmas' : state === 'film' ? shared.night.value > .4 ? 'title' : 'wadiya' : state === 'sport' ? sport === 'race' && table?.wheel ? 'rush' : 'drive' : state === 'title' || state === 'shop' && shopFrom === 'title' ? 'title' : seat || state === 'menu' ? 'wadiya' : left != null || law?.stars || story.runners?.length || story.timer != null ? 'rush' : me.vehicle && Math.abs(me.vehicle.speed) > 1 ? (drove = now, 'drive') : me.vehicle && now - drove < 12 ? 'drive' : shared.night.value > .55 ? 'night' : 'walk'; let drove = -99;
+const tune = () => season?.on && (state === 'title' || state === 'shop' && shopFrom === 'title' || season.music() && ['play', 'talk'].includes(state) && left == null && !story.busy) ? SEASON : state === 'film' ? shared.night.value > .4 ? 'title' : 'wadiya' : state === 'sport' ? sport === 'race' && table?.wheel ? 'rush' : 'drive' : state === 'title' || state === 'shop' && shopFrom === 'title' ? 'title' : seat || state === 'menu' ? 'wadiya' : left != null || law?.stars || story.runners?.length || story.timer != null ? 'rush' : me.vehicle && Math.abs(me.vehicle.speed) > 1 ? (drove = now, 'drive') : me.vehicle && now - drove < 12 ? 'drive' : shared.night.value > .55 ? 'night' : 'walk'; let drove = -99;
 function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(quality.ratio); renderer.setSize(w, h, false); if (season?.on) season.bulbs.high.value = renderer.getDrawingBufferSize(new THREE.Vector2()).y / 2; { const s = renderer.getDrawingBufferSize(new THREE.Vector2()); film.size(s.x, s.y); } camera.aspect = w / h; camera.updateProjectionMatrix(); }
 
 function enter(kind) {
@@ -606,7 +606,7 @@ function railSounds(b) {
 function playOpen() { enter('open'); story.begin(); if (save.seen && save.intro) return; opening(!save.seen); }
 // The letter, and for somebody new the train as well.
 function opening(fresh) { const { x, z, h } = me.body; story.playScene(async s => { if (fresh !== true || !save.intro) await s.backstory(); if (fresh === true) await s.arrival(); else { s.toPlay(x, z, h); await s.fade(false); } }).then(() => { if (state !== 'play') return; if (fresh !== true) return; popup(SAY.free); setTimeout(() => { if (state === 'play' && !story.busy) popup(SAY.bang); }, 2600); }); }
-const labels = () => { $('wish').hidden = !SEASON; if (SEASON) $('wish').textContent = XMAS.wish[SEASON]; $('storyGo').textContent = save.seen ? LIFE.goOn : LIFE.play; $('lang').textContent = T.lang; $('lang2').firstElementChild.textContent = T.langWord; for (const b of $('lang2').lastElementChild.children) b.className = b.lang === save.lang ? 'on' : ''; $('pName').textContent = save.name || NAMES.hero; $('storyQuit').textContent = SAY.quit; { const t = LIFE.rename(save.name || NAMES.hero); $('rename').title = t; $('rename').setAttribute('aria-label', t); } $('dress').lastElementChild.textContent = LOOK.open; $('hat').lastElementChild.textContent = choices().hat === 'none' ? LOOK.hatOn : LOOK.hatOff; };
+const labels = () => { $('wish').hidden = !SEASON; if (SEASON) { $('wish').textContent = XMAS.wish[SEASON]; $('wish').classList.toggle('year', NY); } $('storyGo').textContent = save.seen ? LIFE.goOn : LIFE.play; $('lang').textContent = T.lang; $('lang2').firstElementChild.textContent = T.langWord; for (const b of $('lang2').lastElementChild.children) b.className = b.lang === save.lang ? 'on' : ''; $('pName').textContent = save.name || NAMES.hero; $('storyQuit').textContent = SAY.quit; { const t = LIFE.rename(save.name || NAMES.hero); $('rename').title = t; $('rename').setAttribute('aria-label', t); } $('dress').lastElementChild.textContent = LOOK.open; $('hat').lastElementChild.textContent = choices().hat === 'none' ? LOOK.hatOn : LOOK.hatOff; };
 function tipHat() { if (hop || chore || state === 'sport') return; const l = tip(); store(); walker.dress(l); story.newLook(l); sfx.swish(); labels(); }
 
 // Yes or no to an offer.

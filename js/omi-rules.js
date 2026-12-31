@@ -23,12 +23,13 @@ export function score(won, caller, carry) {
 // Courts. half: with the first four cards alone, without the partner, all four tricks. full: with all eight cards and the partner, all eight tricks.
 // The one who calls says so before playing a card. If one trick is lost it is over, and the other pair gets the points.
 export const COURT = { half: { tricks: 4, points: 2 }, full: { tricks: 8, points: 4 } };
+export const first = (caller, court) => court?.kind === 'half' && caller === (court.seat + 2) % 4 ? (caller + 1) % 4 : caller; // who leads: the one who called trumps, unless that one sits this hand out
 export const over = (won, court) => won[1 - court.seat % 2] > 0 || won[court.seat % 2] === COURT[court.kind].tricks;
 export function courtScore(won, court, carry) { const own = court.seat % 2, made = won[own] === COURT[court.kind].tricks; return { pair: made ? own : 1 - own, points: COURT[court.kind].points + carry, carry: 0, made }; }
 export const next = (seat, court) => { const n = (seat + 1) % 4; return court?.kind === 'half' && n === (court.seat + 2) % 4 ? (n + 1) % 4 : n; };
 
 // How often a court would be made, when the cards nobody has seen are dealt out again and again. Used by the others before they dare.
-export function chance({ kind, hand, seat, trump, caller, lead = caller, tries = 50, rnd = Math.random }) {
+export function chance({ kind, hand, seat, trump, caller, lead = first(caller, { seat, kind }), tries = 50, rnd = Math.random }) {
   const rest = deck(() => 0).filter(c => !hand.some(h => h.s === c.s && h.r === c.r)), n = hand.length, court = { seat, kind }; let made = 0;
   for (let t = 0; t < tries; t++) {
     for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
