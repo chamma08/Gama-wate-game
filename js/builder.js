@@ -373,10 +373,11 @@ function dress(mat, world) {
         // Living things: fur, cloth with folds, skin, hair and thick hide. bumpy is the height of the surface, in metres.
         float grainy=0.; if(k>=24&&k<29){ float px=length(fwidth(vO)); grainy=1.-smoothstep(.0015,.012,px); float far=1.-smoothstep(.01,.06,px);
           if(k==24){
-            // Combed animal fur + UE5 backlit velvet Fresnel rim scatter
-            float h=vn(vec2(vO.x*155.+vO.y*64.,vO.z*74.-vO.y*42.))+vn(vec2(vO.x*72.-vO.y*155.,vO.z*66.+vO.x*22.));
-            bumpy=h*.0028*grainy;
-            diffuseColor.rgb*=1.+grainy*(h-1.)*.42+far*(vn(vO.zy*17.+vO.x*9.)-.5)*.20;
+            // A short coat that lies back and down: fine hairs in little locks, side by side with a second set where the body faces forwards or up.
+            vec3 fn=abs(normalize(vON+1e-5)); float al=vO.y+vO.z, cr=vO.y-vO.z, lie=smoothstep(.35,.75,fn.x), lock=vn(vec2(cr*46.+vO.x*30.,al*21.)), sw=(lock-.5)*.010;
+            float hs=vn(vec2((cr+sw)*430.,al*46.))*.6+vn(vec2((cr+sw)*190.,al*30.+7.))*.4, hx=vn(vec2((vO.x+sw)*600.,al*46.))*.6+vn(vec2((vO.x+sw)*260.,al*30.+7.))*.4, h=mix(hx,hs,lie);
+            bumpy=(h*.0008+lock*.0006)*grainy;
+            diffuseColor.rgb*=1.+grainy*(h-.5)*.46+far*(lock-.5)*.20+far*(vn(vO.zy*9.+vO.x*5.)-.5)*.12;
             float furRim=pow(max(0.,1.-abs(dot(ev,wnrm))),3.1);
             float backSun=.35+.65*max(0.,dot(-ev,uSunDir));
             glowing+=diffuseColor.rgb*(uSun*.26*backSun+uSky*.12)*furRim*(1.-uNight*.8);
@@ -406,9 +407,9 @@ function dress(mat, world) {
           else if(k==28){
             // Elephant / thick hide: deep leather wrinkles with dusty earth crevice fill & waxy ridge relief
             vec2 u=vec2(vO.z*9.+vO.x*7.,vO.y*13.); vec2 e=vec2(vn(u*.7),vn(u*.7+9.));
-            float a=abs(vn(u+e*1.6)-.5), d=abs(vn(u*vec2(2.7,2.1)+e.yx*2.)-.5), w=smoothstep(0.,.11,a)*.55+smoothstep(0.,.14,d)*.45;
-            float near=1.-smoothstep(.004,.022,px); bumpy=w*.014*near; hideRidge=w;
-            diffuseColor.rgb*=(1.+far*(w-.85)*.58)*(1.+far*(fbm(u*.35)-.5)*.38);
+            float a=abs(vn(u+e*1.6)-.5), d=abs(vn(u*vec2(2.7,2.1)+e.yx*2.)-.5), w=smoothstep(0.,.2,a)*.5+smoothstep(0.,.24,d)*.5;
+            float near=1.-smoothstep(.004,.022,px); float fine=vn(u*7.)*.6+vn(u*17.)*.4; bumpy=(w*.0055+fine*.0022)*near; hideRidge=w;
+            diffuseColor.rgb*=(1.+far*(w-.8)*.36+near*(fine-.5)*.16)*(1.+far*(fbm(u*.35)-.5)*.38);
             diffuseColor.rgb=mix(diffuseColor.rgb, vec3(.40,.33,.25), (1.-w)*.24*far);
           }
           else {

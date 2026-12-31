@@ -21,4 +21,6 @@ The recordings in `voice/` are shared under the same CC BY-SA 4.0 licence. The c
 
 **The three-wheeler, the motorbike and the bus** (`art/models/`): modelled for this game in [Blender](https://www.blender.org) by the scripts in `tools/models/`, and packed with [glTF Transform](https://gltf-transform.dev) and [meshoptimizer](https://github.com/zeux/meshoptimizer), both MIT licence. No downloaded model was used.
 
+**The animals** (`art/models/animals.glb`, and `animals_1.glb` for phones): sculpted for this game in code, by `tools/models/animals.mjs`, and packed with the same two tools. No downloaded model was used.
+
 **Everything else** (all other models, other textures, music and sound effects) is drawn or played by the code in this repository.

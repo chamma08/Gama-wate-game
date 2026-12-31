@@ -4,6 +4,7 @@ import { Builder, M, gloss } from './builder.js';
 import { PHONE } from './lod.js';
 import { lean } from './lean.js';
 import { moreKinds, COATS, DYE, TRIM } from './species.js';
+import { body, sculpted, tint, bits as details } from './wild.js';
 
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, k) => a + (b - a) * k, soft = (a, b, v) => { const k = clamp((v - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); }, near = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
@@ -31,6 +32,8 @@ export const KIND = {
 };
 
 moreKinds(KIND);
+// Toes that stay flat on the ground when a dog or a cat sits or lies down. Only the sculpted bodies have them.
+for (const [k, x, f, h] of [['dog', [.068, .072], [.028, .193], [.028, -.22]], ['cat', [.038, .04], [.014, .106], [.013, -.122]]]) for (const [q, s] of [['L', -1], ['R', 1]]) KIND[k].bones.push(['fd' + q, 'fc' + q, s * x[0], ...f], ['hd' + q, 'hc' + q, s * x[1], ...h]);
 
 // Distance to one tapered limb.
 const limb = (f, x, y, z) => { const w = f[10] ?? 1, ax = f[1], ay = f[2], az = f[3], bx = f[4] - ax, by = f[5] - ay, bz = f[6] - az, h = clamp(((x - ax) * bx + (y - ay) * by + (z - az) * bz) / (bx * bx + by * by + bz * bz + 1e-9), 0, 1), dx = (x - ax - bx * h) / w, dy = y - ay - by * h, dz = z - az - bz * h; return (Math.sqrt(dx * dx + dy * dy + dz * dz) - f[7] - (f[8] - f[7]) * h) * Math.min(1, w); };
@@ -63,13 +66,14 @@ const COAT = { ...COATS,
 };
 export function dye(kind, geo, coat) {
   const [base, pale, back, dark] = COAT[coat].map(C), P = geo.attributes.position, N = geo.attributes.normal, out = new Float32Array(P.count * 3), c = new THREE.Color(), I = geo.attributes.skinIndex, W = geo.attributes.skinWeight, ears = kind === 'elephant' ? KIND.elephant.bones.flatMap(([n], i) => n === 'eL' || n === 'eR' ? [i] : []) : [];
+  const marks = geo.userData.marks, touch = marks && tint(kind, coat);
   for (let i = 0; i < P.count; i++) {
     const x = P.getX(i), y = P.getY(i), z = P.getZ(i), ny = N.getY(i); c.copy(base);
-    if (DYE[kind]) DYE[kind](c, x, y, z, ny, { pale, back, dark, coat, ear: ears.length ? [0, 1, 2, 3].reduce((s, k) => s + (ears.includes(I.getComponent(i, k)) ? W.getComponent(i, k) : 0), 0) : 0 });
+    if (DYE[kind]) DYE[kind](c, x, y, z, ny, { pale, back, dark, coat, fine: !!marks, ear: ears.length ? [0, 1, 2, 3].reduce((s, k) => s + (ears.includes(I.getComponent(i, k)) ? W.getComponent(i, k) : 0), 0) : 0 });
     else if (kind === 'dog') { c.lerp(back, soft(.2, .95, ny) * .75 * soft(.36, .5, y)); const under = Math.max(soft(-.25, -.8, ny) * soft(.25, .32, y), soft(.1, .03, y) * .95, soft(.17, .24, z) * soft(.5, .42, y) * soft(.3, .36, y) * soft(.075, .035, Math.abs(x)) * .95); c.lerp(pale, under); if (z > .3) { c.lerp(pale, soft(.63, .605, y) * .7); c.lerp(dark, soft(.43, .485, z) * (coat === 'white' ? .5 : .85)); } if (y > .5 && z < -.2) c.lerp(pale, soft(.63, .67, y) * .8); if (coat === 'white' && blotch(x, y, z, 11, 1.3) > .55) c.set('#a8642f'); if (coat === 'black' && z > .3 && y < .625 && y > .59) c.lerp(C('#a8642f'), .6); }
     else if (kind === 'cow') { c.lerp(back, soft(.3, 1, ny) * .35 + soft(.25, .5, z) * soft(1.15, 1.3, y) * .5); c.lerp(pale, soft(-.2, -.8, ny) * soft(.5, .7, y) * .9); c.lerp(back, soft(.5, .2, y) * .45); if (y < .085) c.set('#2b211b'); if (z > .8) { c.lerp(pale, soft(1.06, 1.12, z) * .8); c.lerp(dark, soft(1.175, 1.215, z) * .9); } if (z < -.8 && y < .5) c.lerp(dark, .85); if (coat === 'brown' && blotch(x, y, z, 4.2, .4) > .75) c.lerp(pale, .85); }
     else { c.lerp(back, soft(.4, 1, ny) * .5); c.lerp(pale, soft(-.2, -.8, ny) * .8); if (y < .045) c.set('#33271f'); if (z > .36) c.lerp(dark, soft(.47, .52, z) * .55); if (blotch(x, y, z, 8, coat === 'kid' ? .2 : 2.1) > .7) c.lerp(coat === 'kid' ? pale : C('#8a5a36'), .85); }
-    const k = .94 + .12 * Math.abs(Math.sin(x * 91 + y * 57 + z * 73)); out[i * 3] = c.r * k; out[i * 3 + 1] = c.g * k; out[i * 3 + 2] = c.b * k;
+    touch?.(c, marks, i); const k = .94 + .12 * Math.abs(Math.sin(x * 91 + y * 57 + z * 73)); out[i * 3] = c.r * k; out[i * 3 + 1] = c.g * k; out[i * 3 + 2] = c.b * k;
   }
   const g = new THREE.BufferGeometry(); for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]); g.setAttribute('color', new THREE.BufferAttribute(out, 3)); g.setIndex(geo.index); return g;
 }
@@ -83,6 +87,7 @@ function ear(b, root, tip, wide, cup, out, inn) {
 const LID = { cream: '#a58b6c', white: '#c09a78', nanny: '#7d5132' };
 export function trimmings(kind, coat) {
   const [base, pale, back, dark] = COAT[coat], b = new Builder(M.plain), l = new Builder(M.fur), eye = (x, y, z, r, turn) => { for (const s of [-1, 1]) { b.ball(s * x, y, z, r * .82, r * 1.02, r * 1.02, '#4b2814', { m: M.glass, shade: 0, ry: s * turn }).ball(s * (x + r * .16), y, z + r * .24, r * .62, r * .72, r * .72, '#0b0706', { m: M.glass, shade: 0, ry: s * turn }).ball(s * (x + r * .46), y + r * .42, z + r * .74, r * .22, r * .22, r * .22, '#ffffff', { shade: 0 }).ball(s * (x + r * .15), y - r * .34, z + r * .76, r * .1, r * .1, r * .1, '#e8f0ff', { shade: 0 }); l.ball(s * x, y, z, r * .88, r * 1.08, r * 1.06, LID[coat] ?? base, { shade: .3, ry: s * turn }); } };
+  if (sculpted(kind)) { details(kind, coat, LID[coat] ?? base, b, l); return [b.geometry(), l.geometry()]; }
   TRIM[kind]?.({ b, l, eye, ear, coat });
   if (kind === 'dog') { eye(.035, .668, .4, .0105, .5); b.ball(0, .636, .5, .0165, .0125, .011, '#120d0c', { m: M.glass, shade: 0 }); for (const s of [-1, 1]) ear(b, [s * .034, .692, .335], [s * .066, .762, .352], .0205, .01, coat === 'white' ? '#a8642f' : back, '#8a5a48'); }
   if (kind === 'cow') { eye(.084, 1.215, 1.0, .021, .7); for (const s of [-1, 1]) { b.ball(s * .032, 1.05, 1.262, .014, .012, .008, '#120d0c', { shade: 0 }); ear(b, [s * .085, 1.27, .87], [s * .27, 1.2, .85], .05, .025, base, '#b98a78'); let q = [s * .05, 1.33, .88]; [[.1, 1.4, .87], [.14, 1.47, .88], [.145, 1.54, .91], [.115, 1.6, .94]].forEach(([x, y, z], i) => { b.rod(q, [s * x, y, z], .026 - i * .005, i > 2 ? '#3a2f28' : '#b7a98c', { m: M.leather }); q = [s * x, y, z]; }); } }
@@ -90,7 +95,7 @@ export function trimmings(kind, coat) {
   return [b.geometry(), l.geometry()];
 }
 
-const bodies = new Map(), tinted = (kind, coat) => made(kind + coat, () => dye(kind, made(kind, () => grow(KIND[kind])), coat)); export const made = (key, make) => { if (!bodies.has(key)) bodies.set(key, make()); return bodies.get(key); };
+const bodies = new Map(), tinted = (kind, coat) => made(kind + coat, () => dye(kind, made(kind, () => body(kind, KIND[kind].m) ?? grow(KIND[kind])), coat)); export const made = (key, make) => { if (!bodies.has(key)) bodies.set(key, make()); return bodies.get(key); };
 const euler = new THREE.Euler(), quat = new THREE.Quaternion();
 
 export class Beast {
@@ -110,9 +115,9 @@ export class Beast {
       const feed = this.eat > 0, bob = Math.sin(t * 6) * .05; P.y = .115; set('hips', -1.12 + breath * .01); set('spine', .1); set('chest', .1); set('neck', .5, G * .5 + idle); set('head', .42 + (feed ? bob : 0), G * .5 + idle * 1.4, Math.sin(t * .37) * .08);
       for (const k of ['L', 'R']) { const s = k === 'L' ? -1 : 1, up = feed && k === 'R'; if (this.out > 0 && k === 'R') { set('ha' + k, -.82, 0, s * .22); set('hb' + k, 1.18); set('hc' + k, .74); set('faR', -.55, 0, .05); set('fbR', -.35); set('fcR', .1); continue; } set('ha' + k, -.82, 0, s * .22); set('hb' + k, 1.18); set('hc' + k, .74); set('fa' + k, up ? .05 : .62, 0, up ? -.2 : s * .1); set('fb' + k, up ? -2.1 + bob : -.72); set('fc' + k, up ? -.4 : .5); } set('t1', 1.0); set('t2', .1, .25 + Math.sin(t * .8) * .1); set('t3', -.25, .3 + Math.sin(t * .8 - .6) * .2);
     } else if (pose === 'sit' || pose === 'lie' || pose === 'sleep') { // dogs and cats
-      const lie = pose !== 'sit', tip = lie ? -.06 : -.66; P.y = (lie ? .112 : .175) * S; P.z += lie ? 0 : -.02 * S; set('hips', tip, 0, lie ? .1 : 0); set('spine', lie ? .02 : .08, lie ? .14 : 0); set('chest', lie ? .06 : .06, lie ? .12 : 0);
-      for (const k of ['L', 'R']) { const s = k === 'L' ? -1 : 1; if (lie) { set('fa' + k, 1.18, 0, s * .12); set('fb' + k, -2.62, s * -.1); set('fc' + k, 1.2); set('ha' + k, -1.12, 0, s * .3); set('hb' + k, 2.0); set('hc' + k, -2.1); } else { set('fa' + k, .55 + s * .03, 0, s * .03); set('fb' + k, -.05); set('fc' + k, .1); set('ha' + k, -.5, 0, s * .3); set('hb' + k, 1.32); set('hc' + k, -1.62); } }
-      if (pose === 'sleep') { set('neck', 1.12, .38, .1); set('head', -.92, .3, .22); } else if (this.dip > 0) { set('neck', .92 + tug * .12, Math.sin(t * 1.3) * .08); set('head', .32 - tug * .22, 0, Math.sin(t * 2.1) * .14); } else { set('neck', lie ? .02 : .42, G * .45); set('head', lie ? .06 : .24 + idle * .4, G * .5 + idle * .5); } set('t1', lie ? -.72 : -.3); set('t2', lie ? -.8 : -.75, lie ? .5 : .2); set('t3', -.35, lie ? .7 : .3);
+      const lie = pose !== 'sit', tip = lie ? -.05 : -.9; P.y = (lie ? pose === 'sleep' ? .112 : .118 : .132) * S; P.z += lie ? 0 : .05 * S; set('hips', tip, 0, 0); set('spine', lie ? .02 : .08, lie ? .14 : 0); set('chest', lie ? .06 : .06, lie ? .12 : 0);
+      for (const k of ['L', 'R']) { const s = k === 'L' ? -1 : 1; if (lie) { set('fa' + k, .76, 0, s * .06); set('fb' + k, -2.2 + s * .02, s * -.06); set('fc' + k, .05); set('fd' + k, 1.38); set('ha' + k, -1.15, s * .16, s * .1); set('hb' + k, 1.45); set('hc' + k, -1.75); set('hd' + k, 1.5); } else { set('fa' + k, .72 + s * .03, 0, s * .03); set('fb' + k, -.05); set('fc' + k, .1); set('ha' + k, -.4, s * .2, s * .1); set('hb' + k, 1.4); set('hc' + k, -1.6); set('hd' + k, 1.5); } }
+      if (pose === 'sleep') { set('neck', 1.3, .42, .1); set('head', -1.02, .34, .2); } else if (this.dip > 0) { set('neck', .92 + tug * .12, Math.sin(t * 1.3) * .08); set('head', .32 - tug * .22, 0, Math.sin(t * 2.1) * .14); } else { set('neck', lie ? .02 : .42, G * .45); set('head', lie ? .06 : .24 + idle * .4, G * .5 + idle * .5); } if (cat) { set('t1', lie ? -.72 : .3, .35); set('t2', lie ? -.2 : -.3, .8); set('t3', lie ? -.5 : -.62, 1); } else { set('t1', lie ? -1.4 : -.32, lie ? .3 : .1); set('t2', lie ? -.12 : -.32, .4); set('t3', -.8, .4); }
     } else {
       const q = this.move, sp = speed, run = dog ? soft(2, 5, sp) : soft(1.5, 4, sp), A = q * (big ? .27 : dog || ape ? .42 + run * .32 : bull ? .3 + run * .22 : .36 + run * .2), J = big ? .62 : 1, f = this.step, beat = run > .5 ? { fL: 0, fR: .5, hL: .5, hR: 0 } : { hL: 0, fL: .25, hR: .5, fR: .75 };
       for (const k of ['L', 'R']) { const a = f + beat['f' + k] * 6.283, h = f + beat['h' + k] * 6.283, up = Math.max(0, Math.cos(a)), lift = Math.max(0, Math.cos(h)); set('fa' + k, -Math.sin(a) * A + .05 * q); set('fb' + k, up * A * 1.7 * J); set('fc' + k, up * A * .9 * J); set('ha' + k, -Math.sin(h) * A * .9 - lift * A * .5); set('hb' + k, lift * A * 1.7 * J); set('hc' + k, -lift * A * 1.3 * J); }
