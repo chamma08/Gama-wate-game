@@ -2,7 +2,9 @@
 // x runs east, z runs south, and the sea is to the south.
 import { dressRow, dressHouse, dressHotel, advertMesh, halos, pane, door, cooler, pipe } from './facade.js';
 import * as THREE from 'three';
-import { painted } from './lod.js';
+import { PHONE, eye, painted } from './lod.js';
+import { Palms } from './palms.js';
+import { leafy } from './flora.js';
 import { air } from './light.js';
 import { UNFILM, onFilm } from './film.js';
 import { Builder, M, random, pick, paint, paintTwoSided, gloss, shared, bake, still, settled } from './builder.js';
@@ -426,7 +428,7 @@ export function buildTown(scene, { modest } = {}) {
     add(b); scene.add(still(flags.mesh({ cast: false, material: paintTwoSided }))); }
 
   const oak = treeModel(); hedge(scene, oak[1][1], bushes);
-  const coco = palmModel(); for (const [parts, list] of [[coco, palms], [oak, trees]]) for (const [g, m] of parts) scatter(scene, g, m, list);
+  const lite = PHONE || !!modest, grove = new Palms(scene, palms, { bark: paint, leaf: palmLeaf(), near: lite ? null : leafy(), lite, wild: p => Math.abs(p.x) > 128, tight: p => p.z > 100 && (Math.abs(p.x - WADIYA.x) < 17 || Math.abs(p.x - COURT.x) < 20) }); for (const [g, m] of oak) scatter(scene, g, m, trees);
   scatter(scene, ...riceModel(), rice, false);
   const boardsLit = signMesh(scene, signs), walls = advertMesh(ads); scene.add(still(walls), halos(lamps, shared.night));
   { const areas = new Map(); for (const o of still2) { const k = `${Math.floor(o.position.x / 60)},${Math.floor(o.position.z / 60)}`; if (!areas.has(k)) areas.set(k, new THREE.Group()); areas.get(k).add(o); } for (const box of areas.values()) scene.add(settled(still(bake(box)))); }
@@ -468,7 +470,7 @@ export function buildTown(scene, { modest } = {}) {
 
   return {
     workshop,
-    foliage: { palm: coco[1][0], tree: oak[1][0] }, turf, clinic, branch, boxes, plot, shades, posts, holes, crowd: [], water, lake, spots, boards, fronts, near, bounds: { x0: -248, x1: 248, z0: -117.6, z1: 137.5, jetty: JETTY },
+    foliage: { palm: grove, tree: oak[1][0] }, turf, clinic, branch, boxes, plot, shades, posts, holes, crowd: [], water, lake, spots, boards, fronts, near, bounds: { x0: -248, x1: 248, z0: -117.6, z1: 137.5, jetty: JETTY },
     // Road surface under a point: 0 road, 1 pavement, 2 off-road
     surface(x, z) { let kind = lotAt(x, z) ? 1 : 2; for (const e of EDGES) { const d = toEdge(e, x, z).d; if (d < e.half) return 0; if (d < ROAD + WALK && e.half === ROAD) kind = 1; } return kind; },
     height(x, z, s) { if (z > JETTY.z0 && z < JETTY.z1 + .4 && Math.abs(x - JETTY.x) < JETTY.w + .15) return deck(z); const u = s ?? this.surface(x, z); return u === 0 ? 0 : u === 1 ? lotAt(x, z)?.y ?? .14 : Math.abs(x) < 104 && Math.abs(z) < 104 ? .17 : Math.abs(x - WADIYA.x) < 6.5 && Math.abs(z - WADIYA.z) < 4.3 ? .1 : z > 131 ? -.04 - (z - 131) * .05 : -.04; },
@@ -479,6 +481,7 @@ export function buildTown(scene, { modest } = {}) {
     // The same people never appear twice: whoever is acting in the story leaves their seat at the tables and behind the counter.
     double(who) { const { sea, seaCards, keeper, guests } = boards; keeper.visible = !who.has('mudalali'); if (!sea.busy) sea.guest.visible = !who.has('chaminda'); if (!seaCards.busy) seaCards.others.visible = guests.regulars && !who.has('siri') && !who.has('bandu'); if (guests.cards) guests.cards.visible = !seaCards.busy; },
     update(dt, t, body) {
+      grove.tick(dt, eye.at);
       if (boards.guests.cards) boards.guests.cards.visible = !boards.seaCards.busy; // whoever sat there gets up while you play
       boards.guests.tick(dt, Math.hypot(WADIYA.x - body.x, WADIYA.z - body.z));
       for (const b of [boards.sea, boards.shop]) b.idle(dt, Math.hypot(b.group.position.x - body.x, b.group.position.z - body.z));
@@ -517,21 +520,14 @@ export function leafMaterial(draw, w, h) {
   return m;
 }
 export const cards = () => ({ p: [], n: [], u: [], quad(P, N, U) { for (const i of [0, 1, 2, 0, 2, 3]) { this.p.push(...P[i]); this.n.push(...N[i]); this.u.push(...U[i]); } }, geometry() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2)); return g; } });
-function palmModel() {
-  const b = new Builder(), k = cards(), r = random(3); let x = 0, y = -.2;
-  for (let i = 0; i < 9; i++) { const lean = .03 + i * .026; b.cyl(x, y, 0, .2 - i * .009, .9, i % 2 ? '#9a7b58' : '#8b6d4c', { top: .9, seg: 9, rz: -lean, shade: .25, m: M.palm }); x += Math.sin(lean) * .87; y += Math.cos(lean) * .87; }
-  for (let i = 0; i < 17; i++) {
-    const a = i * 2.4, lift = i < 6 ? 1.05 : i < 12 ? .55 : .05, L = 3.1 + r() * .5, c = Math.cos(a), s = Math.sin(a), pts = []; let px = 0, py = 0, t = lift;
-    for (let q = 0; q <= 6; q++) { pts.push([px, py]); px += Math.cos(t) * L / 6; py += Math.sin(t) * L / 6; t -= .27 + q * .035; }
-    for (let q = 0; q < 6; q++) for (const w of [-1, 1]) { const [r0, h0] = pts[q], [r1, h1] = pts[q + 1], W = .62, at = (r, h, o) => [x + c * r - s * o, y + h - Math.abs(o) * .55, s * r + c * o], nn = [[c * .35 - s * w * .3, .85, s * .35 + c * w * .3]]; k.quad([at(r0, h0, 0), at(r1, h1, 0), at(r1, h1, w * W), at(r0, h0, w * W)], [nn[0], nn[0], nn[0], nn[0]], [[.5, q / 6], [.5, (q + 1) / 6], [w > 0 ? 1 : 0, (q + 1) / 6], [w > 0 ? 1 : 0, q / 6]]); }
-  }
-  for (let i = 0; i < 7; i++) b.blob(x + Math.cos(i * .9) * .24, y - .2 - (i % 2) * .16, Math.sin(i * .9) * .24, .13, .15, .13, i % 3 ? '#8a9a3a' : '#c98a2b', { m: 0, detail: 0 });
-  const mat = leafMaterial(g => {
+// The leaves of palms until the scanned ones have come: a green one on the left, a dead one on the right.
+function palmLeaf() {
+  const r = random(3), leaf = (g, dead) => {
     g.lineCap = 'round';
     for (let i = 0; i < 96; i++) {
       const y = 508 - i * 5.2, w = Math.min(1, (i + 5) / 18) * Math.min(1, (98 - i) / 36);
       for (const s of [-1, 1]) {
-        const hue = 68 + r() * 26, sat = 34 + r() * 18, lig = 21 + r() * 20;
+        const hue = (dead ? 34 : 68) + r() * (dead ? 8 : 26), sat = 34 + r() * 18, lig = (dead ? 24 : 21) + r() * 20;
         const grd = g.createLinearGradient(128, y, 128 + s * 124 * w, y - 34);
         grd.addColorStop(0, `hsl(${hue - 4},${sat}%,${lig - 3}%)`);
         grd.addColorStop(0.75, `hsl(${hue},${sat + 4}%,${lig + 5}%)`);
@@ -542,8 +538,8 @@ function palmModel() {
     }
     const spine = g.createLinearGradient(122, 0, 134, 0); spine.addColorStop(0, '#6a6830'); spine.addColorStop(0.5, '#b4af5c'); spine.addColorStop(1, '#6a6830');
     g.strokeStyle = spine; g.lineWidth = 9; g.beginPath(); g.moveTo(128, 512); g.lineTo(128, 10); g.stroke();
-  }, 256, 512);
-  return [[b.geometry(), paint], [k.geometry(), mat]];
+  };
+  return leafMaterial(g => { leaf(g, false); g.translate(256, 0); leaf(g, true); }, 512, 512);
 }
 function treeModel() {
   // A short trunk, limbs that fork, and a loose crown: many small sprays of leaves round the ends of the limbs, open enough to see the sky through.

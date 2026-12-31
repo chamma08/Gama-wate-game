@@ -488,7 +488,7 @@ function draw(dt) {
 }
 
 // Smooth out timer jitter, and drop the resolution a little if the device cannot keep up.
-const quality = new Quality({ renderer, film, sun, wide, coarse, scene, camera, grass: () => town?.turf, near: () => shortenView(), whole: () => { for (const [m] of chunks ?? []) m.visible = true; chunks = null; }, resize: () => resize() }), counter = new Counter($('fps'));
+const quality = new Quality({ renderer, film, sun, wide, coarse, scene, camera, grass: () => town?.turf, leaves: on => { if (town) town.foliage.palm.fine = on; }, near: () => shortenView(), whole: () => { for (const [m] of chunks ?? []) m.visible = true; chunks = null; }, resize: () => resize() }), counter = new Counter($('fps'));
 let previous = 0, smooth = 1 / 60, chunks = null;
 // Last resort for weak devices: a hazier, shorter view, with everything behind the haze left out.
 function shortenView() { chunks = []; scene.traverse(o => { if (o.isMesh && (o.material === paint || o.material === paintTwoSided || o.isInstancedMesh && o.material.fog && !o.material.transparent)) { if (o.isInstancedMesh) { o.computeBoundingSphere(); chunks.push([o, o.boundingSphere.clone().applyMatrix4(o.matrixWorld)]); } else { if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); chunks.push([o, o.geometry.boundingSphere.clone().applyMatrix4(o.matrixWorld)]); } } }); }
