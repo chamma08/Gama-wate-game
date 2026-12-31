@@ -528,6 +528,8 @@ export class Builder {
   // A pit in the road: a flat round patch whose colour says how far from the middle a point is; the shader does the rest.
   pit(x, y, z, r) { for (let i = 0; i < 16; i++) { const a = i / 16 * 6.2832, c = (i + 1) / 16 * 6.2832; for (const [R, t] of [[0, 0], [r, a], [r, c]]) { this.p.push(x + Math.sin(t) * R, y + (R ? -.0065 : .008), z + Math.cos(t) * R); this.n.push(0, 1, 0); const d = R ? 1 : 0; this.c.push(d, d, d); this.k.push(M.hole); } } return this; }
   geometry() { if (!this.done) return this.whole(); if (this.k.length) this.stow(); const g = this.done.length > 1 ? mergeGeometries(this.done) : this.done[0]; this.done = [g]; return g; }
+  // Takes over everything drawn on another one.
+  join(o) { if (o.guess) throw new Error('guessed surfaces cannot be moved'); if (this.k.length) this.stow(); if (o.k.length) o.stow(); (this.done ??= []).push(...(o.done ?? [])); return this; }
   // Iron and roof tiles were only guessed from the colour: the upright sides of such a box are painted boards.
   mesh({ cast = true, receive = true, material = paint } = {}) {
     if (this.guess && (material === paint || material === paintTwoSided)) { for (let i = 0; i < this.guess.length; i += 3) { const g = this.done?.[this.guess[i]], n = g ? g.attributes.normal.array : this.n, m = g ? g.attributes.m.array : this.k, least = g ? .3 * 32767 : .3; for (let k = this.guess[i + 1], end = k + this.guess[i + 2]; k < end; k++) if (Math.abs(n[k * 3 + 1]) < least) m[k] = M.plain; } this.guess = null; }

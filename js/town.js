@@ -24,6 +24,7 @@ import { onPlot, SOLIDS } from './estate.js';
 import { Guests } from './guests.js';
 import { grounds, deck, JETTY } from './farm.js';
 import { room } from './shopfront.js';
+import { house as homestead, roof } from './houses.js';
 
 export const LINES = [-110, -66, -22, 22, 66, 110];
 export const ROAD = 5, WALK = 1.7;
@@ -80,6 +81,8 @@ export function route(from, to) {
   for (; n != null; n = prev[n]) path.unshift({ x: NODES[n].x, z: NODES[n].z }); path.unshift({ x: s.x, z: s.z }); return path;
 }
 
+// Takes every shape and draws nothing: whoever is told to draw on it throws the same dice as before.
+const MUTE = new Proxy({}, { get: (_, k) => k === 'low' ? false : k === 'at' ? (x, y, z, t, draw) => (draw(MUTE), MUTE) : () => MUTE, set: () => true });
 const WALLS = ['#f6d9a0', '#f2b5a0', '#a8d8cf', '#fbf0d6', '#f7c65b', '#9cc3dd', '#e98d72', '#cfe0a4', '#e9b9cf'];
 const ROOFS = ['#b4502f', '#a3442b', '#c0623a', '#93402c'], LEAF = ['#4f8f3a', '#5fa044', '#3f7d3a', '#76ad48'];
 const SIGNS = [
@@ -190,16 +193,19 @@ export function buildTown(scene, { modest } = {}) {
   function house(b, x, z, turn, w = R(8, 10.5), d = R(6.5, 8), gone = false) {
     if (gone) b = new Builder(); // something else stands here, but everything after it stays as it was
     const wall = pick(WALLS, rnd), roof = pick(ROOFS, rnd), h = R(2.9, 3.4), side = Math.abs(Math.sin(turn)) > .5;
-    b.at(x, .16, z, turn, () => {
+    const hip = rnd() < .55, rise = hip ? R(2, 2.6) : R(1.9, 2.4), tower = rnd() < .4, line = rnd() < .5 && [0, 1, 2, 3].map(() => pick(WALLS, rnd));
+    // The house as it is drawn now; should that ever fail, the plain one from before stands there.
+    let made = false; if (!gone) try { const n = new Builder(); n.base.copy(b.base); n.at(x, .16, z, turn, () => homestead(n, { x, z, w, d, h, rise, hip, wall, color: roof, tower, line: !!line })); b.join(n); made = true; } catch (e) { console.warn('house', e); }
+    if (!made && !gone) b.at(x, .16, z, turn, () => {
       b.box(0, 0, 0, w + .5, .3, d + 2.6, '#b7a78c').box(0, .3, -.4, w, h, d - .8, wall);
-      rnd() < .55 ? b.hip(0, .2 + h, .2, w + 1.6, R(2, 2.6), d + 2.4, roof) : b.at(0, 0, .2, Math.PI / 2, () => b.gable(0, .2 + h, 0, d + 2.4, R(1.9, 2.4), w + 1.4, roof));
+      hip ? b.hip(0, .2 + h, .2, w + 1.6, rise, d + 2.4, roof) : b.at(0, 0, .2, Math.PI / 2, () => b.gable(0, .2 + h, 0, d + 2.4, rise, w + 1.4, roof));
       const f = d / 2 - .78;
       b.box(0, .3, f, 1.1, 2.1, .1, '#6a3a22'); window3(b, -w * .3, 1.2, f); window3(b, w * .3, 1.2, f);
       for (const s of [-1, -.36, .36, 1]) b.box(s * (w / 2 - .1), .3, d / 2 + .8, .2, h - .1, .2, '#fff6e0');
-      if (rnd() < .4) b.cyl(w * .3, h + .5, -d * .3, .62, 2.3, '#26343a', { seg: 10 }); // water tank
-      if (rnd() < .5) { const c = [0, 1, 2, 3].map(() => pick(WALLS, rnd)); b.box(-w / 2 - 2, 0, 0, .1, 2, .1, '#6a4a32').box(-w / 2 - 2, 0, -4, .1, 2, .1, '#6a4a32'); c.forEach((k, i) => b.box(-w / 2 - 2, 1.1, -.6 - i * .9, .04, .8, .7, k)); }
+      if (tower) b.cyl(w * .3, h + .5, -d * .3, .62, 2.3, '#26343a', { seg: 10 }); // water tank
+      if (line) { const c = line; b.box(-w / 2 - 2, 0, 0, .1, 2, .1, '#6a4a32').box(-w / 2 - 2, 0, -4, .1, 2, .1, '#6a4a32'); c.forEach((k, i) => b.box(-w / 2 - 2, 1.1, -.6 - i * .9, .04, .8, .7, k)); }
     });
-    b.at(x, .16, z, turn, () => dressHouse(b, w, d, h)); if (!gone) solid(x, z, side ? d + 1.6 : w + .4, side ? w + .4 : d + 1.6);
+    b.at(x, .16, z, turn, () => dressHouse(made || gone ? MUTE : b, w, d, h)); if (!gone) solid(x, z, side ? d + 1.6 : w + .4, side ? w + .4 : d + 1.6);
   }
   function houses(i, j) {
     const cx = mid(i), cz = mid(j), b = new Builder(), police = i === 1 && j === 2, bank = i === 4 && j === 1, painter = i === 3 && j === 0, gone = police || bank || painter;
@@ -248,7 +254,7 @@ export function buildTown(scene, { modest } = {}) {
     for (const [wx, wz, w, d] of [[-10, 14, 11, .5], [10, 14, 11, .5], [0, -14, 30, .5], [-15, 0, .5, 28], [15, 0, .5, 28]]) { b.box(x + wx, .16, z + wz, w, 1.1, d, '#fffaf0').box(x + wx, 1.26, z + wz, w + .2, .14, d + .2, '#e8c987'); solid(x + wx, z + wz, w, d, 1.4); }
     b.box(x - 4, .16, z - 3, 15, .6, 15, '#f4ead0').cyl(x - 4, .76, z - 3, 6.9, .5, '#fffaf0', { seg: 24 }).cyl(x - 4, 1.26, z - 3, 6.4, .5, '#fffaf0', { seg: 24 }).dome(x - 4, 1.76, z - 3, 5.8, 5.6, '#fffdf7', { shade: .1 });
     b.box(x - 4, 7.1, z - 3, 2.3, 1.2, 2.3, '#fffaf0').cyl(x - 4, 8.3, z - 3, .85, 4.2, '#fff3d6', { top: .12, seg: 12 }).blob(x - 4, 12.6, z - 3, .24, .36, .24, '#ffc31f'); solid(x - 4, z - 3, 15, 15, 9);
-    b.box(x + 9.5, .16, z - 6, 8, 3.4, 9, '#f6d9a0').hip(x + 9.5, 3.5, z - 6, 10, 2.8, 11, '#b4502f').box(x + 9.5, .16, z - 1.45, 1.6, 2.4, .1, '#6a3a22'); solid(x + 9.5, z - 6, 8, 9);
+    b.box(x + 9.5, .16, z - 6, 8, 3.4, 9, '#f6d9a0').box(x + 9.5, .16, z - 1.45, 1.6, 2.4, .1, '#6a3a22'); b.at(x + 9.5, 0, z - 6, Math.PI / 2, () => roof(b, { x0: -5.5, x1: 5.5, z0: -5, z1: 5, y: 3.56, rise: 2.8, hip: true, color: '#b4502f' })); solid(x + 9.5, z - 6, 8, 9);
     trees.push({ x: x + 9.5, z: z + 6, s: 2, r: 1 }); post(x + 9.5, z + 6, .8); add(b); }
 
   // Hospital
@@ -266,7 +272,7 @@ export function buildTown(scene, { modest } = {}) {
 
   // School
   { const x = mid(3), z = mid(1), b = new Builder(); plate(b, x, z, 34, 34, '#d9bd86');
-    for (const [bx, bz, w, d] of [[0, -9, 28, 7], [-11, 2, 6.5, 14]]) { b.box(x + bx, .16, z + bz, w, 6, d, '#fffaf0').box(x + bx, .16, z + bz, w + .1, 1.1, d + .1, '#4f8fc9').box(x + bx, 3.1, z + bz, w + 1, .2, d + 1.2, '#4f8fc9'); w > d ? b.at(x + bx, 6.1, z + bz, Math.PI / 2, () => b.gable(0, 0, 0, d + 2, 2.1, w + 1.4, '#a3442b')) : b.gable(x + bx, 6.1, z + bz, w + 2, 2.1, d + 1.4, '#a3442b'); solid(x + bx, z + bz, w, d); }
+    for (const [bx, bz, w, d] of [[0, -9, 28, 7], [-11, 2, 6.5, 14]]) { b.box(x + bx, .16, z + bz, w, 6, d, '#fffaf0').box(x + bx, .16, z + bz, w + .1, 1.1, d + .1, '#4f8fc9').box(x + bx, 3.1, z + bz, w + 1, .2, d + 1.2, '#4f8fc9'); { const l = Math.max(w, d), s = Math.min(w, d); b.at(x + bx, 0, z + bz, w > d ? 0 : Math.PI / 2, () => roof(b, { x0: -l / 2 - .7, x1: l / 2 + .7, z0: -s / 2 - 1, z1: s / 2 + 1, y: 6.1, rise: 2.1, color: '#a3442b', under: 'rafters', wall: '#fffaf0', walls: { x: l / 2, y: 6.1, z0: -s / 2, z1: s / 2 } })); } solid(x + bx, z + bz, w, d); }
     for (let f = 0; f < 2; f++) for (let k = -6; k <= 12; k += 3) window3(b, x + k, 1.5 + f * 2.8, z - 5.5, 1.5, 1.1);
     b.cyl(x + 5, .16, z + 6, .07, 8, '#f4f0df', { seg: 6 }).box(x + 5.9, 7.2, z + 6, 1.7, .9, .05, '#ffc31f'); post(x + 5, z + 6, .25);
     b.box(x - 3, .16, z + 14, .3, 3, .3, '#4f8fc9').box(x + 3, .16, z + 14, .3, 3, .3, '#4f8fc9'); sign(2, x, 3.4, z + 14, 6.4); post(x - 3, z + 14, .3); post(x + 3, z + 14, .3);
