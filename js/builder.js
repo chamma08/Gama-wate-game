@@ -402,7 +402,8 @@ function dress(mat, world) {
             float ndl=dot(wnrm,uSunDir);
             float sss=smoothstep(-.52,.34,ndl)*(1.-smoothstep(.20,.92,ndl));
             float rimS=pow(max(0.,1.-abs(dot(ev,wnrm))),3.6)*(.4+.6*max(0.,dot(-ev,uSunDir)));
-            glowing=diffuseColor.rgb*vec3(.13,.040,.019)*(1.-.65*uNight)*(1.+1.25*sss+rimS*.9);
+            // sunlight that comes back out of the skin: only as much as the place has sky
+            glowing=diffuseColor.rgb*mix(vec3(.022,.012,.009),vec3(.11,.040,.021),openSky)*(1.-.65*uNight)*(1.+(1.25*sss+rimS*.9)*openSky);
           }
           else if(k==28){
             // Elephant / thick hide: deep leather wrinkles with dusty earth crevice fill & waxy ridge relief
