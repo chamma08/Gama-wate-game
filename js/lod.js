@@ -45,12 +45,20 @@ export function painted(t) { if (PHONE) t.onUpdate = () => { t.onUpdate = null; 
 export function loose(g) { if (!g.userData.levels) return g; const c = g.clone(); c.setIndex(null); c.setDrawRange(0, Infinity); c.userData = {}; return c; }
 
 const E = new THREE.Vector3(), S = new THREE.Sphere();
-export const eye = { fine: .8, shadow: 1, at: E }; // how many points of the picture one little cube may cover, and the level used for shadows
+export const eye = { fine: .8, shadow: 1, at: E, far: 210 }; // how many points of the picture one little cube may cover, and the level used for shadows
 const level = (d, camera, renderer) => { renderer.getCurrentViewport(V4); const px = V4.w / (2 * Math.tan((camera.fov ?? 50) * Math.PI / 360)); let l = 0; while (l < CELLS.length && CELLS[l] * px < d * eye.fine) l++; return l; }, V4 = new THREE.Vector4();
 export const show = (g, l) => { const L = g.userData.levels; if (L) g.setDrawRange(...L[Math.min(l, L.length - 1)]); };
+// A group of things that stand here and there is as far away as the nearest of them, not as the middle of the whole group.
+const near = (o, g) => {
+  const a = o.instanceMatrix.array ?? o.userData.spots, n = o.count; if (!a || n > 240) return null; const m = o.matrixWorld.elements, s = g.boundingSphere ?? (g.computeBoundingSphere(), g.boundingSphere), c = s.center; let best = 1e9;
+  for (let i = 0, k = 0; i < n; i++, k += 16) { const x = a[k] * c.x + a[k + 4] * c.y + a[k + 8] * c.z + a[k + 12], y = a[k + 1] * c.x + a[k + 5] * c.y + a[k + 9] * c.z + a[k + 13], z = a[k + 2] * c.x + a[k + 6] * c.y + a[k + 10] * c.z + a[k + 14], big = Math.sqrt(a[k] * a[k] + a[k + 1] * a[k + 1] + a[k + 2] * a[k + 2]); if (!big) continue;
+    const X = m[0] * x + m[4] * y + m[8] * z + m[12] - E.x, Y = m[1] * x + m[5] * y + m[9] * z + m[13] - E.y, Z = m[2] * x + m[6] * y + m[10] * z + m[14] - E.z, d = (Math.sqrt(X * X + Y * Y + Z * Z) - s.radius * big) / big; if (d < best) best = d; }
+  return best;
+};
 // E is where the eye was when the last thing was drawn.
 export function thrift(o) {
-  o.onBeforeRender = (r, s, camera, g) => { if (!g.userData.levels) return; const b = o.isInstancedMesh ? (o.boundingSphere ?? (o.computeBoundingSphere(), o.boundingSphere)) : g.boundingSphere ?? (g.computeBoundingSphere(), g.boundingSphere); S.copy(b).applyMatrix4(o.matrixWorld); show(g, level(Math.max(.01, E.setFromMatrixPosition(camera.matrixWorld).distanceTo(S.center) - S.radius) / (o.isInstancedMesh ? 1 : o.matrixWorld.getMaxScaleOnAxis()), camera, r)); };
+  if (PHONE && o.isInstancedMesh && o.count <= 240 && o.instanceMatrix.array) o.userData.spots = o.instanceMatrix.array;
+  o.onBeforeRender = (r, s, camera, g) => { if (!g.userData.levels) return; if (o.isInstancedMesh) { E.setFromMatrixPosition(camera.matrixWorld); const d = near(o, g); if (d !== null) { show(g, level(Math.max(.01, d), camera, r)); return; } } const b = o.isInstancedMesh ? (o.boundingSphere ?? (o.computeBoundingSphere(), o.boundingSphere)) : g.boundingSphere ?? (g.computeBoundingSphere(), g.boundingSphere); S.copy(b).applyMatrix4(o.matrixWorld); show(g, level(Math.max(.01, E.setFromMatrixPosition(camera.matrixWorld).distanceTo(S.center) - S.radius) / (o.isInstancedMesh ? 1 : o.matrixWorld.getMaxScaleOnAxis()), camera, r)); };
   o.onBeforeShadow = (r, x, c, sc, g) => { let l = eye.shadow + 1; if (o.isInstancedMesh) l++; else if (g.boundingSphere) { S.copy(g.boundingSphere).applyMatrix4(o.matrixWorld); const d = E.distanceTo(S.center) - S.radius; l += d > 34 ? 2 : d > 12 ? 1 : 0; } show(g, l); }; o.onAfterRender = o.onAfterShadow = (r, s, c, g) => show(g?.isBufferGeometry ? g : o.geometry, 0); return o;
 }
 // Everything that is there when the game has loaded: vehicles, statues, things that stand many times.
@@ -69,8 +77,13 @@ export function apart(root, only = null) {
     const c = new THREE.BufferGeometry(); for (const k in g.attributes) c.setAttribute(k, g.attributes[k]); c.setIndex(g.index); for (const p of g.groups) c.addGroup(p.start, p.count, p.materialIndex); c.setDrawRange(g.drawRange.start, g.drawRange.count); c.boundingSphere = g.boundingSphere; c.boundingBox = g.boundingBox; c.userData = g.userData; (g.userData.copies ??= []).push(c); o.geometry = c; });
 }
 // Whoever is hidden need not be placed in the world. three.js does it all the same, for every bone; most people of the village are out of sight.
-export function resting(scene) {
-  scene.updateMatrixWorld = function (force) { if (this.matrixAutoUpdate) this.updateMatrix(); if (this.matrixWorldNeedsUpdate || force) { this.matrixWorld.copy(this.matrix); this.matrixWorldNeedsUpdate = false; force = true; } for (const c of this.children) if (c.visible || force) c.updateMatrixWorld(force); };
+// Nor whoever is behind the eye, or well out to the side: an animal or somebody on a chair has some thirty joints. Far away every fourth picture will do. eye.all: everything, for scenes with an eye of their own.
+export function resting(scene, camera) { let turn = 0; const A = new THREE.Vector3(); scene.updateMatrix(); scene.updateMatrixWorld(true); scene.matrixAutoUpdate = scene.matrixWorldNeedsUpdate = false; // it never moves; if it says so, everything in it is placed again
+  scene.updateMatrixWorld = function (force) { if (this.matrixAutoUpdate) this.updateMatrix(); if (this.matrixWorldNeedsUpdate || force) { this.matrixWorld.copy(this.matrix); this.matrixWorldNeedsUpdate = false; force = true; } const e = camera.position; camera.getWorldDirection(A); const l = Math.hypot(A.x, A.z) || 1, ax = A.x / l, az = A.z / l, wide = .25 + Math.tan(camera.fov * Math.PI / 360) * Math.max(1, camera.aspect) * 1.25, all = eye.all || l < .5; turn++; let n = 0; for (const c of this.children) if (c.visible || force) {
+    if (!force && !all && c.isGroup && (c.position.x || c.position.z) && (c.userData.seen_ = (c.userData.seen_ ?? 0) + 1) > 3) { const x = c.position.x - e.x, z = c.position.z - e.z, f = x * ax + z * az, s = Math.abs(x * az - z * ax), room = c.userData.room ?? 16; if (f < -room || s > Math.max(0, f) * wide + room || f > 100 && (turn + n++) % 4) continue; }
+    // A vehicle that stands some way off has not moved since the last picture, and nothing in it has.
+    if (!force && c.userData.parks) { const u = c.userData, p = c.position, h = c.rotation.y; if (u.px === p.x && u.pz === p.z && u.ph === h && Math.hypot(p.x - e.x, p.z - e.z) > 26) { if (u.still > 20) continue; u.still++; } else { u.still = 0; u.px = p.x; u.pz = p.z; u.ph = h; } }
+    c.updateMatrixWorld(force); } };
 }
 // Scenery that never moves: cut into tiles, each with its own lists. The first mesh stays what others know, and holds the rest.
 export function tiled(o) {

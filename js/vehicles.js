@@ -41,16 +41,18 @@ export function resolve(o, ends, r, world, self) {
 }
 
 export class Vehicle {
-  constructor(scene, kind, x, z, h, ...look) { this.made = look; Object.assign(this, KINDS[kind], KINDS[kind].make(...look), { kind, style: kind === 'car' ? look[1] ?? 'saloon' : null, home: [x, z, h] }); scene.add(this.group); this.reset(x, z, h); }
+  constructor(scene, kind, x, z, h, ...look) { this.made = look; Object.assign(this, KINDS[kind], KINDS[kind].make(...look), { kind, style: kind === 'car' ? look[1] ?? 'saloon' : null, home: [x, z, h] }); scene.add(this.group); this.group.userData.parks = true; this.reset(x, z, h); }
   reset(x, z, h) { Object.assign(this, { x, z, h, vx: 0, vz: 0, y: 0, vy: 0, steer: 0, speed: 0, roll: 0, pitch: 0, dip: 0, nudge: 0, crashWait: 0, holeWait: 0, surface: 0, slip: 0, yaw: 0, stopped: false, rollV: 0, pitchV: 0, skid: 0, spin: 0, fell: 0, tip: 0 }); this.place(0, 0); }
   update(dt, input, load, up, world, { hit, bump }) {
     const s = this, max0 = s.max * (1 + .1 * up.engine), acc = s.acc * (1 + .15 * up.engine), brake = s.brake * (1 + .15 * up.tyres), grip = s.grip * (1 + .22 * up.tyres);
     const want = clamp(input.steer + s.nudge, -1, 1); s.nudge *= Math.exp(-2.2 * dt);
-    s.steer += (want - s.steer) * ease(Math.abs(want) > Math.abs(s.steer) ? 7 : 11, dt);
+    const easy = !!input.easy; s.steer += (want - s.steer) * ease(Math.abs(want) > Math.abs(s.steer) ? easy ? 7 - Math.min(2.6, Math.abs(s.speed) * .16) : 7 : easy ? 14 : 11, dt);
     s.surface = world.town.surface(s.x, s.z);
     let fx = Math.sin(s.h), fz = Math.cos(s.h), vf = s.vx * fx + s.vz * fz;
     // Turning eases in and tightens up as you slow down.
-    const turn = -s.steer * s.turn * clamp(vf / 5.5, -1, 1) / (1 + Math.max(0, vf - 7) * .05); s.yaw += (turn - s.yaw) * ease(12, dt); s.h += (s.yaw + s.spin) * dt; if (s.spin && Math.abs(s.spin *= Math.exp(-2.5 * dt)) < .02) s.spin = 0; // turned by a blow
+    const turn = -s.steer * s.turn * clamp(vf / 5.5, -1, 1) / (1 + Math.max(0, vf - 7) * (easy ? .085 : .05)); s.yaw += (turn - s.yaw) * ease(12, dt); s.h += (s.yaw + s.spin) * dt; if (s.spin && Math.abs(s.spin *= Math.exp(-2.5 * dt)) < .02) s.spin = 0; // turned by a blow
+    // Hands off on a road, nearly straight: it finds the line of the road by itself. All roads of the village run along x or z.
+    if (easy && s.surface === 0 && vf > 4 && Math.abs(want) < .06 && !s.spin) { const q = Math.PI / 2, off = s.h - Math.round(s.h / q) * q; if (Math.abs(off) < .3) s.h -= off * ease(1.5, dt); }
     fx = Math.sin(s.h); fz = Math.cos(s.h); vf = s.vx * fx + s.vz * fz; let vl = -s.vx * fz + s.vz * fx;
     // Braking hard into a bend breaks the back loose, as in an old action film.
     const slide = input.throttle < 0 && vf > 8 && Math.abs(s.steer) > .45 && s.kind !== 'cycle' && s.kind !== 'tractor'; if (slide) s.h -= s.steer * .55 * dt; vl *= Math.exp(-grip * (slide ? .34 : 1) * (1 - Math.min(.75, Math.abs(s.spin) * .4)) * dt); s.slip = Math.abs(vl);
